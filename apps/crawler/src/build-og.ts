@@ -7,6 +7,7 @@
  * 直接import（tsconfigの "@/*" → ../web/src/* エイリアス経由）する。
  *
  * 実行: npm run -w @local-gov/crawler build:og （PNGはコミットするため手動実行のみ）
+ * 事務事業評価の2枚のみ更新する場合は末尾に -- --evaluations-only を付ける。
  */
 import { readFileSync, writeFileSync, mkdirSync } from 'fs';
 import { join, dirname } from 'path';
@@ -20,6 +21,8 @@ import { Resvg } from '@resvg/resvg-js';
 // ESM interopで失敗することがある。名前空間importで受けて分割代入する
 import * as metricsLib from '../../web/src/lib/metrics';
 import * as choropleth from '../../web/src/lib/choropleth';
+import * as coverageLib from '../../web/src/lib/evaluationCoverage';
+import type { EvaluationCoverageFile } from '../../web/src/lib/evaluationCoverage';
 import type { MetricDef } from '../../web/src/lib/metrics';
 import type { LocalGovBudget } from '../../web/src/types/budget';
 
@@ -212,6 +215,46 @@ function main(): void {
     return best;
   }
 
+  // 評価層は年度別予算に含まれない。地図と同じ収録状況・固定区分で描画する。
+  const ogDir = join(WEB_PUBLIC, 'og');
+  mkdirSync(ogDir, { recursive: true });
+  const { COVERAGE_COLORS, COVERAGE_LEVELS, RATE_BANDS, rateBand } =
+    ((coverageLib as { default?: unknown }).default ?? coverageLib) as typeof coverageLib;
+  const coverage: EvaluationCoverageFile = JSON.parse(
+    readFileSync(join(WEB_PUBLIC, 'evaluation-coverage.json'), 'utf-8')
+  );
+  // 濃い色が紺の背景に埋もれないよう、地図上の白地に不透明度 0.72 で重ねた色を使う。
+  const onPaper = (hex: string) => {
+    const rgb = [1, 3, 5].map((i) => Math.round(parseInt(hex.slice(i, i + 2), 16) * 0.72 + 255 * 0.28));
+    return `rgb(${rgb.join(',')})`;
+  };
+  for (const rate of [false, true]) {
+    const key = rate ? 'evaluationTransparency' : 'evaluationCoverage';
+    const colors = (rate ? RATE_BANDS.slice(0, 4).map((b) => b.color)
+      : COVERAGE_LEVELS.map((label) => COVERAGE_COLORS[label])).map(onPaper);
+    const png = renderCard({
+      mapSvg: renderMapSvg((code) => {
+        const c = coverage.municipalities[code];
+        return c ? colors[rate ? rateBand(c) : c.level] ?? NO_DATA_FILL : NO_DATA_FILL;
+      }),
+      title: rate ? '事業別決算額の収録率' : '事務事業評価マップ',
+      lines: [
+        { text: '地方自治体予算マップ', y: 252, size: 24, fill: INK },
+        { text: rate ? '歳出総額のうち、事業ごとの決算額を' : '全国の事業名を検索して、地図から', y: 320, size: 25, fill: INK_MUTED },
+        { text: rate ? '資料から読み取れた割合を表示します。' : '事業の金額・評価票・原資料を確認。', y: 362, size: 25, fill: INK_MUTED },
+      ],
+      legend: {
+        label: rate ? '都道府県の収録率（同年度で比較可能な団体）' : '都道府県の資料の収録状況',
+        colors: colors.slice().reverse(),
+        left: rate ? '低い' : '未確認',
+        right: rate ? '高い' : 'コストまで',
+      },
+    });
+    writeFileSync(join(ogDir, `${key}.png`), png);
+  }
+  console.log('事務事業評価の共有画像を2枚生成しました');
+  if (process.argv.includes('--evaluations-only')) return;
+
   // --- トップ用 og.png（歳出・住民1人あたり・最新年度） ---
   const expDef = METRICS.find((m) => m.key === 'expenditure')!;
   const exp = pickValues(expDef)!;
@@ -238,12 +281,10 @@ function main(): void {
   console.log(`og.png を生成しました（${exp.year}年度・${exp.values.size}団体・${ogPng.length}バイト）`);
 
   // --- 指標別 og/{指標}.png（/m/{指標}/ 用。デフォルト指標の歳出はトップと同じため除く） ---
-  const ogDir = join(WEB_PUBLIC, 'og');
-  mkdirSync(ogDir, { recursive: true });
   let totalBytes = 0;
   let count = 0;
   for (const def of METRICS) {
-    if (def.key === 'expenditure') continue;
+    if (def.key === 'expenditure' || def.category === 'evaluation') continue;
     const picked = pickValues(def);
     if (!picked) {
       console.warn(`skip ${def.key}: 都道府県データなし`);

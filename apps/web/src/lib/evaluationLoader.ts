@@ -154,6 +154,7 @@ export async function validateEvaluationShard(
 /** Per-page LRU cache: at most three municipalities and 12 MiB of source bytes. Never caches failures. */
 export function createEvaluationShardLoader(options: {
   fetcher?: typeof fetch; subtle?: SubtleCrypto | null; maxEntries?: number; maxBytes?: number;
+  backgroundLoad?: (entry: EvaluationIndexEntry, signal: AbortSignal) => Promise<LoadedEvaluationShard | null>;
 } = {}) {
   const cache = new Map<string, { value: LoadedEvaluationShard; bytes: number }>();
   const maxEntries = Math.max(0, options.maxEntries ?? 3);
@@ -173,11 +174,16 @@ export function createEvaluationShardLoader(options: {
         return cached.value;
       }
       cache.delete(key);
-      const bytes = await fetchBytes(`/${entry.datasetPath}`, signal, entry.datasetBytes, options.fetcher ?? fetch);
-      const value = await validateEvaluationShard(bytes, entry, signal, options.subtle === undefined ? globalThis.crypto?.subtle ?? null : options.subtle);
+      let value = options.backgroundLoad ? await options.backgroundLoad(entry, signal) : null;
+      if (!value) {
+        assertNotAborted(signal);
+        const bytes = await fetchBytes(`/${entry.datasetPath}`, signal, entry.datasetBytes, options.fetcher ?? fetch);
+        value = await validateEvaluationShard(bytes, entry, signal,
+          options.subtle === undefined ? globalThis.crypto?.subtle ?? null : options.subtle);
+      }
       assertNotAborted(signal);
-      if (maxEntries > 0 && bytes.byteLength <= maxBytes) {
-        cache.set(key, { value, bytes: bytes.byteLength });
+      if (maxEntries > 0 && entry.datasetBytes <= maxBytes) {
+        cache.set(key, { value, bytes: entry.datasetBytes });
         while (cache.size > maxEntries || Array.from(cache.values()).reduce((sum, item) => sum + item.bytes, 0) > maxBytes) {
           cache.delete(cache.keys().next().value as string);
         }

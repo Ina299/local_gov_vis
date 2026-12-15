@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { COVERAGE_COLORS, COVERAGE_LEVELS, coverageLabel, evaluationEntryHref, transparencyOf } from './evaluationCoverage';
-import { categoryKeys, metricDef, metricLabelValue, metricValue } from './metrics';
+import {
+  COVERAGE_COLORS, COVERAGE_LEVELS, RATE_BANDS, comparableRate, coverageLabel, evaluationEntryHref,
+  matchesAvailability, municipalityCounts, rateBand, transparencyOf,
+} from './evaluationCoverage';
+import { categoryKeys, formatMetricValue, metricDef, metricLabelValue, metricValue } from './metrics';
 import { categoryColor, categoryOrder } from './parties';
 import type { LocalGovBudget } from '@/types/budget';
 
@@ -22,6 +25,34 @@ describe('evaluation coverage', () => {
     expect(coverageLabel({ level: 99 })).toBeNull();
     expect(categoryOrder('evaluationCoverage')).toEqual(COVERAGE_LEVELS);
     for (const label of COVERAGE_LEVELS) expect(categoryColor('evaluationCoverage', label)).toBe(COVERAGE_COLORS[label]);
+  });
+
+  it('counts only municipalities in the target prefecture and includes cost flows in project coverage', () => {
+    const items = { '14': { level: 0 }, '14100': { level: 0 }, '14201': { level: 1 }, '14202': { level: 5 }, '13101': { level: 0 } };
+    expect(municipalityCounts(items, '14')).toEqual({ total: 3, projects: 2, costs: 1 });
+    expect(municipalityCounts(items, '01')).toEqual({ total: 0, projects: 0, costs: 0 });
+    expect(matchesAvailability(items['14100'], 'costs')).toBe(true);
+    expect(matchesAvailability(items['14201'], 'costs')).toBe(false);
+    expect(matchesAvailability(items['14201'], 'projects')).toBe(true);
+    expect(matchesAvailability(items['14202'], 'projects')).toBe(false);
+    expect(matchesAvailability(undefined, 'costs')).toBe(false);
+  });
+
+  it('uses numeric bands only for comparable rates and separates missing stages from estimates', () => {
+    expect(metricDef('evaluationTransparency').label).toBe('事業別決算額の収録率');
+    expect(formatMetricValue(0.000001, 'evaluationTransparency')).toBe('0.1%未満');
+    expect([0.000001, 0.009999, 0.01, 0.1, 0.3, 1].map(transparency => rateBand({ level: 0, transparency })))
+      .toEqual([3, 3, 2, 1, 0, 0]);
+    const estimate = { level: 0, transparency: 0.32, transparencyYear: 2025, transparencyTotalYear: 2024 };
+    expect(RATE_BANDS[rateBand(estimate)].label).toContain('参考値');
+    expect(comparableRate(estimate)).toBeNull();
+    expect(comparableRate({ ...estimate, transparencyYear: 2024 })).toBe(0.32);
+    expect(rateBand({ level: 1 })).toBe(5);
+    expect([0, 1, 2, 3, 4, 5].map(level => rateBand({ level, transparency: 0 }))).toEqual([6, 6, 7, 8, 8, 8]);
+    for (const entry of [estimate, { level: 2, transparency: 0 }, { level: 0 }]) {
+      const budget = { code: '27140', evaluationCoverage: entry } as LocalGovBudget;
+      expect(metricValue(budget, 'evaluationTransparency', 'total')).toBeNull();
+    }
   });
 
   it('transparency: the best comparable year, preferring same-year totals, 0 when nothing was read', () => {

@@ -51,6 +51,7 @@ export function generateMetadata({ params }: { params: { metric: string } }): Me
   };
 }
 
-export default function Page() {
-  return <Home />;
+export default function Page({ params }: { params: { metric: string } }) {
+  const metric = METRICS.find((m) => m.key === params.metric);
+  return <Home initialMetric={metric?.category === 'evaluation' ? metric.key : undefined} />;
 }

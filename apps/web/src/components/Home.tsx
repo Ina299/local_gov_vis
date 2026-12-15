@@ -3,6 +3,10 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import dynamic from 'next/dynamic';
 import { Sidebar } from '@/components/Sidebar';
+import { EvaluationSidebar } from '@/components/EvaluationSidebar';
+import { useProjectNameSearch } from '@/components/useProjectNameSearch';
+import { SankeyModal } from '@/components/SankeyModal';
+import { useMediaQuery } from '@/components/useMediaQuery';
 import { SearchBox, type SearchEntry } from '@/components/SearchBox';
 import { MetricMenu } from '@/components/MetricMenu';
 import { RankingModal } from '@/components/RankingModal';
@@ -20,7 +24,8 @@ import {
 } from '@/lib/metrics';
 import { dataUrl } from '@/lib/paths';
 import { fetchJson } from '@/lib/fetchJson';
-import { loadEvaluationCoverage, type CoverageEntry } from '@/lib/evaluationCoverage';
+import { loadEvaluationAreas, loadEvaluationCoverage, type CoverageEntry, type MunicipalityFilter } from '@/lib/evaluationCoverage';
+import { legacyMapCode, readMapPanel, writeMapPanel, type MapPanel } from '@/lib/mapPanel';
 import { fetchTopoFeatures } from '@/lib/topo';
 import type { RegionScope } from '@/components/Sidebar';
 import type { LocalGovBudget, GeoFeature, MapScale } from '@/types/budget';
@@ -61,9 +66,10 @@ interface RegionData {
 
 interface HomeProps {
   initialView?: 'map' | 'comparison';
+  initialMetric?: MapMetricKey;
 }
 
-export default function Home({ initialView = 'map' }: HomeProps) {
+export default function Home({ initialView = 'map', initialMetric = 'expenditure' }: HomeProps) {
   const [national, setNational] = useState<RegionData | null>(null);
   const [municipal, setMunicipal] = useState<RegionData | null>(null);
   // 全国市区町村ビュー用の軽量データ（総額・人口・指標のみ。初回切替時に遅延ロード）
@@ -75,7 +81,7 @@ export default function Home({ initialView = 'map' }: HomeProps) {
   } | null>(null);
   const [view, setView] = useState<ViewState>({ level: 'nation' });
   const [year, setYear] = useState<number | null>(null);
-  const [metricKey, setMetricKey] = useState<MapMetricKey>('expenditure');
+  const [metricKey, setMetricKey] = useState<MapMetricKey>(initialMetric);
   // 初期表示は「歳出・一人当たり」。総額は人口マップと化して情報量が乏しく、
   // 一人当たりなら収支図の「あなたの1人分」の世界観ともつながる
   const [scale, setScale] = useState<MapScale>('perCapita');
@@ -91,8 +97,29 @@ export default function Home({ initialView = 'map' }: HomeProps) {
   const maxYear = metricDef(metricKey).maxYear;
   const [selectedCode, setSelectedCode] = useState<string | null>(null);
   const [loadingDrilldown, setLoadingDrilldown] = useState(false);
-  // 収支図モーダルの開閉（URL共有・地図ポップアップからも開くためpageが持つ）
-  const [flowOpen, setFlowOpen] = useState(false);
+  const [panel, setPanel] = useState<MapPanel | null>(null);
+  const wide = useMediaQuery('(min-width: 1160px)');
+  const docked = wide && category === 'evaluation' && !!panel;
+  const [highlighted, setHighlighted] = useState<Set<string> | null>(null);
+  const [availability, setAvailability] = useState<MunicipalityFilter | null>(null);
+  const localFilter = view.level === 'municipal' && metricKey === 'evaluationCoverage' ? availability : null;
+  const [keyword, setKeyword] = useState('');
+  const projectQuery = view.level !== 'municipal' && metricKey === 'evaluationCoverage' ? keyword : '';
+  const { matches: projectMatches, retry: retryProjectSearch } = useProjectNameSearch(projectQuery);
+  useEffect(() => {
+    if (!loadingDrilldown) {
+      if (availability && !localFilter) setAvailability(null);
+      if (keyword && !projectQuery) setKeyword('');
+    }
+  }, [availability, localFilter, keyword, projectQuery, loadingDrilldown]);
+  const pushHistory = useRef(false);
+  const openPanel = useCallback((next: MapPanel | null) => {
+    // 事業・資料を開く直前の地図を「戻る」で復元できるようにする。
+    pushHistory.current = !!next && (!panel ||
+      (next.tab === 'sources' && !!next.source && panel.tab === 'sources' && !panel.source) ||
+      (next.tab === 'costs' && !!next.recordId && panel.tab === 'costs' && !panel.recordId));
+    setPanel(next);
+  }, [panel]);
   // ランキングモーダルの開閉
   const [rankingOpen, setRankingOpen] = useState(false);
   const [comparisonOpen, setComparisonOpen] = useState(initialView === 'comparison');
@@ -103,9 +130,14 @@ export default function Home({ initialView = 'map' }: HomeProps) {
   const [loadError, setLoadError] = useState<{ message: string; retry: () => void } | null>(null);
 
   // 連続呼び出しで古い応答が新しい状態を上書きしないよう、要求ごとに採番して照合する
-  const drillReqRef = useRef(0);
-  const nationMuniReqRef = useRef(0);
-  const muniDetailReqRef = useRef(0);
+  // 県内と全国の市区町村表示は同じ地図を書き換えるため、要求の順序を共通にする。
+  const viewReqRef = useRef(0);
+  const cancelViewLoad = useCallback(() => {
+    ++viewReqRef.current;
+    setLoadingDrilldown(false);
+  }, []);
+  const [budgetRetry, setBudgetRetry] = useState(0);
+  const pendingDetails = useRef(new Map<string, Promise<LocalGovBudget[]>>());
   // 全国市区町村ビューの詳細JSON（県別・約1.8MB）を県コードごとにキャッシュし、
   // 県を切り替えるたびの再ダウンロードを防ぐ
   const muniDetailCacheRef = useRef(new Map<string, LocalGovBudget[]>());
@@ -115,9 +147,8 @@ export default function Home({ initialView = 'map' }: HomeProps) {
   const nationMuniFgReqRef = useRef(0);
   const [nationMuniYears, setNationMuniYears] = useState<ReadonlySet<number>>(new Set());
 
-  // 選択が解除されたら収支図も閉じる
   useEffect(() => {
-    if (!selectedCode) setFlowOpen(false);
+    if (!selectedCode) setPanel(null);
   }, [selectedCode]);
 
 
@@ -177,11 +208,14 @@ export default function Home({ initialView = 'map' }: HomeProps) {
 
   // 事務事業評価の整備状況（地図の層・収支図からの遷移先）。取れなければ層は「データなし」、遷移先は資料一覧になる
   const [coverage, setCoverage] = useState<Record<string, CoverageEntry> | null>(null);
-  useEffect(() => {
+  const [coverageError, setCoverageError] = useState(false);
+  const loadCoverage = useCallback(() => {
+    setCoverageError(false);
     loadEvaluationCoverage()
       .then((file) => setCoverage(file.municipalities))
-      .catch((err) => console.error('事務事業評価の整備状況の読み込みエラー:', err));
+      .catch(() => setCoverageError(true));
   }, []);
+  useEffect(loadCoverage, [loadCoverage]);
   // 予算データに整備状況を付ける。同じ予算には同じオブジェクトを返し、選択中の団体の参照を安定させる
   const withCoverage = useMemo(() => {
     const cache = new WeakMap<LocalGovBudget, LocalGovBudget>();
@@ -240,11 +274,11 @@ export default function Home({ initialView = 'map' }: HomeProps) {
     const map = new Map<string, LocalGovBudget>();
     if (national) {
       for (const b of national.budgets) {
-        if (b.fiscalYear === year) map.set(b.code, b);
+        if (b.fiscalYear === year) map.set(b.code, withCoverage(b));
       }
     }
     return map;
-  }, [national, year]);
+  }, [national, year, withCoverage]);
 
   // 選択コードから予算データを引く。市区町村ビューで隣県（2桁コード）を
   // 選択した場合は全国データから引く。全国市区町村ビューでは軽量データに
@@ -264,36 +298,44 @@ export default function Home({ initialView = 'map' }: HomeProps) {
     [national, active, view, muniDetail, withCoverage]
   );
 
-  // 全国市区町村ビューで内訳表示用に県別の詳細JSONを取得（県ごとにキャッシュ）
-  const loadMuniDetail = useCallback((prefCode: string) => {
+  // 地図の切替と収支図が同じ県のデータを待っている場合は、取得と展開も一度だけ行う。
+  const getMuniBudgets = useCallback((prefCode: string) => {
     const cached = muniDetailCacheRef.current.get(prefCode);
-    if (cached) {
-      setMuniDetail({ prefCode, budgets: cached });
-      return;
-    }
-    const reqId = ++muniDetailReqRef.current;
-    fetchJson<LocalGovBudget[]>(dataUrl(`/budgets/municipal/${prefCode}.json`))
+    if (cached) return Promise.resolve(cached);
+    const pending = pendingDetails.current.get(prefCode);
+    if (pending) return pending;
+    const request = fetchJson<LocalGovBudget[]>(dataUrl(`/budgets/municipal/${prefCode}.json`))
       .then((budgets) => {
         muniDetailCacheRef.current.set(prefCode, budgets);
-        // 取得中に別の県へ切り替わっていたら破棄
-        if (reqId === muniDetailReqRef.current) setMuniDetail({ prefCode, budgets });
+        return budgets;
+      })
+      .finally(() => pendingDetails.current.delete(prefCode));
+    pendingDetails.current.set(prefCode, request);
+    return request;
+  }, []);
+
+  // 事業票・評価資料の閲覧だけなら、全年度の財政内訳は必要ない。
+  const detailPref = view.level === 'nationMuni' && selectedCode?.length === 5 ? selectedCode.slice(0, 2) : null;
+  const needBudget = category !== 'evaluation' || panel?.tab === 'flow' || panel?.tab === 'changes';
+  const pendingBudget = !!detailPref && detailPref !== muniDetail?.prefCode && needBudget;
+  useEffect(() => {
+    if (!pendingBudget || !detailPref) return;
+    let active = true;
+    setLoadError(null);
+    getMuniBudgets(detailPref)
+      .then((budgets) => {
+        if (active) setMuniDetail({ prefCode: detailPref, budgets });
       })
       .catch((err) => {
+        if (!active) return;
         console.error('市区町村詳細データ読み込みエラー:', err);
         setLoadError({
           message: '詳細データの読み込みに失敗しました',
-          retry: () => loadMuniDetail(prefCode),
+          retry: () => setBudgetRetry((n) => n + 1),
         });
       });
-  }, []);
-
-  // 全国市区町村ビューで団体を選択したら、内訳表示用に県別の詳細JSONを取得
-  useEffect(() => {
-    if (view.level !== 'nationMuni' || !selectedCode || selectedCode.length !== 5) return;
-    const prefCode = selectedCode.slice(0, 2);
-    if (muniDetail?.prefCode === prefCode) return;
-    loadMuniDetail(prefCode);
-  }, [view, selectedCode, muniDetail, loadMuniDetail]);
+    return () => { active = false; };
+  }, [pendingBudget, detailPref, getMuniBudgets, budgetRetry]);
 
   // 選択団体の詳細。選択年度がまだなければ表示中の年度（dataYear）にフォールバック
   const selectedRegion = selectedCode
@@ -331,8 +373,9 @@ export default function Home({ initialView = 'map' }: HomeProps) {
     }
     const place =
       selectedRegion?.name ?? (view.level === 'municipal' ? view.prefName : null);
-    document.title = place ? `${place}の財政 | ${base}` : base;
-  }, [selectedRegion, view, comparisonOpen]);
+    const subject = category === 'evaluation' ? '事務事業評価' : '財政';
+    document.title = place ? `${place}の${subject} | ${base}` : category === 'evaluation' ? `${subject} | ${base}` : base;
+  }, [selectedRegion, view, comparisonOpen, category]);
 
   // 選択団体の全年度データ（サイドバーの推移グラフ・前年比用）
   const yearlyBudgets = useMemo(
@@ -368,7 +411,7 @@ export default function Home({ initialView = 'map' }: HomeProps) {
     const p = fetchJson<LocalGovBudget[]>(dataUrl(`/budgets/municipal-all/${y}.json`))
       .then((budgets) => {
         setNationMuni((prev) =>
-          prev ? { ...prev, budgets: [...prev.budgets, ...budgets] } : prev
+          prev ? { ...prev, budgets: [...prev.budgets.filter((b) => b.fiscalYear !== y), ...budgets] } : prev
         );
         setNationMuniYears((prev) => new Set(prev).add(y));
         return true;
@@ -406,12 +449,13 @@ export default function Home({ initialView = 'map' }: HomeProps) {
   useEffect(() => {
     if (view.level !== 'nationMuni' || year === null || !nationMuni) return;
     if (nationMuniYears.has(year)) return;
+    if (category === 'evaluation' && !comparisonOpen && nationMuni.budgets.some((b) => b.fiscalYear === year)) return;
     loadNationMuniYearFg(year);
-  }, [view.level, year, nationMuni, nationMuniYears, loadNationMuniYearFg]);
+  }, [view.level, year, nationMuni, nationMuniYears, loadNationMuniYearFg, category, comparisonOpen]);
 
   // 初回表示後、残りの年度を新しい順に裏で先読みし、年度切替を待たせない
   useEffect(() => {
-    if (view.level !== 'nationMuni' || !nationMuni || years.length === 0) return;
+    if (view.level !== 'nationMuni' || !nationMuni || years.length === 0 || category === 'evaluation') return;
     let cancelled = false;
     void (async () => {
       for (const y of [...years].sort((a, b) => b - a)) {
@@ -422,13 +466,15 @@ export default function Home({ initialView = 'map' }: HomeProps) {
     return () => {
       cancelled = true;
     };
-  }, [view.level, nationMuni, years, loadNationMuniYear]);
+  }, [view.level, nationMuni, years, loadNationMuniYear, category]);
 
   // 全国市区町村ビューへ切り替える（境界と表示年度のデータは初回のみフェッチ。
   // 他年度は年度切替時に遅延ロード）。selectCode指定時はその団体を選択して移動（URL復元用）
   const enterNationMuni = useCallback(
-    (selectCode?: string) => {
+    (selectCode?: string, nextPanel: MapPanel | null = null) => {
+      const reqId = ++viewReqRef.current;
       const apply = () => {
+        setPanel(nextPanel);
         setView({ level: 'nationMuni' });
         setMunicipal(null);
         if (selectCode) {
@@ -440,46 +486,51 @@ export default function Home({ initialView = 'map' }: HomeProps) {
         }
       };
       if (nationMuni) {
+        setLoadingDrilldown(false);
         apply();
         return;
       }
       if (year === null) return;
       const firstYear = year;
-      const reqId = ++nationMuniReqRef.current;
+      const areasOnly = category === 'evaluation' && !comparisonOpen;
       setLoadError(null);
       setLoadingDrilldown(true);
       Promise.all([
-        fetchJson<LocalGovBudget[]>(dataUrl(`/budgets/municipal-all/${firstYear}.json`)),
+        areasOnly ? loadEvaluationAreas(firstYear) : fetchJson<LocalGovBudget[]>(dataUrl(`/budgets/municipal-all/${firstYear}.json`)),
         fetchTopoFeatures<GeoFeature>(dataUrl('/geo/municipal-all.topo.json')),
       ])
         .then(([budgets, geo]: [LocalGovBudget[], { features: GeoFeature[] }]) => {
-          if (reqId !== nationMuniReqRef.current) return;
-          // 先読みループが同じ年度を二重取得しないよう、取得済みとして登録する
-          nationMuniLoadsRef.current.set(firstYear, Promise.resolve(true));
-          setNationMuniYears((prev) => new Set(prev).add(firstYear));
+          if (reqId !== viewReqRef.current) return;
+          // 評価用の索引だけの場合は、ほかの指標を開いた段階で正式な年度データに置き換える。
+          if (!areasOnly) {
+            nationMuniLoadsRef.current.set(firstYear, Promise.resolve(true));
+            setNationMuniYears((prev) => new Set(prev).add(firstYear));
+          }
           setNationMuni({ budgets, features: geo.features });
           apply();
         })
         .catch((err) => {
-          if (reqId !== nationMuniReqRef.current) return;
+          if (reqId !== viewReqRef.current) return;
           console.error('全国市区町村データ読み込みエラー:', err);
           setLoadError({
             message: 'データの読み込みに失敗しました',
-            retry: () => enterNationMuni(selectCode),
+            retry: () => enterNationMuni(selectCode, nextPanel),
           });
         })
         .finally(() => {
-          if (reqId === nationMuniReqRef.current) setLoadingDrilldown(false);
+          if (reqId === viewReqRef.current) setLoadingDrilldown(false);
         });
     },
-    [nationMuni, year, focusOn]
+    [nationMuni, year, focusOn, category, comparisonOpen]
   );
 
   // 全国表示の粒度切替（都道府県 ⇔ 市区町村）。ドリルダウン中の切替も全国へ戻す
   const setGranularity = useCallback(
     (granularity: 'pref' | 'muni') => {
       if (granularity === 'pref') {
+        cancelViewLoad();
         if (view.level === 'nation') return;
+        setPanel(null);
         setView({ level: 'nation' });
         setMunicipal(null);
         // 市区町村を選択したままだと都道府県ビューで引けないので解除
@@ -487,10 +538,25 @@ export default function Home({ initialView = 'map' }: HomeProps) {
         return;
       }
       if (view.level === 'nationMuni') return;
+      setPanel(null);
       enterNationMuni();
     },
-    [view, enterNationMuni]
+    [view, enterNationMuni, cancelViewLoad]
   );
+
+  const searchProjects = (value: string) => {
+    const query = value.trim();
+    // 初回検索で境界の到着前に検索し直した場合も、読み込み中の市区町村地図を引き継ぐ。
+    if (!query || !projectQuery || !loadingDrilldown) cancelViewLoad();
+    setLoadError(null);
+    setPanel(null);
+    setSelectedCode(null);
+    setAvailability(null);
+    setKeyword(query);
+    pushHistory.current = !!query && query !== projectQuery;
+    // 全国検索は市区町村を最初に表示。再検索時は利用者が選んだ階層を保つ。
+    if (query && !projectQuery && view.level !== 'nationMuni') enterNationMuni();
+  };
 
   // 都道府県別のみの指標が選ばれたら市区町村ビュー（全国・ドリルダウンとも）を閉じる
   useEffect(() => {
@@ -507,52 +573,57 @@ export default function Home({ initialView = 'map' }: HomeProps) {
   }, [maxYear, year]);
 
   // 都道府県 → 市区町村ビューへドリルダウン。selectCode指定時はその団体を選択して移動
-  const drillDown = useCallback((prefCode: string, selectCode?: string) => {
+  const drillDown = useCallback((prefCode: string, selectCode?: string, nextPanel: MapPanel | null = null,
+    options?: { filter?: MunicipalityFilter | null; fromOverview?: boolean }) => {
     const prefName =
       national?.budgets.find((b) => b.code === prefCode)?.name ?? '';
-    const reqId = ++drillReqRef.current;
+    const reqId = ++viewReqRef.current;
+    setPanel(null);
     setLoadError(null);
     setLoadingDrilldown(true);
     Promise.all([
-      fetchJson<LocalGovBudget[]>(dataUrl(`/budgets/municipal/${prefCode}.json`)),
+      getMuniBudgets(prefCode),
       fetchTopoFeatures<GeoFeature>(dataUrl(`/geo/municipal/${prefCode}.topo.json`)),
     ])
       .then(([budgets, geo]: [LocalGovBudget[], { features: GeoFeature[] }]) => {
         // 別の県へ連続ドリルダウンしていたら古い応答は破棄
-        if (reqId !== drillReqRef.current) return;
-        // 詳細JSONは全国市区町村ビューの内訳表示にも使えるためキャッシュへ入れる
-        muniDetailCacheRef.current.set(prefCode, budgets);
+        if (reqId !== viewReqRef.current) return;
+        if (options?.fromOverview) {
+          pushHistory.current = true;
+          if (options.filter) setMetricKey('evaluationCoverage');
+        }
+        setAvailability(options?.filter ?? null);
         setMunicipal({ budgets, features: geo.features });
         setView({ level: 'municipal', prefCode, prefName });
         setSelectedCode(selectCode ?? null);
+        setPanel(selectCode ? nextPanel : null);
         if (selectCode) focusOn(selectCode);
       })
       .catch((err) => {
-        if (reqId !== drillReqRef.current) return;
+        if (reqId !== viewReqRef.current) return;
         console.error('市区町村データ読み込みエラー:', err);
         setLoadError({
           message: 'データの読み込みに失敗しました',
-          retry: () => drillDown(prefCode, selectCode),
+          retry: () => drillDown(prefCode, selectCode, nextPanel, options),
         });
       })
       .finally(() => {
-        if (reqId === drillReqRef.current) setLoadingDrilldown(false);
+        if (reqId === viewReqRef.current) setLoadingDrilldown(false);
       });
-  }, [national, focusOn]);
+  }, [national, focusOn, getMuniBudgets]);
 
   // --- URL共有: 表示状態（年度・指標・粒度・選択）をクエリに反映・復元 ---
-  const urlRestoredRef = useRef(false);
+  const [urlRestored, setUrlRestored] = useState(false);
 
-  // 初回ロード時にクエリから状態を復元する
-  useEffect(() => {
-    if (!national || urlRestoredRef.current) return;
-    urlRestoredRef.current = true;
-
+  // 共有リンク（旧 /evaluations/ の資料・検索リンクも含む）と履歴から復元する。
+  const restoreLocation = useCallback(() => {
     const params = new URLSearchParams(window.location.search);
+    const legacy = legacyMapCode(params);
     // 指標はクエリ（m）優先、なければ指標別の事前ビルドページ（/m/{指標}）のパスから復元
     const pathMetric = window.location.pathname.match(/\/m\/([A-Za-z]+)\/?$/)?.[1];
     const m = params.get('m') ?? pathMetric;
     if (m && METRICS.some((d) => d.key === m)) setMetricKey(m as MapMetricKey);
+    else setMetricKey(/\/evaluations\/?$/.test(window.location.pathname) ? 'evaluationCoverage' : 'expenditure');
     const comparisonX = params.get('x');
     const comparisonY = params.get('yMetric');
     if (comparisonX && METRICS.some((d) => d.key === comparisonX)) {
@@ -567,25 +638,58 @@ export default function Home({ initialView = 'map' }: HomeProps) {
     // 県別の事前ビルドページ（/p/{県コード}）ではパスを選択状態の初期値にする
     // （クエリの sel があればそちらを優先）
     const pathPref = window.location.pathname.match(/\/p\/(\d{2})\/?$/)?.[1];
-    const sel = params.get('sel') ?? pathPref ?? null;
-    const muniSel = sel && /^\d{5}$/.test(sel) ? sel : undefined;
-    const prefSel = sel && /^\d{2}$/.test(sel) ? sel : undefined;
-    const drillPref = params.get('v');
-
-    if (drillPref && /^\d{2}$/.test(drillPref)) {
-      drillDown(drillPref, muniSel);
-    } else if (params.get('g') === 'muni') {
-      enterNationMuni(muniSel);
-    } else if (prefSel) {
-      setSelectedCode(prefSel);
-      focusOn(prefSel);
+    const code = legacy ?? params.get('sel') ?? pathPref;
+    const sel = code && /^(0[1-9]|[123]\d|4[0-7])(?:\d{3})?$/.test(code) ? code : null;
+    const muniSel = sel?.length === 5 ? sel : undefined;
+    const prefSel = sel?.length === 2 ? sel : undefined;
+    const v = params.get('v');
+    const nationMuni = !prefSel && !v && params.get('g') === 'muni';
+    const drillPref = prefSel || nationMuni ? null : muniSel?.slice(0, 2)
+      ?? (v && /^(0[1-9]|[123]\d|4[0-7])$/.test(v) ? v : null);
+    const level = drillPref ? 'municipal' : nationMuni ? 'nationMuni' : 'nation';
+    const available = params.get('available');
+    const filter = drillPref && (available === 'costs' || available === 'projects') ? available : null;
+    const nextPanel = muniSel || prefSel ? readMapPanel(params, window.location.hash) : null;
+    setKeyword(drillPref ? '' : params.get('project')?.trim().slice(0, 100) ?? '');
+    pushHistory.current = false;
+    cancelViewLoad();
+    // 同じ地図内の「戻る」「進む」では地形を再取得しない。別の地域の詳細は地図と一緒に開く。
+    if (view.level === level && (view.level !== 'municipal' || view.prefCode === drillPref)) {
+      setPanel(nextPanel);
+      setAvailability(filter);
+      if (sel === selectedCode) return;
+      setSelectedCode(sel);
+      if (sel) focusOn(sel);
+      return;
     }
-    if (params.get('f') === '1' && (muniSel || prefSel)) setFlowOpen(true);
-  }, [national, drillDown, enterNationMuni, focusOn]);
+    if (drillPref) {
+      drillDown(drillPref, muniSel, nextPanel, { filter });
+    } else if (level === 'nationMuni') {
+      setPanel(null);
+      if (!muniSel) setSelectedCode(null);
+      enterNationMuni(muniSel, nextPanel);
+    } else {
+      setPanel(nextPanel);
+      setView({ level: 'nation' });
+      setMunicipal(null);
+      setSelectedCode(prefSel ?? null);
+      if (prefSel) focusOn(prefSel);
+    }
+  }, [cancelViewLoad, drillDown, enterNationMuni, focusOn, selectedCode, view]);
+
+  useEffect(() => {
+    if (!national) return;
+    if (!urlRestored) {
+      restoreLocation();
+      setUrlRestored(true);
+    }
+    window.addEventListener('popstate', restoreLocation);
+    return () => window.removeEventListener('popstate', restoreLocation);
+  }, [national, restoreLocation, urlRestored]);
 
   // 状態が変わるたびにURLへ書き出す（復元前は書かない）
   useEffect(() => {
-    if (!urlRestoredRef.current) return;
+    if (!urlRestored || loadingDrilldown) return;
     // 事前ビルドページ（OGP入り）のパスに載せ替える。都道府県選択（県名入り）を優先し、
     // それ以外で指標を選んでいれば指標別ページ（指標名入りタイトル＋指標別コロプレス画像）。
     // そのままURLを共有すると「どこの・何の」地図かが伝わる
@@ -607,8 +711,10 @@ export default function Home({ initialView = 'map' }: HomeProps) {
       if (scale !== 'perCapita') params.set('s', scale);
       if (view.level === 'nationMuni') params.set('g', 'muni');
       if (view.level === 'municipal') params.set('v', view.prefCode);
+      if (localFilter) params.set('available', localFilter);
+      if (projectQuery) params.set('project', projectQuery);
       if (selectedCode) params.set('sel', selectedCode);
-      if (flowOpen && selectedCode) params.set('f', '1');
+      if (panel && selectedCode) writeMapPanel(params, panel);
     }
     const path = comparisonOpen
       ? dataUrl('/compare/')
@@ -618,14 +724,23 @@ export default function Home({ initialView = 'map' }: HomeProps) {
           ? dataUrl(`/m/${metricKey}/`)
           : dataUrl('/');
     const qs = params.toString();
-    window.history.replaceState(null, '', `${path}${qs ? `?${qs}` : ''}`);
+    const url = `${path}${qs ? `?${qs}` : ''}`;
+    if (window.location.pathname + window.location.search + window.location.hash !== url) {
+      if (pushHistory.current) window.history.pushState(null, '', url);
+      else window.history.replaceState(null, '', url);
+    }
+    pushHistory.current = false;
   }, [
+    urlRestored,
+    loadingDrilldown,
     year,
     metricKey,
     scale,
     view,
+    localFilter,
+    projectQuery,
     selectedCode,
-    flowOpen,
+    panel,
     comparisonOpen,
     comparisonXKey,
     comparisonYKey,
@@ -634,6 +749,8 @@ export default function Home({ initialView = 'map' }: HomeProps) {
   // 「全国に戻る」ポップアップから全国ビューへ復帰
   // （表示していた県を選択状態にし、ドリルダウン用ポップアップも出す）
   const backToNation = useCallback(() => {
+    cancelViewLoad();
+    setPanel(null);
     if (view.level === 'municipal') {
       setSelectedCode(view.prefCode);
       focusOn(view.prefCode, false);
@@ -642,13 +759,18 @@ export default function Home({ initialView = 'map' }: HomeProps) {
     }
     setView({ level: 'nation' });
     setMunicipal(null);
-  }, [view, focusOn]);
+  }, [view, focusOn, cancelViewLoad]);
 
   // 選択の反映。市区町村ビューで他県（2桁コード）を選択したら
   // 市区町村レイヤーを閉じて全国ビューに戻る（選択は維持）
   const handleSelectCode = useCallback(
     (code: string | null) => {
+      cancelViewLoad();
+      const match = code && projectQuery && projectMatches?.[code];
+      setPanel(match ? { tab: 'projects', query: projectQuery, nameOnly: true } : null);
+      if ((localFilter || projectQuery) && code && !selectedCode) pushHistory.current = true;
       setSelectedCode(code);
+      if (code && match) focusOn(code);
       if (
         code !== null &&
         code.length === 2 &&
@@ -661,16 +783,21 @@ export default function Home({ initialView = 'map' }: HomeProps) {
         focusOn(code, false);
       }
     },
-    [view, focusOn]
+    [view, focusOn, cancelViewLoad, localFilter, selectedCode, projectQuery, projectMatches]
   );
 
   // 検索結果の選択
   const handleSearchSelect = useCallback(
     (entry: SearchEntry) => {
+      cancelViewLoad();
+      setPanel(null);
       if (!entry.prefCode) {
         // 都道府県: 選択して移動（市区町村ビュー中なら全国ビューへ戻る）
-        if (view.level === 'nationMuni') setView({ level: 'nation' });
-        handleSelectCode(entry.code);
+        if (view.level !== 'nation') {
+          setView({ level: 'nation' });
+          setMunicipal(null);
+        }
+        setSelectedCode(entry.code);
         focusOn(entry.code);
       } else if (view.level === 'nationMuni') {
         // 全国市区町村ビュー中: そのまま選択して移動
@@ -685,9 +812,10 @@ export default function Home({ initialView = 'map' }: HomeProps) {
         drillDown(entry.prefCode, entry.code);
       }
     },
-    [view, handleSelectCode, drillDown, focusOn]
+    [view, cancelViewLoad, drillDown, focusOn]
   );
 
+  const localEvaluation = category === 'evaluation' && view.level === 'municipal';
   const viewKey =
     view.level === 'municipal'
       ? `municipal-${view.prefCode}`
@@ -756,16 +884,19 @@ export default function Home({ initialView = 'map' }: HomeProps) {
                     className={`metric-toggle-button ${active ? 'active' : ''}`}
                     onClick={() => setMetricKey(entry.key)}
                     aria-pressed={active}
+                    aria-label={entry.key === 'evaluationTransparency' ? def.label : undefined}
                     title={entry.groupKey ? `${entry.label}（${groupVariants(entry.groupKey).map((v) => v.label).join('・')}）` : def.description}
                   >
-                    {entry.label}
+                    {entry.key === 'evaluationCoverage' ? '収録状況' : entry.key === 'evaluationTransparency'
+                      ? <><span className="ev-long-label">事業別</span>決算<span className="ev-long-label">額の</span>収録率</>
+                      : entry.label}
                   </button>
                 );
               })}
             </div>
           </div>}
-          {/* 年度（または選挙）は常に右端。年度によらない指標でも消さず、いつ時点の値かを出して無効にする */}
-            {category === 'election' ? (
+          {/* 事務事業評価の対象年度は団体ごとに異なり、予算マップの年度では絞らない。 */}
+            {category === 'evaluation' ? null : category === 'election' ? (
               <div className="year-select" title="表示する選挙">
                 <select aria-label="選挙" value={electionYear ?? ELECTION_YEARS[ELECTION_YEARS.length - 1]} onChange={(e) => setElectionYear(Number(e.target.value))}>
                   {ELECTION_YEARS.map((y) => (
@@ -792,10 +923,12 @@ export default function Home({ initialView = 'map' }: HomeProps) {
             metricKey={metricKey}
             comparisonActive={comparisonOpen}
             onSelectCategory={(c) => {
+              setPanel(null);
               setComparisonOpen(false);
               setMetricKey(lastKeyByCategoryRef.current[c] ?? CATEGORY_DEFAULT_KEY[c])
             }}
             onSelectComparison={() => {
+              setPanel(null);
               setComparisonOpen(true);
               setRankingOpen(false);
               if (view.level === 'municipal') setGranularity('pref');
@@ -820,7 +953,7 @@ export default function Home({ initialView = 'map' }: HomeProps) {
           onScaleChange={setScale}
           onGranularityChange={setGranularity}
         />
-      ) : <main className="main">
+      ) : <main className={category === 'evaluation' ? 'main evaluation-map' : 'main'}>
         <div className="map-container">
           <BudgetMap
             viewKey={viewKey}
@@ -835,39 +968,53 @@ export default function Home({ initialView = 'map' }: HomeProps) {
             electionYear={electionYear}
             selectedCode={selectedCode}
             onSelectCode={handleSelectCode}
+            highlighted={category === 'evaluation' ? highlighted : null}
+            projectQuery={projectQuery}
+            projectMatches={projectMatches ?? undefined}
             onDrillDown={prefOnly ? undefined : drillDown}
             onBack={view.level === 'municipal' ? backToNation : undefined}
+            docked={docked}
             focusTarget={focusTarget}
             borderFeatures={view.level === 'nationMuni' ? national?.features : undefined}
-            onShowFlow={() => setFlowOpen(true)}
+            onShowFlow={() => openPanel({ tab: 'flow' })}
           />
-          <SearchBox entries={searchEntries} onSelect={handleSearchSelect} />
-          {!isCategoryMetric && (
-            <button className="ranking-toggle" onClick={() => setRankingOpen(true)}>
-              ランキング
-            </button>
-          )}
-          {/* 都道府県別のみの指標では表示単位の切替を出さない */}
-          {!prefOnly && (
-            <div className="granularity-toggle" role="group" aria-label="表示単位">
-              <button
-                className={`granularity-button ${view.level !== 'nationMuni' ? 'active' : ''}`}
-                onClick={() => setGranularity('pref')}
-                aria-pressed={view.level !== 'nationMuni'}
-                disabled={muniOnly}
-                title={muniOnly ? 'この指標は市区町村別のみ' : undefined}
-              >
-                都道府県
+          <div className="map-options">
+            <SearchBox
+              placeholder={category === 'evaluation' ? '自治体を検索' : undefined}
+              entries={searchEntries}
+              onSelect={handleSearchSelect}
+            />
+            {!isCategoryMetric && (
+              <button className="ranking-toggle" onClick={() => setRankingOpen(true)}>
+                ランキング
               </button>
-              <button
-                className={`granularity-button ${view.level === 'nationMuni' ? 'active' : ''}`}
-                onClick={() => setGranularity('muni')}
-                aria-pressed={view.level === 'nationMuni'}
-              >
-                市区町村
-              </button>
-            </div>
-          )}
+            )}
+            {/* 都道府県別のみの指標では表示単位の切替を出さない */}
+            {!prefOnly && (
+              <div className="granularity-toggle" role="group" aria-label={localEvaluation ? '表示範囲' : '表示単位'}>
+                {localEvaluation ? (
+                  <span className="granularity-button active ev-local-scope" aria-current="true">{view.prefName}内</span>
+                ) : (
+                  <button
+                    className={`granularity-button ${view.level !== 'nationMuni' ? 'active' : ''}`}
+                    onClick={() => setGranularity('pref')}
+                    aria-pressed={view.level !== 'nationMuni'}
+                    disabled={muniOnly}
+                    title={muniOnly ? 'この指標は市区町村別のみ' : undefined}
+                  >
+                    都道府県
+                  </button>
+                )}
+                <button
+                  className={`granularity-button ${view.level === 'nationMuni' ? 'active' : ''}`}
+                  onClick={() => setGranularity('muni')}
+                  aria-pressed={view.level === 'nationMuni'}
+                >
+                  {localEvaluation ? '全国の市区町村' : '市区町村'}
+                </button>
+              </div>
+            )}
+          </div>
           {loadingDrilldown && <div className="map-loading">市区町村データを読み込み中...</div>}
           {loadError && (
             <div className="load-error-banner" role="alert">
@@ -899,12 +1046,14 @@ export default function Home({ initialView = 'map' }: HomeProps) {
               electionYear={electionYear}
               year={yearIndependent ? null : dataYear}
               selectedCode={selectedCode}
+              localName={metricKey === 'evaluationTransparency' && view.level === 'municipal' ? view.prefName : undefined}
               granularity={view.level === 'nationMuni' ? 'muni' : 'pref'}
               onGranularityChange={setGranularity}
               prefOnly={prefOnly}
               loading={loadingDrilldown}
               onSelect={(code) => {
                 setRankingOpen(false);
+                setPanel(null);
                 setSelectedCode(code);
                 focusOn(code);
               }}
@@ -912,18 +1061,48 @@ export default function Home({ initialView = 'map' }: HomeProps) {
             />
           )}
         </div>
-        <Sidebar
-          selectedRegion={selectedRegion}
-          yearlyBudgets={yearlyBudgets}
-          regionBudgets={regionBudgets}
-          comparisonBudgets={comparisonBudgets}
-          regionScope={regionScope}
-          metricKey={metricKey}
-          scale={scale}
-          electionYear={electionYear}
-          flowOpen={flowOpen}
-          onFlowOpenChange={setFlowOpen}
-        />
+        {category === 'evaluation' ? (
+          <EvaluationSidebar key={metricKey + viewKey}
+            coverage={coverage}
+            available={localFilter}
+            keyword={projectQuery}
+            projectMatches={projectMatches}
+            onSearch={searchProjects}
+            onRetrySearch={retryProjectSearch}
+            onScope={setGranularity}
+            loadingMap={loadingDrilldown}
+            onClearAvailable={() => setAvailability(null)}
+            hidden={docked && !!selectedRegion}
+            region={projectQuery && panel ? null : selectedRegion}
+            regions={regionBudgets}
+            scope={regionScope}
+            transparency={metricKey === 'evaluationTransparency'}
+            onHighlight={setHighlighted}
+            coverageError={coverageError}
+            onRetryCoverage={loadCoverage}
+            onPanelChange={openPanel}
+            onSelect={(code) => { handleSelectCode(code); if (code && !projectMatches?.[code]) focusOn(code); }}
+            onDrillDown={(code, filter) => drillDown(code, undefined, null, { filter, fromOverview: true })}
+          />
+        ) : (
+          <Sidebar
+            selectedRegion={selectedRegion}
+            yearlyBudgets={yearlyBudgets}
+            regionBudgets={regionBudgets}
+            comparisonBudgets={comparisonBudgets}
+            regionScope={regionScope}
+            metricKey={metricKey}
+            scale={scale}
+            electionYear={electionYear}
+            onShowFlow={() => openPanel({ tab: 'flow' })}
+          />
+        )}
+        {panel && selectedRegion && (
+          <SankeyModal key={selectedRegion.code} docked={docked} budget={selectedRegion} yearlyBudgets={yearlyBudgets}
+            pendingBudget={pendingBudget} retryBudget={pendingBudget ? loadError?.retry : undefined}
+            panel={panel} onPanelChange={openPanel}
+            onClose={() => projectQuery ? handleSelectCode(null) : openPanel(null)} />
+        )}
       </main>}
     </div>
   );

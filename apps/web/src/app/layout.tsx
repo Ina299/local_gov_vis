@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import 'leaflet/dist/leaflet.css';
 import './globals.css';
 import './theme.css';
+import './evaluations.css';
 
 const SITE_URL = 'https://ina299.github.io/local_gov_vis/';
 const TITLE = '地方自治体予算マップ';

@@ -4,6 +4,7 @@ import type {
   EvaluationSourceStatus,
   ProjectEvaluation,
 } from '@/types/evaluation';
+import { includesTerms, normalizeSearch, searchTerms } from './projectNameSearch';
 
 export const EVALUATION_STATUS_LABELS: Record<AcquisitionStatus, string> = {
   ok: '取得済み',
@@ -18,38 +19,43 @@ export interface EvaluationFilters {
   evaluationYear: string;
   fiscalYear: string;
   query: string;
+  nameOnly?: boolean;
 }
 
 export const EMPTY_EVALUATION_FILTERS: EvaluationFilters = {
   municipality: '', evaluationYear: '', fiscalYear: '', query: '',
 };
 
-function normalizeSearch(value: string): string {
-  return value.normalize('NFKC').toLocaleLowerCase('ja-JP');
-}
-
 export function matchesEvaluationYear(year: number | null, filter: string): boolean {
   return filter === '' || (filter === 'unknown' ? year === null : String(year) === filter);
 }
+
+// ローダーは更新ごとに新しい事業票を返す。同じ票の検索用テキストは入力のたびに作り直さない。
+const searchTexts = new WeakMap<ProjectEvaluation, string>();
 
 /** Official assessment-cycle and assessed fiscal years are deliberately independent. */
 export function filterEvaluations(
   projects: ProjectEvaluation[], filters: EvaluationFilters,
 ): ProjectEvaluation[] {
-  const terms = normalizeSearch(filters.query).trim().split(/\s+/).filter(Boolean);
+  const terms = searchTerms(filters.query);
   return projects.filter((project) => {
     if (filters.municipality && project.municipalityCode !== filters.municipality) return false;
     if (!matchesEvaluationYear(project.evaluationYear, filters.evaluationYear)) return false;
     if (!matchesEvaluationYear(project.initialBudget?.fiscalYear ?? project.evaluatedFiscalYear, filters.fiscalYear)) return false;
     if (!terms.length) return true;
-    const text = normalizeSearch([
-      project.projectName, project.projectCode, project.municipalityName, project.department,
-      project.initialBudget?.category, project.initialBudget?.item, project.initialBudget?.account,
-      project.purpose, project.activities, project.outcomes,
-      ...project.indicators.flatMap((indicator) => [indicator.name, indicator.target, indicator.actual]),
-      ...project.ratings.flatMap((rating) => [rating.label, rating.value]),
-    ].filter(Boolean).join(' '));
-    return terms.every((term) => text.includes(term));
+    if (filters.nameOnly) return includesTerms(normalizeSearch(project.projectName), terms);
+    let text = searchTexts.get(project);
+    if (text === undefined) {
+      text = normalizeSearch([
+        project.projectName, project.projectCode, project.municipalityName, project.department,
+        project.initialBudget?.category, project.initialBudget?.item, project.initialBudget?.account,
+        project.purpose, project.activities, project.outcomes,
+        ...project.indicators.flatMap((indicator) => [indicator.name, indicator.target, indicator.actual]),
+        ...project.ratings.flatMap((rating) => [rating.label, rating.value]),
+      ].filter(Boolean).join(' '));
+      searchTexts.set(project, text);
+    }
+    return includesTerms(text, terms);
   });
 }
 
@@ -79,21 +85,24 @@ export function formatEvaluationYear(year: number | null): string {
   return year === null ? '年度不明' : `${year}年度`;
 }
 
+const yen = new Intl.NumberFormat('ja-JP', { maximumFractionDigits: 20 });
+const jst = new Intl.DateTimeFormat('ja-JP', {
+  timeZone: 'Asia/Tokyo', year: 'numeric', month: '2-digit', day: '2-digit',
+  hour: '2-digit', minute: '2-digit',
+});
+
 /** Preserve zero. Do not estimate absent cost categories or round away source precision. */
 export function formatEvaluationAmount(amountYen: number | null): string {
   return amountYen === null || !Number.isFinite(amountYen)
     ? '金額未取得'
-    : `${amountYen.toLocaleString('ja-JP', { maximumFractionDigits: 20 })}円`;
+    : `${yen.format(amountYen)}円`;
 }
 
 export function formatEvaluationTimestamp(value: string | null): string {
   if (!value) return '記録なし';
   const timestamp = new Date(value);
   if (Number.isNaN(timestamp.getTime())) return '日時不明';
-  return `${timestamp.toLocaleString('ja-JP', {
-    timeZone: 'Asia/Tokyo', year: 'numeric', month: '2-digit', day: '2-digit',
-    hour: '2-digit', minute: '2-digit',
-  })}（日本時間）`;
+  return `${jst.format(timestamp)}（日本時間）`;
 }
 
 /** Treat source links as untrusted data, even when rendered from a local static file. */

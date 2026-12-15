@@ -1,6 +1,6 @@
 import type { LocalGovBudget, MapScale } from '@/types/budget';
 import { formatAmount } from './format';
-import { coverageLabel } from './evaluationCoverage';
+import { comparableRate, coverageLabel } from './evaluationCoverage';
 
 /** 地図で色分けする指標 */
 export type MapMetricKey =
@@ -614,7 +614,7 @@ export const METRICS: MetricDef[] = [
   },
   {
     key: 'evaluationCoverage',
-    label: '事務事業評価の整備状況',
+    label: '事務事業評価の収録状況',
     kind: 'category',
     category: 'evaluation',
     yearIndependent: true,
@@ -623,13 +623,12 @@ export const METRICS: MetricDef[] = [
   },
   {
     key: 'evaluationTransparency',
-    label: '透明度',
+    label: '事業別決算額の収録率',
     kind: 'ratio',
     category: 'evaluation',
     yearIndependent: true,
-    invertColor: true,
     description:
-      '歳出総額（決算）のうち、公開された評価資料から事業ごとの決算額を読み取れた割合。比べられる年度のうち最も高い年度の値。0%は読み取れた決算額がない（資料が無い・金額が無い・機械で読める形で公開されていない、のいずれか）',
+      '評価資料から読み取れた事業別決算額の合計が歳出総額に占める割合。同年度で比較できる中で最も高い割合を示し、年度が異なる参考値や未取得の資料は区別する',
   },
 ];
 
@@ -748,7 +747,7 @@ export function metricValue(
     if (key === 'electionRulingShare') return rulingShare(election);
     return key === 'electionWinnerMargin' ? election.winnerMargin : election.winnerShare;
   }
-  if (key === 'evaluationTransparency') return budget.evaluationCoverage?.transparency ?? null;
+  if (key === 'evaluationTransparency') return comparableRate(budget.evaluationCoverage);
   if (key === 'roadFunding' || key === 'roadFundingChange' || key === 'roadFundingAnomaly') {
     const funding = budget.roadFunding;
     if (!funding) return null;
@@ -901,6 +900,7 @@ export function formatMetricValue(value: number, key: MapMetricKey): string {
     case 'index':
       return value.toFixed(2);
     case 'ratio':
+      if (key === 'evaluationTransparency' && value > 0 && value < 0.001) return '0.1%未満';
       return `${(value * 100).toFixed(1)}%`;
     case 'density':
       return `${Math.round(value).toLocaleString()}人/km²`;

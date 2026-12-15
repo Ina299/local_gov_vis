@@ -1,0 +1,173 @@
+'use client';
+
+import { useDeferredValue, useEffect, useMemo, useState } from 'react';
+import { createEvaluationRequest, createEvaluationShardLoader, loadEvaluationIndex, type EvaluationLoadState, type LoadedEvaluationShard } from '@/lib/evaluationLoader';
+import { evaluationYearOptions, filterEvaluations, formatEvaluationTimestamp } from '@/lib/evaluations';
+import { isPrefectureEvaluationCode } from '@/lib/evaluationEvidenceLoader';
+import { readLargeEvaluation } from '@/lib/readLargeEvaluation';
+import type { EvaluationPanel } from '@/lib/mapPanel';
+import type { EvaluationDataset } from '@/types/evaluation';
+import { CoverageSummary, ProjectCard } from './NormalizedEvaluationDetails';
+import { ProjectCostSankey } from './ProjectCostSankey';
+
+const PAGE_SIZE = 20;
+const loader = createEvaluationShardLoader({ backgroundLoad: readLargeEvaluation });
+
+function YearFilter({ label, value, years, onChange }: {
+  label: string;
+  value: string;
+  years: string[];
+  onChange: (value: string) => void;
+}) {
+  return <label>{label}
+    <select value={value} onChange={(e) => onChange(e.target.value)}>
+      <option value="">すべての年度</option>
+      {years.map((year) => <option key={year} value={year}>
+        {year === 'unknown' ? '年度不明' : `${year}年度`}
+      </option>)}
+    </select>
+  </label>;
+}
+
+type ProjectPanel = Extract<EvaluationPanel, { tab: 'projects' }>;
+
+function ProjectSearch({ dataset, code, name, search, active, onPanelChange }: {
+  dataset: EvaluationDataset;
+  code: string;
+  name: string;
+  search: ProjectPanel;
+  active: boolean;
+  onPanelChange: (panel: EvaluationPanel) => void;
+}) {
+  const [query, setQuery] = useState(search.query ?? '');
+  const term = useDeferredValue(query);
+  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
+  const evaluationYears = useMemo(() => evaluationYearOptions([
+    ...dataset.projects.map((project) => project.evaluationYear),
+    ...dataset.sources.map((source) => source.evaluationYear),
+  ]), [dataset]);
+  const fiscalYears = useMemo(() => evaluationYearOptions(
+    dataset.projects.map((project) => project.initialBudget?.fiscalYear ?? project.evaluatedFiscalYear)
+  ), [dataset]);
+  const evaluationYear = search.evaluationYear && evaluationYears.includes(search.evaluationYear) ? search.evaluationYear : '';
+  const fiscalYear = search.fiscalYear && fiscalYears.includes(search.fiscalYear) ? search.fiscalYear : '';
+  const projects = useMemo(() => filterEvaluations(dataset.projects, {
+    municipality: code, evaluationYear, fiscalYear, query: term, nameOnly: search.nameOnly,
+  }), [dataset, code, evaluationYear, fiscalYear, term, search.nameOnly]);
+
+  // 地図の再描画と共有 URL の更新は、入力が落ち着いてから一度だけ行う。
+  useEffect(() => { setQuery(search.query ?? ''); }, [search.query]);
+  useEffect(() => {
+    if (!active || query === (search.query ?? '')) return;
+    const timer = window.setTimeout(() => onPanelChange({ ...search, query: query || undefined }), 300);
+    return () => window.clearTimeout(timer);
+  }, [query, search, active, onPanelChange]);
+
+  const setYear = (key: 'evaluationYear' | 'fiscalYear', value: string) => {
+    onPanelChange({ ...search, query: query || undefined, [key]: value || undefined });
+    setVisibleCount(PAGE_SIZE);
+  };
+  const clearSearch = () => {
+    setQuery('');
+    onPanelChange({ tab: 'projects' });
+    setVisibleCount(PAGE_SIZE);
+  };
+  const filtered = !!(term || evaluationYear || fiscalYear);
+
+  return <>
+    <form className="evaluation-filters evaluation-project-filters" role="search"
+      aria-label="選択した自治体の事業を検索" onSubmit={(event) => event.preventDefault()}>
+      <label className="evaluation-query">{name}の{search.nameOnly ? '事業名を検索' : '事業を検索'}
+        <input type="search" value={query} placeholder={search.nameOnly ? '事業名' : '事業名、担当課、目的、成果など'}
+          onChange={(event) => { setQuery(event.target.value); setVisibleCount(PAGE_SIZE); }} />
+      </label>
+      <YearFilter label="評価年度（資料表記）" value={evaluationYear} years={evaluationYears}
+        onChange={(value) => setYear('evaluationYear', value)} />
+      <YearFilter label="対象年度" value={fiscalYear} years={fiscalYears}
+        onChange={(value) => setYear('fiscalYear', value)} />
+    </form>
+    {search.nameOnly && <div className="ev-name-only">
+      事業名のみで絞り込み中
+      <button className="text-button" type="button"
+        onClick={() => { setVisibleCount(PAGE_SIZE); onPanelChange({ ...search, query, nameOnly: undefined }); }}>
+        目的・成果なども含める
+      </button>
+    </div>}
+    <CoverageSummary sources={dataset.sources} />
+    <section aria-busy={query !== term} className="evaluation-results" aria-labelledby="evaluation-results-title">
+      <div className="evaluation-section-heading">
+        <h3 id="evaluation-results-title">事業の年度別評価</h3>
+        <p role="status">{projects.length.toLocaleString()}件{projects.length > visibleCount && `中 ${visibleCount}件を表示`}</p>
+      </div>
+      <p className="evaluation-muted">取得資料から抽出した年度別の記録です。同じ事業・金額の再掲を含むため、単純合算はできません。</p>
+      {projects.length === 0 ? <div className="evaluation-state">
+        <h4>{filtered ? '条件に一致する事業がありません' : '抽出済みの事業がありません'}</h4>
+        <p>未取得・取得失敗・未対応の資料は検索結果に含まれません。取得状況と自治体の原資料も確認してください。</p>
+        {filtered && <button type="button" className="evaluation-button" onClick={clearSearch}>検索語・年度をリセット</button>}
+      </div> : <div className="evaluation-project-list">
+        {projects.slice(0, visibleCount).map((project) => <ProjectCard key={project.id} project={project} />)}
+      </div>}
+      {projects.length > visibleCount && <button type="button" className="evaluation-button evaluation-more"
+        onClick={() => setVisibleCount((count) => count + PAGE_SIZE)}>
+        次の{Math.min(PAGE_SIZE, projects.length - visibleCount)}件を表示
+      </button>}
+    </section>
+  </>;
+}
+
+interface LoadedProjects {
+  shard: LoadedEvaluationShard | null;
+  historical: number;
+}
+interface Props {
+  code: string;
+  name: string;
+  costs?: Extract<EvaluationPanel, { tab: 'costs' }>;
+  search?: ProjectPanel;
+  active: EvaluationPanel['tab'] | null;
+  onPanelChange: (panel: EvaluationPanel) => void;
+}
+
+export function MunicipalityEvaluations({ code, name, costs, search, active, onPanelChange }: Props) {
+  const [load, setLoad] = useState<EvaluationLoadState<LoadedProjects>>({ status: 'loading' });
+  const [retry, setRetry] = useState(0);
+  useEffect(() => createEvaluationRequest<LoadedProjects>().run(async (signal) => {
+    const scope = isPrefectureEvaluationCode(code) ? 'prefecture' : 'municipal';
+    const index = await loadEvaluationIndex(signal, fetch, scope);
+    const entry = index.municipalities.find((row) => row.municipalityCode === code);
+    if (entry?.dataStatus !== 'primary_available') {
+      return { shard: null, historical: entry?.historicalEvaluationRecords ?? 0 };
+    }
+    return { shard: await loader.load(entry, signal, retry > 0), historical: entry.historicalEvaluationRecords };
+  }, setLoad), [code, retry]);
+
+  if (load.status === 'loading') return <div className="sankey-body" role="status">{name}の事業票を読み込んでいます…</div>;
+  if (load.status === 'error') return <div className="sankey-body" role="alert">
+    <h3>{name}の事業票を読み込めませんでした</h3>
+    <p>{load.message}</p>
+    <button type="button" className="evaluation-button" onClick={() => setRetry(retry + 1)}>収録状況と事業票を再読み込み</button>
+  </div>;
+  const { shard, historical } = load.value;
+  if (!shard) return <div className="sankey-body">
+    <h3>この自治体の整理済み事業票は未収録です</h3>
+    {historical > 0 && <p>別管理の過去資料 {historical.toLocaleString()}件は事業票に含みません。</p>}
+    <button type="button" className="text-button" onClick={() => onPanelChange({ tab: 'sources' })}>資料・本文を見る</button>
+  </div>;
+
+  const { dataset, integrity } = shard;
+  const warning = integrity === 'sha256_unavailable' &&
+    <p className="evaluation-warning-list" role="status">このブラウザではSHA-256を検証できません。バイト数・自治体コード・名称・件数と形式は確認済みです。</p>;
+  return <>
+    {costs && <div className="sankey-body evaluation-content" hidden={active !== 'costs'}>
+      {warning}
+      <ProjectCostSankey projects={dataset.projects} municipalityCode={code} municipalityName={name}
+        panel={costs} onPanelChange={onPanelChange} />
+    </div>}
+    {search && <div className="sankey-body evaluation-content" hidden={active !== 'projects'}>
+      {warning}
+      <ProjectSearch code={code} name={name} dataset={dataset} search={search}
+        active={active === 'projects'} onPanelChange={onPanelChange} />
+      <p className="evaluation-muted evaluation-shard-note">自治体データ生成 {formatEvaluationTimestamp(dataset.generatedAt)} · {integrity === 'sha256_verified' ? 'SHA-256検証済み' : 'SHA-256未検証'}</p>
+    </div>}
+  </>;
+}

@@ -9,7 +9,16 @@ import type { ProjectEvaluation } from '@/types/evaluation';
 export type FlowKind = 'actual' | 'budget';
 export const FLOW_KIND_LABEL: Record<FlowKind, string> = { actual: '決算額', budget: '予算額' };
 
-export interface FlowProject { key: string; name: string; department: string; group: string; amount: number; records: number }
+export interface FlowProject {
+  key: string;
+  name: string;
+  department: string;
+  group: string;
+  amount: number;
+  records: number;
+  /** 集計で実際に使った事業票（同額の再掲を含む）。事業名の部分一致で開かない。 */
+  recordIds: string[];
+}
 export interface CostFlowYear {
   kind: FlowKind;
   fiscalYear: number;
@@ -23,6 +32,24 @@ export interface CostFlowYear {
 
 const norm = (v: string) => v.normalize('NFKC').replace(/\s+/g, '');
 
+export function flowProjectKey(p: ProjectEvaluation): string {
+  return p.initialBudget
+    ? `initial:${p.initialBudget.account}:${p.initialBudget.category}:${p.initialBudget.item}:${norm(p.projectName)}`
+    : `${norm(p.projectName)}\u0000${norm(p.department ?? '')}`;
+}
+
+/** 同額の再掲があるときは、対象年度が金額の年度に合う票を先に開く。 */
+export function flowRecords(projects: ProjectEvaluation[], project: FlowProject, fiscalYear: number) {
+  const ids = new Set(project.recordIds);
+  const records = projects.filter((p) => ids.has(p.id));
+  const year = (p: ProjectEvaluation) => p.initialBudget?.fiscalYear ?? p.evaluatedFiscalYear;
+  records.sort((a, b) => Number(year(b) === fiscalYear) - Number(year(a) === fiscalYear)
+    || (b.evaluationYear ?? 0) - (a.evaluationYear ?? 0));
+  const related = projects.filter((p) => !ids.has(p.id) && flowProjectKey(p) === project.key)
+    .sort((a, b) => (year(b) ?? b.evaluationYear ?? 0) - (year(a) ?? a.evaluationYear ?? 0));
+  return { records, related };
+}
+
 /** 所管名の最上位の単位（局・部・委員会など）。区切りのない名称はそのまま、所管なしは「所管不明」 */
 export function departmentGroup(department: string | null): string {
   const d = department?.normalize('NFKC').trim();
@@ -33,33 +60,56 @@ export function departmentGroup(department: string | null): string {
   return m ? m[1] : first;
 }
 
+interface AccumulatedProject {
+  name: string;
+  department: string;
+  group: string;
+  amount: number | null;
+  recordIds: string[];
+}
+
 /** 決算額（actual）または予算額（budget）が年度ごとに 1 つに決まる事業だけを、事業名＋所管で重複なく集計する */
 export function costFlowYears(projects: ProjectEvaluation[], minimumProjects = 5, kind: FlowKind = 'actual'): CostFlowYear[] {
-  const byYear = new Map<number, Map<string, { name: string; department: string; group: string; amounts: Set<number>; records: number }>>();
+  const byYear = new Map<number, Map<string, AccumulatedProject>>();
   const ambiguous = new Map<number, number>();
+  // 1件の金額が多年度に載る。重複額の集合は持たず、金額が食い違ったら null のままにする。
+  const perYear = new Map<number, number | null>();
   for (const p of projects) {
-    const perYear = new Map<number, Set<number>>();
+    perYear.clear();
     for (const a of p.amounts) {
       if (a.kind !== kind || a.fiscalYear === null || a.amountYen === null || a.amountYen <= 0) continue;
-      perYear.set(a.fiscalYear, (perYear.get(a.fiscalYear) ?? new Set()).add(a.amountYen));
+      const previous = perYear.get(a.fiscalYear);
+      perYear.set(a.fiscalYear, previous === undefined || previous === a.amountYen ? a.amountYen : null);
     }
-    for (const [year, values] of Array.from(perYear)) {
-      if (values.size > 1) { ambiguous.set(year, (ambiguous.get(year) ?? 0) + 1); continue; }
-      const department = p.department?.trim() || '';
-      const group = p.initialBudget ? `${p.initialBudget.category}（款）` : departmentGroup(department || null);
-      const key = p.initialBudget ? `initial:${p.initialBudget.account}:${p.initialBudget.category}:${p.initialBudget.item}:${norm(p.projectName)}` : `${norm(p.projectName)}\u0000${norm(department)}`;
-      const year_ = byYear.get(year) ?? new Map();
-      const entry = year_.get(key) ?? { name: p.projectName, department, group, amounts: new Set<number>(), records: 0 };
-      entry.amounts.add(Array.from(values)[0]); entry.records += 1;
-      year_.set(key, entry); byYear.set(year, year_);
-    }
+    if (!perYear.size) continue;
+    const key = flowProjectKey(p);
+    const department = p.department?.trim() || '';
+    const group = p.initialBudget ? `${p.initialBudget.category}（款）` : departmentGroup(department || null);
+    perYear.forEach((amount, year) => {
+      if (amount === null) {
+        ambiguous.set(year, (ambiguous.get(year) ?? 0) + 1);
+        return;
+      }
+      let entries = byYear.get(year);
+      if (!entries) {
+        entries = new Map();
+        byYear.set(year, entries);
+      }
+      const entry = entries.get(key);
+      if (entry) {
+        if (entry.amount !== amount) entry.amount = null;
+        entry.recordIds.push(p.id);
+      } else {
+        entries.set(key, { name: p.projectName, department, group, amount, recordIds: [p.id] });
+      }
+    });
   }
   const years: CostFlowYear[] = [];
   for (const [fiscalYear, entries] of Array.from(byYear)) {
     const flow: FlowProject[] = []; let conflicting = 0;
     for (const [key, e] of Array.from(entries)) {
-      if (e.amounts.size > 1) { conflicting++; continue; }
-      flow.push({ key, name: e.name, department: e.department || '所管不明', group: e.group, amount: Array.from(e.amounts)[0], records: e.records });
+      if (e.amount === null) { conflicting++; continue; }
+      flow.push({ key, name: e.name, department: e.department || '所管不明', group: e.group, amount: e.amount, records: e.recordIds.length, recordIds: e.recordIds });
     }
     if (flow.length < minimumProjects) continue;
     flow.sort((a, b) => b.amount - a.amount || a.name.localeCompare(b.name, 'ja'));
@@ -74,18 +124,31 @@ export function defaultFlowKind(projects: ProjectEvaluation[]): FlowKind | null 
   return costFlowYears(projects, 5, 'actual').length ? 'actual' : null;
 }
 
-/** 事業数が最も多い年度（同数なら新しい年度） */
-export function defaultFlowYear(years: CostFlowYear[]): number | null {
+/** 区分をまたいで同じ年度が選べれば維持する。なければ事業数が最多の年度（同数なら新しい年度）。 */
+export function defaultFlowYear(years: CostFlowYear[], preferred?: number): number | null {
   if (!years.length) return null;
+  if (preferred !== undefined && years.some((y) => y.fiscalYear === preferred)) return preferred;
   return [...years].sort((a, b) => b.projects.length - a.projects.length || b.fiscalYear - a.fiscalYear)[0].fiscalYear;
 }
 
-export interface FlowNode { key: string; label: string; amount: number; count: number; column: 0 | 1 | 2; y: number; h: number; projectName?: string; department?: string }
+export interface FlowNode {
+  key: string;
+  label: string;
+  amount: number;
+  count: number;
+  column: 0 | 1 | 2;
+  y: number;
+  h: number;
+  group?: string;
+  members?: FlowProject[];
+  project?: FlowProject;
+  projectName?: string;
+}
 export interface FlowRibbon { key: string; from: string; to: string; amount: number; y0: number; y1: number; h: number }
 export interface FlowLayout { nodes: FlowNode[]; ribbons: FlowRibbon[]; height: number }
 
-/** budgetX: 左端の「歳出総額（決算）」の棒。そこから収録できた事業（x[0]）へ拡大表示の扇でつなぐ */
-export const FLOW = { width: 960, top: 16, plot: 440, gap: 4, nodeW: 12, budgetX: 24, x: [210, 480, 710] as const };
+/** 横方向は viewBox の比率、縦方向は CSS px。最小行高は棒・ラベル・操作領域で共通。 */
+export const FLOW = { width: 1000, top: 4, row: 24, gap: 4, nodeW: 12, x: [12, 245, 586] as const };
 
 /** 歳出総額のうち収録できた事業の割合。比べられない（未収録・収録額が上回る）ときは null */
 export function budgetContext(recordedTotal: number, totalExpenditure: number | undefined): { total: number; ratio: number } | null {
@@ -102,51 +165,65 @@ export function costFlowLayout(year: CostFlowYear, maxGroups = 10, maxProjects =
   }
   const rankedGroups = Array.from(groupTotals).sort((a, b) => b[1].amount - a[1].amount || a[0].localeCompare(b[0], 'ja'));
   const shownGroups = new Set(rankedGroups.slice(0, maxGroups).map(([g]) => g));
-  const groupOf = (p: FlowProject) => shownGroups.has(p.group) ? p.group : `その他の${groupLabel}`;
-  const shownProjects = new Set(year.projects.slice(0, maxProjects).map(p => p.key));
+  const other = `その他の${groupLabel}`;
+  const shownProjects = new Set(year.projects.slice(0, maxProjects));
+  const groups = new Map<string, { mid: FlowNode; children: FlowNode[]; rest?: FlowNode }>();
+  for (const p of year.projects) {
+    const group = shownGroups.has(p.group) ? p.group : other;
+    let row = groups.get(group);
+    if (!row) {
+      const mid: FlowNode = { key: `g:${group}`, label: group, group, members: [], amount: 0, count: 0, column: 1, y: 0, h: 0 };
+      row = { mid, children: [] };
+      groups.set(group, row);
+    }
+    row.mid.amount += p.amount;
+    row.mid.count++;
+    row.mid.members!.push(p);
+    if (shownProjects.has(p)) {
+      row.children.push({ key: `p:${p.key}`, label: p.name, group, amount: p.amount, count: 1,
+        column: 2, y: 0, h: 0, project: p, projectName: p.name });
+    } else {
+      if (!row.rest) {
+        row.rest = { key: `rest:${group}`, label: `${group}のその他の事業`, group, members: [], amount: 0, count: 0, column: 2, y: 0, h: 0 };
+        row.children.push(row.rest);
+      }
+      row.rest.amount += p.amount;
+      row.rest.count++;
+      row.rest.members!.push(p);
+    }
+  }
 
-  // 右列: 上位事業（個別）＋ 部局ごとの「その他の事業」
-  const right = new Map<string, FlowNode>(); const links = new Map<string, number>();
-  for (const p of year.projects) {
-    const g = groupOf(p);
-    const key = shownProjects.has(p.key) ? `p:${p.key}` : `rest:${g}`;
-    const node = right.get(key) ?? { key, label: shownProjects.has(p.key) ? p.name : `${g}のその他の事業`, amount: 0, count: 0, column: 2 as const, y: 0, h: 0,
-      ...(shownProjects.has(p.key) ? { projectName: p.name, department: p.department } : {}) };
-    node.amount += p.amount; node.count++; right.set(key, node);
-    links.set(`${g}\u0000${key}`, (links.get(`${g}\u0000${key}`) ?? 0) + p.amount);
+  const ordered = Array.from(groups.values()).sort((a, b) =>
+    Number(a.mid.label === other) - Number(b.mid.label === other) || b.mid.amount - a.mid.amount);
+  const mids = ordered.map(({ mid }) => mid);
+  const rights = ordered.flatMap(({ children }) => children);
+  // 金額の縮尺は全列で同じ。右列で必要な余白を先に確保し、部局はその子の範囲の中央に置く。
+  const unit = Math.max(168, Math.min(390, 650 - (rights.length - 1) * FLOW.row)) / year.total;
+  let y = FLOW.top;
+  for (const { mid, children } of ordered) {
+    const start = y;
+    for (const node of children) {
+      node.h = node.amount * unit;
+      const rowHeight = Math.max(FLOW.row, node.h + FLOW.gap);
+      node.y = y + (rowHeight - node.h) / 2;
+      y += rowHeight;
+    }
+    mid.h = mid.amount * unit;
+    mid.y = (start + y - mid.h) / 2;
   }
-  const middle = new Map<string, FlowNode>();
-  for (const p of year.projects) {
-    const g = groupOf(p);
-    const node = middle.get(g) ?? { key: `g:${g}`, label: g, amount: 0, count: 0, column: 1 as const, y: 0, h: 0 };
-    node.amount += p.amount; node.count++; middle.set(g, node);
-  }
-  const mids = Array.from(middle.values()).sort((a, b) => (a.label === `その他の${groupLabel}` ? 1 : 0) - (b.label === `その他の${groupLabel}` ? 1 : 0) || b.amount - a.amount);
-  // 右列は部局の並びに沿って、部局内では金額順（「その他の事業」は各部局の末尾）
-  const order = new Map(mids.map((m, i) => [m.label, i]));
-  const rights = Array.from(right.values()).sort((a, b) => {
-    const ga = a.key.startsWith('rest:') ? a.key.slice(5) : groupOf(year.projects.find(p => `p:${p.key}` === a.key)!);
-    const gb = b.key.startsWith('rest:') ? b.key.slice(5) : groupOf(year.projects.find(p => `p:${p.key}` === b.key)!);
-    return (order.get(ga)! - order.get(gb)!) || (a.key.startsWith('rest:') ? 1 : 0) - (b.key.startsWith('rest:') ? 1 : 0) || b.amount - a.amount;
-  });
-  // One scale for every column, so a ribbon has the same thickness at both ends.
-  const unit = (FLOW.plot - FLOW.gap * Math.max(0, Math.max(mids.length, rights.length) - 1)) / year.total;
-  const place = (column: FlowNode[]) => {
-    let y = FLOW.top;
-    for (const n of column) { n.h = n.amount * unit; n.y = y; y += n.h + FLOW.gap; }
-    return y - FLOW.gap;
-  };
-  const root: FlowNode = { key: 'root', label: `収録できた事業の${FLOW_KIND_LABEL[year.kind]}`, amount: year.total, count: year.projects.length, column: 0, y: FLOW.top, h: year.total * unit };
-  const bottom = Math.max(place(mids), place(rights), root.y + root.h);
+  const height = Math.ceil(y + FLOW.top);
+  const root: FlowNode = { key: 'root', label: `収録できた事業の${FLOW_KIND_LABEL[year.kind]}`,
+    amount: year.total, count: year.projects.length, column: 0,
+    y: (height - year.total * unit) / 2, h: year.total * unit };
   const ribbons: FlowRibbon[] = [];
-  let ry = root.y;
-  for (const m of mids) { ribbons.push({ key: `root>${m.key}`, from: 'root', to: m.key, amount: m.amount, y0: ry, y1: m.y, h: m.h }); ry += m.h; }
-  const outY = new Map(mids.map(m => [m.label, m.y])); const inY = new Map(rights.map(r => [r.key, r.y]));
-  for (const r of rights) for (const m of mids) {
-    const amount = links.get(`${m.label}\u0000${r.key}`); if (!amount) continue;
-    const h = amount * unit;
-    ribbons.push({ key: `${m.key}>${r.key}`, from: m.key, to: r.key, amount, y0: outY.get(m.label)!, y1: inY.get(r.key)!, h });
-    outY.set(m.label, outY.get(m.label)! + h); inY.set(r.key, inY.get(r.key)! + h);
-  }
-  return { nodes: [root, ...mids, ...rights], ribbons, height: bottom + FLOW.top };
+  const connect = (from: FlowNode, targets: FlowNode[]) => {
+    let y0 = from.y;
+    for (const to of targets) {
+      ribbons.push({ key: `${from.key}>${to.key}`, from: from.key, to: to.key, amount: to.amount, y0, y1: to.y, h: to.h });
+      y0 += to.h;
+    }
+  };
+  connect(root, mids);
+  for (const { mid, children } of ordered) connect(mid, children);
+  return { nodes: [root, ...mids, ...rights], ribbons, height };
 }

@@ -17,6 +17,7 @@ describe('bounded fetch with compressed publication', () => {
   it('compresses only the large evaluation asset directories', () => {
     expect(isCompressedAsset('evaluation-evidence/documents/abc.json')).toBe(true);
     expect(isCompressedAsset('/evaluations-composed/13102-x.json')).toBe(true);
+    expect(isCompressedAsset('/evaluation-search/names.json')).toBe(true);
     expect(isCompressedAsset('/evaluations-index.json')).toBe(false);
     expect(isCompressedAsset('budgets/2024.json')).toBe(false);
   });

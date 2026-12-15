@@ -1,5 +1,6 @@
 'use client';
 import { categoryColor, categoryOrder } from '@/lib/parties';
+import type { ProjectMatches } from '@/lib/projectNameSearch';
 
 /** 欠損ではなく「対象外」を示す薄い灰色（要確認度の新規・終了など） */
 const EXCLUDED_COLOR = '#d9dde3';
@@ -36,6 +37,7 @@ import {
   computeSignedBreaks,
   getDivergingColor,
 } from '@/lib/choropleth';
+import { RATE_BANDS, rateBand } from '@/lib/evaluationCoverage';
 
 interface BudgetMapProps {
   /** ビュー識別子（変わるとレイヤーを作り直す） */
@@ -72,11 +74,16 @@ interface BudgetMapProps {
   focusTarget?: { code: string; seq: number; zoom?: boolean } | null;
   /** 塗り分けの上に線だけ重ねる境界（全国市区町村ビューの県境など） */
   borderFeatures?: GeoFeature[];
-  /** 選択ポップアップの「収支図を見る」ボタンで収支図モーダルを開く */
+  /** 選択ポップアップから収支図を開く */
   onShowFlow?: () => void;
+  highlighted?: ReadonlySet<string> | null;
+  projectQuery?: string;
+  projectMatches?: ProjectMatches;
+  docked?: boolean;
 }
 
 const NATION_CENTER: [number, number] = [36.5, 138];
+const HIT_COLOR = '#075eb6';
 const NATION_ZOOM = 5;
 const PREFECTURE_LABEL_MAX_ZOOM = 6;
 
@@ -87,19 +94,32 @@ interface PrefectureLabel {
 }
 
 /** 地理院タイル側で都道府県名が省略される縮小時だけ補助ラベルを表示する */
-function PrefectureLabels({ labels }: { labels: PrefectureLabel[] }) {
+function PrefectureLabels({ labels, avoidOverlap }: { labels: PrefectureLabel[]; avoidOverlap: boolean }) {
   const map = useMap();
   const [zoom, setZoom] = useState(map.getZoom());
 
-  useMapEvents({
-    zoomend: () => setZoom(map.getZoom()),
-  });
+  useEffect(() => {
+    // 初期表示の範囲合わせが先に終わっている場合も実際の縮尺で配置する。
+    const update = () => setZoom(map.getZoom());
+    update();
+    map.on('zoomend', update);
+    return () => { map.off('zoomend', update); };
+  }, [map]);
 
   if (zoom > PREFECTURE_LABEL_MAX_ZOOM) return null;
 
+  const occupied: L.Point[] = [];
+  // 縮小した全国図では隣り合う県名が地形を覆うため、ラベルの間隔を広く取る。
+  const spacing = zoom < 5 ? 32 : 22;
+  const visible = !avoidOverlap ? labels : labels.filter(({ center }) => {
+    const point = map.project(center, zoom);
+    if (occupied.some((p) => Math.abs(p.x - point.x) < 60 && Math.abs(p.y - point.y) < spacing)) return false;
+    occupied.push(point);
+    return true;
+  });
   return (
     <>
-      {labels.map(({ code, center, icon }) => (
+      {visible.map(({ code, center, icon }) => (
         <Marker
           key={`prefecture-label-${code}`}
           position={center}
@@ -174,12 +194,8 @@ function metricValues(
     .filter((v): v is number => v !== null);
 }
 
-// 透明度は大半が 0% のため分位点では階級が潰れる。0%／1%未満／1〜10%／10〜30%／30%以上の固定の区切りにする
-const TRANSPARENCY_BREAKS = [1e-9, 0.01, 0.1, 0.3];
-const TRANSPARENCY_LABELS = ['0%（読み取れた決算額なし）', '1%未満', '1〜10%', '10〜30%', '30%以上'];
-
 function breaksFor(budgets: Map<string, LocalGovBudget>, metricKey: MapMetricKey, scale: MapScale, electionYear: number | null = null): number[] {
-  if (metricKey === 'evaluationTransparency') return TRANSPARENCY_BREAKS;
+  if (metricKey === 'evaluationTransparency') return []; // 資料の収録段階を含む固定区分
   return computeBreaks(metricValues(budgets, metricKey, scale, electionYear));
 }
 
@@ -194,6 +210,10 @@ function MapRef({ mapRef }: { mapRef: React.MutableRefObject<L.Map | null> }) {
   const map = useMap();
   useEffect(() => {
     mapRef.current = map;
+    // 詳細ペインが開閉するとウィンドウサイズを変えずに地図の幅が変わる。
+    const observer = new ResizeObserver(() => map.invalidateSize({ animate: false }));
+    observer.observe(map.getContainer());
+    return () => { observer.disconnect(); mapRef.current = null; };
   }, [map, mapRef]);
   return null;
 }
@@ -218,8 +238,179 @@ function largestRingBounds(geometry: any): L.LatLngBounds | null {
   return L.latLngBounds((ring as number[][]).map(([lng, lat]) => [lat, lng] as [number, number]));
 }
 
+// 1段階で大きさが倍になる通常のズームでは、細いペインで余白が大きくなりすぎる。
+function fitEvaluationBounds(map: L.Map, bounds: L.LatLngBoundsExpression, options: L.FitBoundsOptions) {
+  const { zoomSnap } = map.options;
+  try {
+    map.options.zoomSnap = 0.25;
+    map.fitBounds(bounds, { ...options, animate: false });
+  } finally {
+    map.options.zoomSnap = zoomSnap;
+  }
+}
+
+/** 検索欄の下に北海道、左下の拡大縮小ボタンの右に先島諸島を収める。 */
+function fitJapan(map: L.Map) {
+  fitEvaluationBounds(map, [[24, 122.8], [45.6, 145.9]], {
+    paddingTopLeft: [56, 62], paddingBottomRight: [16, 26], maxZoom: 6,
+  });
+}
+
+function regionBounds(features: GeoFeature[], code: string, includeNearby = false) {
+  let bounds: L.LatLngBounds | null = null;
+  for (const feature of features) {
+    if (feature.properties.code !== code) continue;
+    const b = largestRingBounds(feature.geometry);
+    if (!b) continue;
+    // 遠く離れた離島で全体を縮めず、本体に近い島は詳細ペインの横にも収める。
+    if (includeNearby && feature.geometry.type === 'MultiPolygon') {
+      const nearby = b.pad(1);
+      for (const polygon of feature.geometry.coordinates as number[][][][]) {
+        const island = L.latLngBounds(polygon[0].map(([lng, lat]: number[]) => L.latLng(lat, lng)));
+        if (nearby.contains(island)) b.extend(island);
+      }
+    }
+    bounds = bounds ? bounds.extend(b) : b;
+  }
+  return bounds;
+}
+
+/** 上部の検索欄・表示範囲と下部の「全国に戻る」「凡例」を避ける。 */
+function fitEvaluationRegion(map: L.Map, bounds: L.LatLngBounds, maxZoom: number, force = false) {
+  const size = map.getSize();
+  // 狭い幅では収録率のランキングだけが検索欄の下に回る。
+  const top = size.x <= 768 && map.getContainer().closest('.map-container')?.querySelector('.ranking-toggle') ? 110 : 62;
+  const bottom = 70;
+  const visible = L.bounds([18, top], size.subtract([18, bottom]));
+  if (!force && visible.contains(map.latLngToContainerPoint(bounds.getNorthWest()))
+      && visible.contains(map.latLngToContainerPoint(bounds.getSouthEast()))) return;
+  fitEvaluationBounds(map, bounds, {
+    paddingTopLeft: [26, top],
+    paddingBottomRight: [26, bottom],
+    maxZoom,
+  });
+}
+
+/** 画面回転・ペイン幅の変更には追従し、利用者自身が動かした地図は維持する。 */
+function resizeUntilMoved(map: L.Map, fit: () => void) {
+  let manual = false;
+  const mark = () => { manual = true; };
+  const resize = (event: L.ResizeEvent) => {
+    if (manual || event.oldSize.equals(event.newSize)) return;
+    fit();
+    manual = false;
+  };
+  map.on('dragstart zoomstart', mark).on('resize', resize);
+  return () => { map.off('dragstart zoomstart', mark).off('resize', resize); };
+}
+
+/** 全国表示で面積の小さい市区町村も見つけられるよう、拡大するまで点で補う。 */
+function ProjectMarkers({ features, matches, onSelect }: {
+  features: GeoFeature[];
+  matches: ProjectMatches;
+  onSelect: BudgetMapProps['onSelectCode'];
+}) {
+  const map = useMap();
+  useEffect(() => {
+    const layer = L.layerGroup().addTo(map);
+    const touch = window.matchMedia('(pointer: coarse)').matches;
+    const targets = L.layerGroup();
+    const dots = L.layerGroup();
+    const seen = new Set<string>();
+    for (const { properties } of features) {
+      const { code, name, center } = properties;
+      const match = matches[code];
+      if (!center || !match || seen.has(code)) continue;
+      seen.add(code);
+      const label = document.createElement('span');
+      label.textContent = `${name} · 事業票 ${match.count}件`;
+      const point = center as [number, number];
+      // 透明なタップ領域を点より先に描く。近接する別の点をタップした場合はその点を優先する。
+      if (touch) {
+        L.circleMarker(point, { radius: 12, fillOpacity: 0, stroke: false, bubblingMouseEvents: false })
+          .on('click', () => onSelect(code)).addTo(targets);
+      }
+      L.circleMarker(point, {
+        radius: 5, fillColor: HIT_COLOR, color: '#fff', weight: 1.5, fillOpacity: 1,
+        bubblingMouseEvents: false,
+      }).bindTooltip(label, { direction: 'top', offset: [0, -5] })
+        .on('click', () => onSelect(code)).addTo(dots);
+    }
+    targets.addTo(layer);
+    dots.addTo(layer);
+    return () => { layer.remove(); };
+  }, [map, features, matches, onSelect]);
+  return null;
+}
+
+/** 表示幅を変える際に選択地域が地図からはみ出さないよう、地域の本体に合わせる。 */
+function EvaluationExtent({ national, features, docked, selectedCode, focusTarget, onCompact, projectQuery }: {
+  national: boolean;
+  projectQuery?: string;
+  features: GeoFeature[];
+  docked: boolean;
+  selectedCode: string | null;
+  focusTarget: BudgetMapProps['focusTarget'];
+  onCompact: (compact: boolean) => void;
+}) {
+  const map = useMap();
+  const initial = useRef(national);
+  const lastFocus = useRef<number>();
+  const searchView = useRef<{ query: string; center: L.LatLng; zoom: number }>();
+  useEffect(() => {
+    if (initial.current && map.getZoom() === NATION_ZOOM) fitJapan(map);
+    const update = () => onCompact(map.getZoom() < 7);
+    update();
+    map.on('zoomend', update);
+    return () => { map.off('zoomend', update); };
+  }, [map, onCompact]);
+
+  useEffect(() => {
+    if (searchView.current?.query !== projectQuery) searchView.current = undefined;
+    if (!national) return;
+    const isOverview = () => map.getBounds().contains([[24.1, 122.9], [45.5, 145.8]]);
+    const remember = () => {
+      if (!projectQuery) return;
+      searchView.current = isOverview() ? undefined : { query: projectQuery, center: map.getCenter(), zoom: map.getZoom() };
+    };
+    if (projectQuery) {
+      // 事業票を閉じたら、検索結果を拡大・移動した位置に戻す。
+      map.invalidateSize({ animate: false });
+      const saved = searchView.current;
+      if (saved) map.setView(saved.center, saved.zoom, { animate: false });
+      else if (!isOverview()) fitJapan(map);
+      map.on('dragend zoomend', remember);
+    }
+    const stop = isOverview() ? resizeUntilMoved(map, () => fitJapan(map)) : undefined;
+    return () => {
+      map.off('dragend zoomend', remember);
+      stop?.();
+    };
+  }, [map, national, projectQuery]);
+
+  useEffect(() => {
+    if (!selectedCode) return;
+    const targeted = focusTarget?.code === selectedCode && focusTarget.zoom !== false;
+    if (!docked && !targeted) return;
+    const bounds = regionBounds(features, selectedCode, true);
+    if (!bounds) return;
+
+    const fit = (force = false) => fitEvaluationRegion(map, bounds, selectedCode.length === 2 ? 9 : 11, force);
+    const requested = targeted && focusTarget.seq !== lastFocus.current;
+    if (docked || requested) {
+      map.invalidateSize({ animate: false });
+      fit(requested);
+      if (requested) lastFocus.current = focusTarget.seq;
+    }
+    return resizeUntilMoved(map, fit);
+  }, [map, features, docked, selectedCode, focusTarget]);
+  return null;
+}
+
 /** 市区町村ビューへ入ったとき県全体に表示範囲を合わせる */
-function FitView({ viewKey, features }: { viewKey: string; features: GeoFeature[] }) {
+function FitView({ viewKey, features, evaluation }: {
+  viewKey: string; features: GeoFeature[]; evaluation: boolean;
+}) {
   const map = useMap();
   useEffect(() => {
     // 県ドリルダウン時のみフィットする（全国ビュー・全国市区町村ビューは対象外）
@@ -230,6 +421,10 @@ function FitView({ viewKey, features }: { viewKey: string; features: GeoFeature[
       if (result) {
         const { cluster } = result;
         const bounds = L.latLngBounds([cluster.s, cluster.w], [cluster.n, cluster.e]);
+        if (evaluation) {
+          fitEvaluationRegion(map, bounds, 9, true);
+          return;
+        }
         // 既に県全体より深くズームしている場合は、ズームアウトになるので表示範囲を変えない
         // （同ズームなら位置合わせのパンだけ行われるので実行する）
         const targetZoom = map.getBoundsZoom(bounds, false, L.point(40, 40));
@@ -404,7 +599,16 @@ export default function BudgetMap({
   focusTarget,
   borderFeatures,
   onShowFlow,
+  highlighted = null,
+  projectQuery,
+  projectMatches,
+  docked = false,
 }: BudgetMapProps) {
+  const evaluation = metricDef(metricKey).category === 'evaluation';
+  const [legendOpen, setLegendOpen] = useState(false);
+  const [compact, setCompact] = useState(true);
+  const thinBorders = evaluation && compact;
+  useEffect(() => { setLegendOpen(false); }, [metricKey, viewKey, selectedCode, docked]);
   // 同一コードが複数ポリゴンを持つ（政令市の区）ため、レイヤーは配列で持つ
   const layersRef = useRef<Array<{ layer: Path; feature: GeoFeature }>>([]);
   const mapRef = useRef<L.Map | null>(null);
@@ -412,17 +616,26 @@ export default function BudgetMap({
   const selectedCodeRef = useRef<string | null>(selectedCode);
   selectedCodeRef.current = selectedCode;
 
+  // 全国検索では全市区町村のレイヤーを毎回作らず、県境の上に該当団体だけを重ねる。
+  // 自治体名から別の団体を直接選んだときはその地形も表示する。
+  const hitsOnly = viewKey === 'nation-muni' && !!projectQuery;
+  const additionalCode = hitsOnly && selectedCode && !projectMatches?.[selectedCode] ? selectedCode : '';
+  const shapeKey = hitsOnly ? JSON.stringify([viewKey, projectQuery, !!projectMatches, additionalCode]) : viewKey;
+  const visibleFeatures = useMemo(() => hitsOnly
+    ? features.filter(({ properties: { code } }) => projectMatches?.[code] || code === additionalCode)
+    : features, [features, hitsOnly, projectMatches, additionalCode]);
+
   // 各featureに重心（ツールチップ位置）を付与
   const preparedFeatures = useMemo(
     () =>
-      features.map((feature) => ({
+      visibleFeatures.map((feature) => ({
         ...feature,
         properties: {
           ...feature.properties,
           center: getLargestPolygonCenter(feature.geometry),
         },
       })),
-    [features]
+    [visibleFeatures]
   );
 
   // 全国表示を大きく縮小した際に、タイルから消える都道府県名を補う
@@ -489,8 +702,18 @@ export default function BudgetMap({
   const getDefaultStyle = useCallback((feature: GeoFeature) => {
     const code = feature.properties.code;
     const isBackground = code.length === 2 && backgroundBudgetsByCode !== undefined;
+    if (projectMatches) {
+      return projectMatches[code]
+        ? { fillColor: HIT_COLOR, weight: 1, color: '#fff', fillOpacity: 0.88 }
+        : { fillColor: '#b6c4d3', weight: thinBorders ? 0 : 0.5, color: '#fff', fillOpacity: 0.25 };
+    }
+    if (evaluation && (isBackground || !budgetFor(code)?.evaluationCoverage)) {
+      return { fillColor: '#a8b7c4', weight: 0, color: '#fff', fillOpacity: 0.24 };
+    }
     const value = metricValue(budgetFor(code), metricKey, scale, electionYear);
-    const categoryFill = isCategory ? categoryColor(metricKey, metricLabelValue(budgetFor(code), metricKey, electionYear)) ?? NO_DATA_COLOR : null;
+    const c = budgetFor(code)?.evaluationCoverage;
+    const categoryFill = metricKey === 'evaluationTransparency' && c ? RATE_BANDS[rateBand(c)].color
+      : isCategory ? categoryColor(metricKey, metricLabelValue(budgetFor(code), metricKey, electionYear)) ?? NO_DATA_COLOR : null;
     // 要確認度: 記載はあるが前年度比を作れない自治体（新規・終了）は欠損ではなく「対象外」の薄い灰色
     const excludedFill = metricKey === 'roadFundingAnomaly' && value === null && budgetFor(code)?.roadFunding ? EXCLUDED_COLOR : null;
     return {
@@ -501,11 +724,11 @@ export default function BudgetMap({
           )
         : getClassColor(value, isBackground ? backgroundBreaks : breaks, invertColor, ramp)),
       // 市区町村ポリゴンはドリルダウンと同じ白細線。全国（都道府県）と背景県は線なし
-      weight: viewKey === 'nation' || isBackground ? 0 : 1,
+      weight: viewKey === 'nation' || isBackground ? 0 : thinBorders ? 0.2 : 1,
       color: '#ffffff',
-      fillOpacity: 0.6,
+      fillOpacity: highlighted === null ? (evaluation ? 0.72 : 0.6) : highlighted.has(code) ? 0.96 : 0.1,
     };
-  }, [budgetFor, backgroundBudgetsByCode, metricKey, scale, breaks, backgroundBreaks, viewKey, invertColor, ramp, signedBreaks, backgroundSignedBreaks, isCategory, electionYear]);
+  }, [budgetFor, backgroundBudgetsByCode, metricKey, scale, breaks, backgroundBreaks, viewKey, invertColor, ramp, signedBreaks, backgroundSignedBreaks, isCategory, electionYear, highlighted, evaluation, thinBorders, projectMatches]);
 
   const getSelectedStyle = useCallback(() => ({
     fillColor: '#ffd700',
@@ -527,46 +750,54 @@ export default function BudgetMap({
   electionYearRef.current = electionYear;
   const budgetForRef = useRef(budgetFor);
   budgetForRef.current = budgetFor;
+  // GeoJSON のイベントは初回に登録される。再検索後は最新の条件で事業票を開く。
+  const onSelectCodeRef = useRef(onSelectCode);
+  onSelectCodeRef.current = onSelectCode;
+  const projectMatchesRef = useRef(projectMatches);
+  projectMatchesRef.current = projectMatches;
   const onDrillDownRef = useRef(onDrillDown);
   onDrillDownRef.current = onDrillDown;
   const onShowFlowRef = useRef(onShowFlow);
   onShowFlowRef.current = onShowFlow;
 
-  // 全レイヤーを現在の選択状態に合わせて塗る
-  const applyStyles = useCallback(() => {
+  // 指標の変更は GeoJSON の style 更新に任せる。選択時は前後の団体だけを塗り直す。
+  const paintedCode = useRef<string | null>(null);
+  const paintSelection = useCallback((next: string | null) => {
+    const previous = paintedCode.current;
+    if (previous === next) return;
     for (const { layer, feature } of layersRef.current) {
-      layer.setStyle(
-        feature.properties.code === selectedCodeRef.current
-          ? getSelectedStyleRef.current()
-          : getDefaultStyleRef.current(feature)
-      );
+      const code = feature.properties.code;
+      if (code === next) layer.setStyle(getSelectedStyleRef.current());
+      else if (code === previous) layer.setStyle(getDefaultStyleRef.current(feature));
     }
+    paintedCode.current = next;
   }, []);
 
   // ビュー切替時にレイヤー参照をリセット
   // （effectだと新レイヤーの登録後に走ってしまうため、render中に同期で行う）
-  const prevViewKeyRef = useRef(viewKey);
-  if (prevViewKeyRef.current !== viewKey) {
-    prevViewKeyRef.current = viewKey;
+  const prevViewKeyRef = useRef(shapeKey);
+  if (prevViewKeyRef.current !== shapeKey) {
+    prevViewKeyRef.current = shapeKey;
     layersRef.current = [];
   }
 
-  // ビュー切替時に前のビューの選択ポップアップを閉じる
+  // 評価の地図ではサイドバーと重複する吹き出しを閉じ、選択した地形を隠さない。
   useEffect(() => {
-    mapRef.current?.closePopup();
-  }, [viewKey]);
+    if (evaluation || !selectedCode || selectPopupRef.current?.code !== selectedCode) {
+      mapRef.current?.closePopup();
+    }
+  }, [viewKey, evaluation, selectedCode]);
 
-  // 指標・年度・ビュー切替時に塗り直す（選択ハイライトも復元される）
   useEffect(() => {
-    applyStyles();
-  }, [getDefaultStyle, selectedCode, applyStyles]);
+    paintSelection(selectedCode);
+  }, [selectedCode, paintSelection]);
 
   const clearSelection = useCallback(() => {
     if (selectedCodeRef.current === null) return;
     selectedCodeRef.current = null;
-    applyStyles();
+    paintSelection(null);
     onSelectCode(null);
-  }, [onSelectCode, applyStyles]);
+  }, [onSelectCode, paintSelection]);
 
   // 選択ポップアップの中身（自治体名＋指標情報。都道府県は市区町村を表示ボタン付き）
   const buildSelectContent = useCallback((map: L.Map, code: string, name: string) => {
@@ -616,6 +847,7 @@ export default function BudgetMap({
   // 選択ポップアップを開く
   const openSelectPopup = useCallback(
     (map: L.Map, code: string, name: string, latlng: L.LatLngExpression) => {
+      if (metricDef(metricKeyRef.current).category === 'evaluation') return;
       const popup = L.popup({ closeButton: false, autoPan: false, offset: L.point(0, -4) })
         .setLatLng(latlng)
         .setContent(buildSelectContent(map, code, name))
@@ -635,7 +867,7 @@ export default function BudgetMap({
 
   // 検索などからの自治体フォーカス
   useEffect(() => {
-    if (!focusTarget) return;
+    if (!focusTarget || evaluation) return;
     const map = mapRef.current;
     if (!map) return;
     const matched = layersRef.current.filter(
@@ -644,16 +876,15 @@ export default function BudgetMap({
     if (matched.length === 0) return;
 
     // 離島を含む全域ではなく本体（最大リング）に合わせる
-    let bounds: L.LatLngBounds | null = null;
-    for (const { feature } of matched) {
-      const b = largestRingBounds(feature.geometry);
-      if (b) bounds = bounds ? bounds.extend(b) : b;
-    }
+    const bounds = regionBounds(matched.map(({ feature }) => feature), focusTarget.code);
     if (!bounds) return;
 
     const isPref = focusTarget.code.length === 2;
     if (focusTarget.zoom !== false) {
-      map.fitBounds(bounds, { padding: [60, 60], maxZoom: isPref ? 9 : 11 });
+      map.fitBounds(bounds, {
+        padding: [60, 60], maxZoom: isPref ? 9 : 11,
+        animate: !window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+      });
     }
     const center = matched[0].feature.properties.center as [number, number] | undefined;
     openSelectPopup(
@@ -675,6 +906,8 @@ export default function BudgetMap({
 
     const tooltipContent = () => {
       const name = feature.properties.name ?? '';
+      const hit = projectMatchesRef.current?.[code];
+      if (projectMatchesRef.current) return hit ? `${name} · 事業票 ${hit.count}件` : name;
       const value = metricValue(budgetForRef.current(code), metricKeyRef.current, scaleRef.current, electionYearRef.current);
       const label = metricLabelValue(budgetForRef.current(code), metricKeyRef.current, electionYearRef.current);
       if (label !== null) return `<strong>${name}</strong><br>${metricDisplayLabel(metricKeyRef.current, scaleRef.current)}: ${label}`;
@@ -699,8 +932,8 @@ export default function BudgetMap({
         const map = e.target._map;
 
         selectedCodeRef.current = code;
-        applyStyles();
-        onSelectCode(code);
+        paintSelection(code);
+        onSelectCodeRef.current(code);
 
         // 選択ポップアップ（指標情報付き）を表示。ツールチップは重複するので閉じる
         map.closeTooltip(hoverTooltip);
@@ -734,7 +967,7 @@ export default function BudgetMap({
         map.closeTooltip(hoverTooltip);
       },
     });
-  }, [onSelectCode, applyStyles, openSelectPopup]);
+  }, [paintSelection, openSelectPopup]);
 
   const style = useCallback((feature: GeoFeature | undefined) => {
     if (!feature) return {};
@@ -742,8 +975,14 @@ export default function BudgetMap({
     return getDefaultStyle(feature);
   }, [getDefaultStyle, getSelectedStyle]);
 
+  const borderStyle = useMemo(() => ({
+    fill: false, color: thinBorders ? '#435a4e' : '#333333', weight: thinBorders ? 0.65 : 2,
+  }), [thinBorders]);
+
   // 凡例の階級ラベルを生成
   const legendItems = useMemo(() => {
+    if (projectQuery) return [{ label: '事業名が一致', color: HIT_COLOR }];
+    if (metricKey === 'evaluationTransparency') return RATE_BANDS;
     if (isCategory) {
       // 区分色: 表示中の自治体に出てくる区分を多い順に
       const counts = new Map<string, number>();
@@ -788,9 +1027,7 @@ export default function BudgetMap({
     const classes = Array.from({ length: classCount }, (_, i) => {
       const color = classColor(ramp, invertColor ? breaks.length - i : i, classCount);
       let label: string;
-      if (metricKey === 'evaluationTransparency') {
-        label = TRANSPARENCY_LABELS[i];
-      } else if (i === 0) {
+      if (i === 0) {
         label = `${formatMetricValue(breaks[0], metricKey)}未満`;
       } else if (i === breaks.length) {
         label = `${formatMetricValue(breaks[breaks.length - 1], metricKey)}以上`;
@@ -801,7 +1038,7 @@ export default function BudgetMap({
     });
     if (metricKey === 'roadFundingAnomaly') classes.push({ color: EXCLUDED_COLOR, label: '対象外（前年度比なし: 新規・終了）' });
     return classes;
-  }, [breaks, metricKey, invertColor, ramp, signedBreaks, isCategory, budgetsByCode, electionYear]);
+  }, [breaks, metricKey, invertColor, ramp, signedBreaks, isCategory, budgetsByCode, electionYear, projectQuery]);
 
   return (
     <div style={{ position: 'relative', height: '100%', width: '100%' }}>
@@ -823,12 +1060,15 @@ export default function BudgetMap({
         />
         <MapRef mapRef={mapRef} />
         <MapClickHandler onClick={clearSelection} />
-        <FitView viewKey={viewKey} features={focusFeatures ?? features} />
-        <BackPopup viewKey={viewKey} features={focusFeatures ?? features} onBack={onBack} />
-        <PrefectureLabels labels={prefectureLabels} />
+        {evaluation && <EvaluationExtent national={!selectedCode && !viewKey.startsWith('municipal-')}
+          features={features} docked={docked} selectedCode={selectedCode} focusTarget={focusTarget}
+          projectQuery={projectQuery} onCompact={setCompact} />}
+        <FitView viewKey={viewKey} evaluation={evaluation} features={evaluation && selectedCode ? [] : focusFeatures ?? features} />
+        {!evaluation && <BackPopup viewKey={viewKey} features={focusFeatures ?? features} onBack={onBack} />}
+        <PrefectureLabels labels={prefectureLabels} avoidOverlap={evaluation} />
         {preparedFeatures.length > 0 && (
           <GeoJSON
-            key={viewKey}
+            key={shapeKey}
             data={{ type: 'FeatureCollection', features: preparedFeatures } as any}
             style={style as any}
             onEachFeature={onEachFeature as any}
@@ -838,24 +1078,32 @@ export default function BudgetMap({
           <GeoJSON
             key={`${viewKey}-borders`}
             data={{ type: 'FeatureCollection', features: borderFeatures } as any}
-            style={{ fill: false, color: '#333333', weight: 2 } as any}
+            style={borderStyle}
             interactive={false}
           />
         )}
+        {compact && viewKey === 'nation-muni' && projectMatches && !selectedCode &&
+          <ProjectMarkers features={preparedFeatures} matches={projectMatches} onSelect={onSelectCode} />}
       </MapContainer>
-      {legendItems.length > 0 && (
+      {evaluation && <div className="ev-map-tools">
+        {onBack ? <button type="button" onClick={() => { onBack(); if (mapRef.current) fitJapan(mapRef.current); }}>← 全国に戻る</button>
+          : <button type="button" onClick={() => { if (mapRef.current) fitJapan(mapRef.current); }}>全国表示</button>}
+        {legendItems.length > 0 && <button type="button" aria-expanded={legendOpen}
+          onClick={() => setLegendOpen(!legendOpen)}>凡例</button>}
+      </div>}
+      {legendItems.length > 0 && (!evaluation || legendOpen) && (
         <div className="legend">
-          <div className="legend-title">{metricDisplayLabel(metricKey, scale)}</div>
+          <div className="legend-title">{projectQuery ? '事業名の検索結果' : metricDisplayLabel(metricKey, scale)}</div>
           {legendItems.map(({ color, label }) => (
             <div className="legend-item" key={color}>
               <div className="legend-color" style={{ background: color }} />
               <span>{label}</span>
             </div>
           ))}
-          <div className="legend-item">
+          {!evaluation && <div className="legend-item">
             <div className="legend-color" style={{ background: NO_DATA_COLOR }} />
             <span>データなし</span>
-          </div>
+          </div>}
         </div>
       )}
     </div>

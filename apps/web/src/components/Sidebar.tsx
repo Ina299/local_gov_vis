@@ -20,10 +20,7 @@ import { METRIC_INSIGHTS } from '@/lib/insights';
 import { donutSegmentPath, EXPENDITURE_COLORS, REVENUE_COLORS } from '@/lib/donut';
 import { BudgetDonut } from './BudgetDonut';
 import { TimeSeriesChart } from './TimeSeriesChart';
-import { SankeyModal } from './SankeyModal';
 import { BudgetComparisonModal } from './BudgetComparisonModal';
-import { dataUrl } from '@/lib/paths';
-import { evaluationEntryHref } from '@/lib/evaluationCoverage';
 
 /** 産業別就業者の構成比ドーナツグラフ＋凡例（全業種リストを上位5＋その他に畳んで表示） */
 function IndustryDonut({ industries: all }: { industries: Array<{ name: string; share: number }> }) {
@@ -171,9 +168,7 @@ interface SidebarProps {
   scale: MapScale;
   /** 選挙カテゴリで表示する選挙の年（null は最新） */
   electionYear?: number | null;
-  /** 収支図モーダルの開閉（URL共有・地図ポップアップと連動するためpageが持つ） */
-  flowOpen: boolean;
-  onFlowOpenChange: (open: boolean) => void;
+  onShowFlow: () => void;
 }
 
 /**
@@ -298,8 +293,7 @@ export function Sidebar({
   metricKey,
   scale,
   electionYear = null,
-  flowOpen,
-  onFlowOpenChange,
+  onShowFlow,
 }: SidebarProps) {
   const [budgetComparisonOpen, setBudgetComparisonOpen] = useState(false);
   const sidebarRef = useRef<HTMLElement>(null);
@@ -550,7 +544,7 @@ export function Sidebar({
         {/* 予算の流れと自治体間比較への主要導線 */}
         {selectedRegion.expenditures.length > 0 && (
           <div className="budget-action-row">
-            <button className="flow-cta" onClick={() => onFlowOpenChange(true)}>
+            <button className="flow-cta" onClick={onShowFlow}>
               <svg
                 className="flow-cta-icon"
                 width="22"
@@ -615,30 +609,6 @@ export function Sidebar({
                 ? '対象外'
                 : 'データなし'}
         </div>
-        {metricKey === 'evaluationTransparency' && (() => {
-          const c = selectedRegion.evaluationCoverage;
-          return (
-            <p className="evaluation-coverage-link">
-              {c?.transparencyYear !== undefined && <span className="evaluation-muted">
-                {c.transparencyYear}年度の事業別の決算額 ÷ {c.transparencyTotalYear}年度の歳出総額（決算）{c.transparencyTotalYear !== c.transparencyYear && '（その年度の決算は未収録のため直近の年度で代用）'}
-                <br />
-              </span>}
-              {c?.transparency === undefined && c && <span className="evaluation-muted">読み取れた決算額の年度と歳出総額の収録年度が重ならないため、割合を出していません。<br /></span>}
-              <a className="text-button" href={dataUrl(evaluationEntryHref(selectedRegion.code, c))}>
-                {c?.level === 0 ? '読み取れた事業の流れを見る →' : '事務事業評価の資料を見る →'}
-              </a>
-            </p>
-          );
-        })()}
-        {metricKey === 'evaluationCoverage' && (
-          <p className="evaluation-coverage-link">
-            <a className="text-button" href={dataUrl(evaluationEntryHref(selectedRegion.code, selectedRegion.evaluationCoverage))}>
-              {selectedRegion.evaluationCoverage?.level === 0
-                ? `事業コストの流れ（${selectedRegion.evaluationCoverage.flowYear}年度）を見る →`
-                : '事務事業評価の資料を見る →'}
-            </a>
-          </p>
-        )}
         {(() => {
           // 前年度比・順位・中央値比較を「ラベル｜値」の行で揃える
           const rows: Array<{ label: string; node: React.ReactNode }> = [];
@@ -759,7 +729,7 @@ export function Sidebar({
               <h3>収支サマリー</h3>
               {/* 上部CTAと重複するが、円グラフを見ながら開ける近い位置の導線として残す */}
               <div className="card-head-actions">
-                <button className="text-button" onClick={() => onFlowOpenChange(true)}>
+                <button className="text-button" onClick={onShowFlow}>
                   収支図
                 </button>
                 <button className="text-button" onClick={() => setBudgetComparisonOpen(true)}>
@@ -1095,9 +1065,6 @@ export function Sidebar({
         )}
       </div>
 
-      {flowOpen && selectedRegion.expenditures.length > 0 && (
-        <SankeyModal budget={selectedRegion} yearlyBudgets={yearlyBudgets} onClose={() => onFlowOpenChange(false)} />
-      )}
       {budgetComparisonOpen && selectedRegion.expenditures.length > 0 && (
         <BudgetComparisonModal
           key={`${selectedRegion.code}-${selectedRegion.fiscalYear}`}

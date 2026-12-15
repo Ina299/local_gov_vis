@@ -18,6 +18,7 @@ interface RankingModalProps {
   electionYear?: number | null;
   year: number | null;
   selectedCode: string | null;
+  localName?: string;
   /** 表示階層（地図と連動。切り替えると地図側も切り替わる） */
   granularity: 'pref' | 'muni';
   onGranularityChange: (granularity: 'pref' | 'muni') => void;
@@ -38,6 +39,7 @@ export function RankingModal({
   electionYear = null,
   year,
   selectedCode,
+  localName,
   granularity,
   onGranularityChange,
   prefOnly,
@@ -89,6 +91,7 @@ export function RankingModal({
   }, [rows]);
 
   const showPrefecture = rows[0]?.b.code.length === 5;
+  const isRate = metricKey === 'evaluationTransparency';
 
   return (
     <div className="modal-overlay" onClick={onClose}>
@@ -116,15 +119,18 @@ export function RankingModal({
           <p className="attribution" style={{ marginBottom: 0 }}>
             {loading
               ? '市区町村データを読み込み中...'
-              : `${rows.length.toLocaleString()}団体。行を選ぶと地図でその団体に移動します`}
+              : `${localName ? localName + '内の' : ''}${rows.length.toLocaleString()}団体。行を選ぶと地図でその団体に移動します`}
           </p>
+          {isRate && <p className="attribution ev-ranking-note">
+            同年度の決算額と歳出総額で計算できる団体のみ。対象年度は団体ごとに異なります。
+          </p>}
           <div className="ranking-control-groups">
             {!prefOnly && (
               <div className="ranking-granularity" role="group" aria-label="ランキングの表示単位">
                 <button
-                  className={`granularity-button ${granularity === 'pref' ? 'active' : ''}`}
+                  className={`granularity-button ${!localName && granularity === 'pref' ? 'active' : ''}`}
                   onClick={() => onGranularityChange('pref')}
-                  aria-pressed={granularity === 'pref'}
+                  aria-pressed={!localName && granularity === 'pref'}
                 >
                   都道府県
                 </button>
@@ -133,7 +139,7 @@ export function RankingModal({
                   onClick={() => onGranularityChange('muni')}
                   aria-pressed={granularity === 'muni'}
                 >
-                  市区町村
+                  {localName ? '全国の市区町村' : '市区町村'}
                 </button>
               </div>
             )}
@@ -156,6 +162,7 @@ export function RankingModal({
           </div>
         </div>
         <div className="ranking-list" ref={listRef}>
+          {isRate && !loading && !rows.length && <p className="attribution">この範囲で同年度の収録率を計算できる団体はありません。</p>}
           {rows.map(({ b, value, rank }) => {
             const selected = b.code === selectedCode;
             return (
@@ -170,7 +177,10 @@ export function RankingModal({
                   {b.name}
                   {showPrefecture && <span className="ranking-pref">{b.prefecture}</span>}
                 </span>
-                <span className="ranking-value">{formatMetricValue(value, metricKey)}</span>
+                <span className="ranking-value">
+                  {isRate && <small className="ev-ranked-year">{b.evaluationCoverage?.transparencyYear}年度</small>}
+                  {formatMetricValue(value, metricKey)}
+                </span>
               </button>
             );
           })}

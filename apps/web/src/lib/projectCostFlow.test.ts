@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { EvaluationEvidence, ProjectEvaluation } from '@/types/evaluation';
-import { budgetContext, costFlowLayout, costFlowYears, defaultFlowKind, defaultFlowYear, departmentGroup } from './projectCostFlow';
+import { budgetContext, costFlowLayout, costFlowYears, defaultFlowKind, defaultFlowYear, departmentGroup, FLOW, flowRecords } from './projectCostFlow';
 
 const ev: EvaluationEvidence = { sourceUrl: 'https://example.lg.jp/a.pdf', sourcePageUrl: 'https://example.lg.jp/a.pdf', format: 'pdf', fetchedAt: '2026-10-01T00:00:00Z',
   sha256: 'a'.repeat(64), rawText: 'x', page: null, sheet: null, cell: null };
@@ -12,6 +12,19 @@ const record = (name: string, department: string | null, amounts: Array<[ 'actua
 });
 
 describe('project cost flow', () => {
+  it('keeps a shared fiscal year when switching kind and falls back only to an available year', () => {
+    const projects = [
+      record('教育', '教育課', [['actual', 2023, 50], ['actual', 2024, 60], ['budget', 2025, 70]]),
+      record('保育', '子育て課', [['actual', 2024, 90], ['budget', 2025, 100]]),
+    ];
+    const actual = costFlowYears(projects, 1);
+    const budget = costFlowYears(projects, 1, 'budget');
+    expect(defaultFlowYear(actual, 2023)).toBe(2023);
+    expect(defaultFlowYear(actual, 2025)).toBe(2024);
+    expect(defaultFlowYear(budget, 2024)).toBe(2025);
+    expect(defaultFlowYear([], 2024)).toBeNull();
+  });
+
   it('groups departments by their top unit', () => {
     expect(departmentGroup('市民人権局 ダイバーシティ推進部 ダイバーシティ企画課')).toBe('市民人権局');
     expect(departmentGroup('健康福祉部高齢福祉課')).toBe('健康福祉部');
@@ -28,9 +41,10 @@ describe('project cost flow', () => {
       record('A事業', '総務部 総務課', [['actual', 2024, 100], ['actual', 2023, 90]]),
       record('B事業', '総務部 総務課', [['actual', 2024, 50]]),
       record('B事業', '総務部 総務課', [['actual', 2024, 60]]),
+      record('B事業', '総務部 総務課', [['actual', 2024, 50]]), // 再度同額が載っても不一致は解消しない
       record('C事業', '建設部', [['budget', 2024, 999], ['actual', 2024, 30]]),
-      record('D事業', null, [['actual', 2024, 10], ['actual', 2024, 11]]),
-      record('E事業', '建設部', [['actual', 2024, 5]]), record('F事業', '建設部', [['actual', 2024, 5]]), record('G事業', '建設部', [['actual', 2024, 5]]),
+      record('D事業', null, [['actual', 2024, 10], ['actual', 2024, 11], ['actual', 2024, 10]]),
+      record('E事業', '建設部', [['actual', 2024, 5], ['actual', 2024, 5]]), record('F事業', '建設部', [['actual', 2024, 5]]), record('G事業', '建設部', [['actual', 2024, 5]]),
     ];
     const [y2024] = costFlowYears(projects);
     expect(y2024.fiscalYear).toBe(2024);
@@ -43,6 +57,30 @@ describe('project cost flow', () => {
     expect(defaultFlowYear(costFlowYears(projects))).toBe(2024);
   });
 
+  it('opens only the records behind the selected amount, keeping other departments and partial names apart', () => {
+    const selected = { ...record('介護サービス事業', '福祉部', [['actual', 2019, 100]]), evaluatedFiscalYear: 2019, evaluationYear: 2020 };
+    const reprint = { ...record('介護 サービス事業', '福祉部', [['actual', 2019, 100]]), evaluatedFiscalYear: 2020 };
+    const older = record('介護サービス事業', '福祉部', [['actual', 2018, 80]]);
+    const projects = [
+      record('高額介護サービス事業', '福祉部', [['actual', 2019, 5]]),
+      record('介護サービス事業', '保健部', [['actual', 2019, 90]]),
+      reprint, selected, older,
+    ];
+    const [year] = costFlowYears(projects, 1);
+    expect(year.projects[0].recordIds).toEqual([reprint.id, selected.id]);
+    expect(flowRecords(projects, year.projects[0], 2019)).toEqual({ records: [selected, reprint], related: [older] });
+  });
+
+  it('uses the budget account and item for same-named initial budget rows', () => {
+    const projects = ['公園費', '道路維持費'].map((item) => ({
+      ...record('維持管理事業', null, [['budget', 2026, 20]]),
+      initialBudget: { account: '一般会計', category: '土木費', item, fiscalYear: 2026 },
+    }));
+    const [year] = costFlowYears(projects, 1, 'budget');
+    expect(year.projects).toHaveLength(2);
+    expect(flowRecords(projects, year.projects[0], year.fiscalYear)).toEqual({ records: [projects[0]], related: [] });
+  });
+
   it('builds the budget view separately and prefers budgets by default', () => {
     const budgets = Array.from({ length: 5 }, (_, i) => record(`予算${i}`, '総務部', [['budget', 2025, 100 + i], ['actual', 2025, 50]]));
     const [b2025] = costFlowYears(budgets, 5, 'budget');
@@ -52,6 +90,30 @@ describe('project cost flow', () => {
     expect(defaultFlowKind(budgets)).toBe('budget');
     expect(defaultFlowKind(budgets.map((p) => ({ ...p, amounts: p.amounts.filter((a) => a.kind === 'actual') })))).toBe('actual');
     expect(defaultFlowKind([])).toBeNull();
+  });
+
+  it('reserves a separate hit row even for tiny amounts and aligns the ribbon to its bar', () => {
+    const records = Array.from({ length: 55 }, (_, i) =>
+      record(`長い事業名${i}`, `第${i % 14}部`, [['actual', 2024, i === 0 ? 1e10 : 100 - i]]));
+    const [year] = costFlowYears(records);
+    const { nodes, height, ribbons } = costFlowLayout(year);
+    for (const column of [1, 2]) {
+      let bottom = 0;
+      for (const n of nodes.filter((node) => node.column === column)) {
+        const center = n.y + n.h / 2;
+        const hitHeight = Math.max(FLOW.row, n.h);
+        expect(center - hitHeight / 2).toBeGreaterThanOrEqual(bottom - 1e-6);
+        bottom = center + hitHeight / 2;
+        expect(bottom).toBeLessThanOrEqual(height);
+        const incoming = ribbons.filter((r) => r.to === n.key);
+        expect(incoming).toHaveLength(1);
+        expect(incoming[0].y1 + incoming[0].h / 2).toBeCloseTo(center);
+        if (n.project) expect(n.project.amount).toBe(n.amount);
+        else expect(n.members?.reduce((sum, p) => sum + p.amount, 0)).toBe(n.amount);
+      }
+    }
+    expect(nodes.filter((n) => n.column === 2).flatMap((n) => n.members ?? [n.project!])
+      .map((p) => p.key).sort()).toEqual(year.projects.map((p) => p.key).sort());
   });
 
   it('keeps every amount: root equals departments equals the right column, and ribbons conserve flow', () => {

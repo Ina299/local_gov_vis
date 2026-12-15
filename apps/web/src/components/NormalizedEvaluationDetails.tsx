@@ -1,24 +1,13 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
-import { ProjectCostSankey } from './ProjectCostSankey';
+import { memo, useState } from 'react';
 import {
   EVALUATION_STATUS_LABELS,
-  evaluationYearOptions,
-  filterEvaluations,
-  filterEvaluationSources,
   formatEvaluationAmount,
   formatEvaluationTimestamp,
   formatEvaluationYear,
   safeEvaluationUrl,
 } from '@/lib/evaluations';
-import {
-  createEvaluationRequest,
-  createEvaluationShardLoader,
-  type EvaluationIndexEntry,
-  type EvaluationLoadState,
-  type LoadedEvaluationShard,
-} from '@/lib/evaluationLoader';
 import type {
   AcquisitionStatus,
   EvaluationAmount,
@@ -27,7 +16,7 @@ import type {
   ProjectEvaluation,
 } from '@/types/evaluation';
 
-const PAGE_SIZE = 20;
+const PAGE_SIZE = 12;
 const COST_LABELS: Record<EvaluationAmount['kind'], string> = {
   budget: '予算額', actual: '決算額', personnel: '人件費', fullCost: 'フルコスト',
 };
@@ -68,7 +57,8 @@ function Evidence({ evidence, label = '抽出箇所・原文を確認' }: { evid
   );
 }
 
-function CoverageCard({ source }: { source: EvaluationSourceStatus }) {
+const CoverageCard = memo(function CoverageCard({ source }: { source: EvaluationSourceStatus }) {
+  const [open, setOpen] = useState(false);
   return (
     <article className="evaluation-source-card">
       <div className="evaluation-card-title">
@@ -81,9 +71,9 @@ function CoverageCard({ source }: { source: EvaluationSourceStatus }) {
         発見資料 {source.discoveredDocuments}件 ／ 取得資料 {source.fetchedDocuments}件 ／ 抽出レコード {source.extractedProjects}件
       </p>
       <SourceLink url={source.sourcePageUrl}>自治体の公開ページ</SourceLink>
-      <details className="evaluation-evidence">
+      <details className="evaluation-evidence" onToggle={(event) => setOpen(event.currentTarget.open)}>
         <summary>取得履歴・資料別の状況（{source.documents.length}件）</summary>
-        <div className="evaluation-evidence-body">
+        {open && <div className="evaluation-evidence-body">
           <p>最終取得試行：{formatEvaluationTimestamp(source.lastAttemptAt)}</p>
           <p>最終成功：{formatEvaluationTimestamp(source.lastSuccessAt)}</p>
           {source.documents.length === 0 && <p className="evaluation-muted">資料別の記録はありません。</p>}
@@ -101,21 +91,48 @@ function CoverageCard({ source }: { source: EvaluationSourceStatus }) {
               </li>
             ))}
           </ul>
-        </div>
+        </div>}
       </details>
     </article>
   );
-}
+});
 
-/** defaultOpen: 収支図のタブなど、事業を1つ選んで見る場面では抽出内容（活動・成果・コスト・評価）を最初から開く */
-export function ProjectCard({ project, defaultOpen = false }: { project: ProjectEvaluation; defaultOpen?: boolean }) {
+export const CoverageSummary = memo(function CoverageSummary({ sources }: { sources: EvaluationSourceStatus[] }) {
+  const [open, setOpen] = useState(false);
+  const [limit, setLimit] = useState(PAGE_SIZE);
+  const warnings = (Object.keys(EVALUATION_STATUS_LABELS) as AcquisitionStatus[])
+    .filter((status) => status !== 'ok')
+    .map((status) => ({ status, count: sources.filter((source) => source.status === status).length }))
+    .filter(({ count }) => count > 0);
+  return <details className="evaluation-disclosure evaluation-coverage" onToggle={(e) => setOpen(e.currentTarget.open)}>
+    <summary>取得元の確認状況（{sources.length.toLocaleString()}件）
+      {warnings.map(({ status, count }) => <span key={status} className="evaluation-warning-text"> {EVALUATION_STATUS_LABELS[status]} {count.toLocaleString()}件</span>)}
+    </summary>
+    <p className="evaluation-muted">検索条件にかかわらず全取得元を対象にしています。更新できなかった場合は以前に取得した事業票を表示します。</p>
+    {open && <div className="evaluation-source-list">
+      {sources.slice(0, limit).map((source) => <CoverageCard key={source.id} source={source} />)}
+      {sources.length > limit && <button type="button" className="evaluation-button evaluation-more"
+        onClick={() => setLimit(limit + PAGE_SIZE)}>次の{Math.min(PAGE_SIZE, sources.length - limit)}件の取得元を表示</button>}
+    </div>}
+  </details>;
+});
+
+/** 図から開いた票では、選んだ年度・区分・金額を優先し、対応する原文を明示する。 */
+export const ProjectCard = memo(function ProjectCard({ project, defaultOpen = false, selectedCost }: {
+  project: ProjectEvaluation;
+  defaultOpen?: boolean;
+  selectedCost?: Pick<EvaluationAmount, 'kind' | 'fiscalYear' | 'amountYen'>;
+}) {
+  const selected = (a: EvaluationAmount) => a.kind === selectedCost?.kind
+    && a.fiscalYear === selectedCost.fiscalYear && a.amountYen === selectedCost.amountYen;
   const [expanded, setExpanded] = useState(defaultOpen);
   const sources = Array.from(new Map(project.evidence.map((evidence) => [evidence.sourceUrl, evidence])).values());
   // 要点（タイトル直下）: 金額は区分ごとに最新年度、評価は原表記のまま
   const latest = (kind: EvaluationAmount['kind']) => project.amounts.filter((a) => a.kind === kind && a.amountYen !== null)
     .sort((a, b) => (b.fiscalYear ?? 0) - (a.fiscalYear ?? 0))[0];
   const keyFacts = [
-    ...(['actual', 'budget'] as const).map((kind) => latest(kind)).filter((a): a is EvaluationAmount => Boolean(a))
+    ...(selectedCost ? project.amounts.filter(selected).slice(0, 1)
+      : (['actual', 'budget'] as const).map((kind) => latest(kind)).filter((a): a is EvaluationAmount => Boolean(a)))
       .map((a) => ({ label: `${COST_LABELS[a.kind]}（${formatEvaluationYear(a.fiscalYear)}）`, value: formatEvaluationAmount(a.amountYen) })),
     // 評価は短い区分（A〜D・継続など）だけを要点に出す。文章の評価（改善ポイント等）は下の「自治体の評価」で読む
     ...project.ratings.filter((r) => Array.from(r.value.trim()).length <= 24).slice(0, 3).map((r) => ({ label: r.label, value: r.value })),
@@ -177,12 +194,13 @@ export function ProjectCard({ project, defaultOpen = false }: { project: Project
             <div className="evaluation-cost-grid">
               {COST_KINDS.map((kind) => {
                 const amounts = project.amounts.filter((amount) => amount.kind === kind);
+                if (selectedCost?.kind === kind) amounts.sort((a, b) => Number(selected(b)) - Number(selected(a)));
                 return (
                   <div className="evaluation-cost-item" key={kind}>
                     <h5>{COST_LABELS[kind]}</h5>
                     {amounts.length === 0 && <p className="evaluation-missing">記載なし・未取得</p>}
                     {amounts.map((amount, index) => (
-                      <div className="evaluation-cost-value" key={index}>
+                      <div className={selected(amount) ? 'evaluation-cost-value selected' : 'evaluation-cost-value'} key={index}>
                         <p className="evaluation-muted">{formatEvaluationYear(amount.fiscalYear)}</p>
                         <p className="evaluation-amount">{formatEvaluationAmount(amount.amountYen)}</p>
                         <p className="evaluation-muted">原表記：{amount.rawValue || '記録なし'}{amount.rawUnit && `（${amount.rawUnit}）`}</p>
@@ -239,70 +257,4 @@ export function ProjectCard({ project, defaultOpen = false }: { project: Project
       </details>
     </article>
   );
-}
-
-export function MunicipalityEvaluations({ entry, loader, refreshIndex }: {
-  entry: EvaluationIndexEntry;
-  loader: ReturnType<typeof createEvaluationShardLoader>;
-  refreshIndex: () => void;
-}) {
-  const [evaluationYear, setEvaluationYear] = useState('');
-  const [fiscalYear, setFiscalYear] = useState('');
-  // 収支図の「事業コストの流れ」から事業を選んで来たとき（?q=事業名）は、その事業で絞り込んで事業カードへ移る
-  const [query, setQuery] = useState(() => (typeof window === 'undefined' ? '' : new URLSearchParams(window.location.search).get('q') ?? ''));
-  useEffect(() => {
-    if (new URLSearchParams(window.location.search).get('q')) document.getElementById('evaluation-results-title')?.scrollIntoView({ block: 'start' });
-  }, []);
-  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
-  const [retry, setRetry] = useState(0);
-  const [load, setLoad] = useState<EvaluationLoadState<LoadedEvaluationShard>>({ status: 'loading' });
-  const [request] = useState(() => createEvaluationRequest<LoadedEvaluationShard>());
-  useEffect(() => request.run((signal) => loader.load(entry, signal, retry > 0), setLoad), [entry, loader, request, retry]);
-  useEffect(() => { setVisibleCount(PAGE_SIZE); }, [evaluationYear, fiscalYear, query]);
-  const dataset = load.status === 'ready' ? load.value.dataset : null;
-  const filters = useMemo(() => ({ municipality: entry.municipalityCode, evaluationYear, fiscalYear, query }), [entry.municipalityCode, evaluationYear, fiscalYear, query]);
-  const evaluationYears = useMemo(() => evaluationYearOptions([
-    ...(dataset?.projects.map((project) => project.evaluationYear) ?? []),
-    ...(dataset?.sources.map((source) => source.evaluationYear) ?? []),
-  ]), [dataset]);
-  const fiscalYears = useMemo(() => evaluationYearOptions(dataset?.projects.map((project) => project.initialBudget?.fiscalYear ?? project.evaluatedFiscalYear) ?? []), [dataset]);
-  const projects = useMemo(() => dataset ? filterEvaluations(dataset.projects, filters) : [], [dataset, filters]);
-  const sources = useMemo(() => dataset ? filterEvaluationSources(dataset.sources, filters) : [], [dataset, filters]);
-  const clearSearch = () => { setQuery(''); setEvaluationYear(''); setFiscalYear(''); };
-  return <>
-    {load.status === 'loading' && <div className="evaluation-state" role="status">{entry.municipalityName} の評価データを読み込んでいます…（約 {(entry.datasetBytes / 1024 / 1024).toLocaleString('ja-JP', { maximumFractionDigits: 1 })} MB）</div>}
-    {load.status === 'error' && <div className="evaluation-state evaluation-state-error" role="alert">
-      <h3>{entry.municipalityName} のデータを読み込めませんでした</h3><p>{load.message}</p>
-      <p>読み込みの失敗は、評価データが存在しないことを意味しません。更新直後に一致しない場合は自治体一覧も更新してください。</p>
-      <div className="evaluation-inline-links"><button className="evaluation-button" onClick={() => setRetry((value) => value + 1)}>この自治体を再読み込み</button><button className="evaluation-text-button" onClick={refreshIndex}>自治体一覧から再読み込み</button></div>
-    </div>}
-    {dataset && <>
-      {load.status === 'ready' && load.value.integrity === 'sha256_unavailable' && <p className="evaluation-warning-list" role="status">このブラウザではSHA-256を検証できません。バイト数・自治体コード・名称・件数と形式は確認済みです。</p>}
-      <form className="evaluation-filters evaluation-project-filters" role="search" aria-label="選択した自治体の事業を検索" onSubmit={(event) => event.preventDefault()}>
-        <label className="evaluation-query">{entry.municipalityName} の読み込み済み事業を検索
-          <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="事業名、担当課、目的、成果など" />
-        </label>
-        <label>評価年度（資料表記）<select value={evaluationYear} onChange={(event) => setEvaluationYear(event.target.value)}><option value="">すべての年度</option>{evaluationYears.map((year) => <option key={year} value={year}>{year === 'unknown' ? '年度不明' : `${year}年度`}</option>)}</select></label>
-        <label>対象年度<select value={fiscalYear} onChange={(event) => setFiscalYear(event.target.value)}><option value="">すべての年度</option>{fiscalYears.map((year) => <option key={year} value={year}>{year === 'unknown' ? '年度不明' : `${year}年度`}</option>)}</select></label>
-        <p className="evaluation-filter-help">この検索は選択中の自治体のみが対象です。他自治体の事業は取得・検索しません。空欄・未取得はゼロや低評価を意味せず、年度が読み取れない資料は「年度不明」と表示します。</p>
-      </form>
-      <ProjectCostSankey projects={dataset.projects} municipalityCode={entry.municipalityCode} municipalityName={entry.municipalityName} onSelectProject={(name) => {
-        setEvaluationYear(''); setFiscalYear(''); setQuery(name);
-        document.getElementById('evaluation-results-title')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      }} />
-      <section className="evaluation-coverage" aria-labelledby="evaluation-coverage-title">
-        <div className="evaluation-section-heading"><h3 id="evaluation-coverage-title">取得元の確認状況</h3><span>{sources.length}件の取得対象</span></div>
-        <p className="evaluation-muted">取得元の警告と範囲は、検索語・年度の絞り込みにかかわらず表示します。収録資料が最新年度とは限りません。更新に失敗した場合、以前に取得できた事業を表示していることがあります。</p>
-        {sources.length === 0 ? <p className="evaluation-empty-inline">取得対象の記録はありません。</p> : <div className="evaluation-source-list">{sources.map((source) => <CoverageCard source={source} key={source.id} />)}</div>}
-      </section>
-      <section className="evaluation-results" aria-labelledby="evaluation-results-title">
-        <div className="evaluation-section-heading"><h3 id="evaluation-results-title">事業の年度別評価</h3><p role="status" aria-live="polite">{projects.length.toLocaleString()}件{projects.length > visibleCount && `中 ${visibleCount}件を表示`}</p></div>
-        <p className="evaluation-muted">件数は年度別レコード数です。同一事業の複数年度の記録を含み、異なる年度を通じた一意の事業数ではありません。別年度の資料に同じ過年度費用が再掲されることもあるため、金額を単純合算できません。</p>
-        {projects.length === 0 ? <div className="evaluation-state"><h4>{query || evaluationYear || fiscalYear ? '条件に一致する事業がありません' : '抽出済みの事業がありません'}</h4><p>未取得・取得失敗・未対応の資料は検索結果に含まれません。取得状況と自治体の原資料も確認してください。</p>{(query || evaluationYear || fiscalYear) && <button className="evaluation-button" onClick={clearSearch}>検索語・年度をリセット</button>}</div>
-          : <div className="evaluation-project-list">{projects.slice(0, visibleCount).map((project) => <ProjectCard key={project.id} project={project} />)}</div>}
-        {projects.length > visibleCount && <button className="evaluation-button evaluation-more" onClick={() => setVisibleCount((count) => count + PAGE_SIZE)}>次の{Math.min(PAGE_SIZE, projects.length - visibleCount)}件を表示</button>}
-      </section>
-      <p className="evaluation-muted evaluation-shard-note">自治体データ生成：{formatEvaluationTimestamp(dataset.generatedAt)} ／ {load.status === 'ready' && load.value.integrity === 'sha256_verified' ? 'SHA-256検証済み' : 'SHA-256未検証'}</p>
-    </>}
-  </>;
-}
+});

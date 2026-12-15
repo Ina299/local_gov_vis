@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
 import test from 'node:test';
 import { sha256 } from '../src/evaluations/national-integration';
+import { extractKomoroBudget, type BudgetSnapshot } from '../src/evaluations/komoro-budget';
 import { SUPPLEMENTAL_MANIFEST, type SupplementalManifest, type SupplementalInput } from '../src/evaluations/supplemental-integration';
 import type { EvaluationDataset } from '../../web/src/types/evaluation';
 /** assemble-descending-inputs.ts の DESCENDING_GENERATED_AT（スクリプトを import すると実行されるため値を写す） */
@@ -54,6 +55,15 @@ test('published supplemental inputs reproduce byte-for-byte from every hash-chec
     assert.equal(sha256(bytes),input.sha256,`Stored SHA: ${input.municipalityCode}`);
     const saved=JSON.parse(bytes.toString()) as EvaluationDataset;
     assert.ok(Number.isFinite(Date.parse(saved.generatedAt)),'Input extraction timestamp must be valid');
+    // 小諸市の当初予算は評価資料の本文ではなく、予算書の座標付きスナップショットから作る。
+    if (saved.sources.some(source => source.id === 'komoro-initial-budget-2026')) {
+      assert.equal(input.municipalityCode, '20208');
+      const snapshot: BudgetSnapshot = JSON.parse(readFileSync(join(root, 'data/evaluations/komoro-budget-2026.json'), 'utf8'));
+      const reproduced = Buffer.from(JSON.stringify(extractKomoroBudget(snapshot)) + '\n');
+      assert.deepEqual(reproduced, bytes, 'Input differs: Komoro initial budget');
+      verified++;
+      continue;
+    }
     const group=groups.get(saved.generatedAt)??[];group.push(input);groups.set(saved.generatedAt,group);
    }
    let groupIndex=0;

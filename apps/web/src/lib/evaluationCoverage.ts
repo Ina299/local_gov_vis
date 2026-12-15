@@ -3,6 +3,10 @@
  * 地図の「事務事業評価」層の区分と、収支図からの遷移先（事業コストの流れ／資料一覧）の判定に使う。
  * 段階は「このアプリでどこまで読めるか」であり、自治体の評価の実施・公開状況ではない。
  */
+import type { EvidenceStatus } from '../types/evaluationEvidence';
+import type { LocalGovBudget } from '../types/budget';
+import { fetchBoundedBytes } from './boundedFetch';
+import type { FlowKind } from './projectCostFlow';
 import { fetchJson } from './fetchJson';
 import { dataUrl } from './paths';
 
@@ -27,11 +31,58 @@ export const COVERAGE_COLORS: Record<CoverageLabel, string> = {
   資料を未確認: '#d9dde3',
 };
 
+/** 率を計算できる地域と、資料の収録段階を区別する。地図・凡例・絞り込みで同じ区分を使う。 */
+export const RATE_BANDS = [
+  { label: '30%以上', color: '#064e70' },
+  { label: '10%以上〜30%未満', color: '#137da3' },
+  { label: '1%以上〜10%未満', color: '#37a7c2' },
+  { label: '1%未満', color: '#85d3e0' },
+  { label: '参考値（年度違い）', color: '#d39b36' },
+  { label: '歳出総額と比較不可', color: '#897a9e' },
+  { label: '決算額を未確認', color: '#899bae' },
+  { label: '事業票が未整理', color: '#b5c2ce' },
+  { label: '評価本文を未取得', color: '#dce2e8' },
+] as const;
+
+export function isReferenceRate(c: CoverageEntry): boolean {
+  return c.transparencyYear !== undefined && c.transparencyTotalYear !== undefined
+    && c.transparencyYear !== c.transparencyTotalYear;
+}
+
+/** 0 は決算額を抽出できていないことを示す旧データの符号。割合・順位に使わない。 */
+export function comparableRate(c?: CoverageEntry): number | null {
+  return c?.transparency && !isReferenceRate(c) ? c.transparency : null;
+}
+
+export function rateBand(c: CoverageEntry): number {
+  if (c.transparency === undefined) return 5;
+  if (c.transparency === 0) return c.level <= 1 ? 6 : c.level === 2 ? 7 : 8;
+  if (isReferenceRate(c)) return 4;
+  return c.transparency >= 0.3 ? 0 : c.transparency >= 0.1 ? 1 : c.transparency >= 0.01 ? 2 : 3;
+}
+
+export type MunicipalityFilter = 'costs' | 'projects';
+export function matchesAvailability(c: CoverageEntry | undefined, filter: MunicipalityFilter) {
+  return !!c && (c.level === 0 || (filter === 'projects' && c.level === 1));
+}
+
+/** 都道府県庁（2桁）の収録状況を、域内の市区町村（5桁）の集計に混ぜない。 */
+export function municipalityCounts(coverage: Record<string, CoverageEntry>, prefCode: string) {
+  let total = 0, costs = 0, projects = 0;
+  for (const [code, c] of Object.entries(coverage)) {
+    if (code.length !== 5 || !code.startsWith(prefCode)) continue;
+    total++;
+    if (matchesAvailability(c, 'costs')) costs++;
+    if (matchesAvailability(c, 'projects')) projects++;
+  }
+  return { total, costs, projects };
+}
+
 export interface CoverageEntry {
   level: number;
   flowYear?: number;
   /**
-   * 透明度: 評価資料から事業別に読み取れた決算額の合計 ÷ 歳出総額（決算）。比べられる年度のうち最も高い年度の値。
+   * 事業別決算額の収録率: 評価資料から事業別に読み取れた決算額の合計 ÷ 歳出総額（決算）。比べられる年度のうち最も高い年度の値。
    * 0 は読み取れた決算額がない。省略は比べられない（決算額はあるが歳出総額の収録年度と重ならない等）
    */
   transparency?: number;
@@ -41,7 +92,7 @@ export interface CoverageEntry {
 }
 
 /**
- * 透明度を計算する: 年度ごとの「読み取れた決算額の合計」を歳出総額（決算）で割り、比べられる年度のうち最も高い値を返す。
+ * 事業別決算額の収録率を計算する: 年度ごとの「読み取れた決算額の合計」を歳出総額（決算）で割り、比べられる年度のうち最も高い値を返す。
  * その年度の歳出総額が未収録（決算の公表待ち）なら、2 年以内の直近の年度の歳出総額で代える（totalYear に残す）。
  * 0 は読み取れた決算額がない。null は比べられない（歳出総額がない・収録額が歳出総額を上回る）
  */
@@ -97,7 +148,61 @@ export function loadEvaluationCoverage(): Promise<EvaluationCoverageFile> {
   return pending;
 }
 
-/** 年度別の歳出総額（決算）。事業コストの流れの左端に「全体」として置く */
+/** 地図で自治体を切り替えるたびに全事業票をダウンロードせず、代表年度の上位だけを表示する。 */
+export interface EvaluationPreview {
+  status: EvidenceStatus;
+  texts: number;
+  otherTexts: number;
+  pages: number;
+  records: number;
+  comparison?: { recorded: number; total: number };
+  flow?: {
+    kind: FlowKind;
+    fiscalYear: number;
+    total: number;
+    count: number;
+    initial: boolean;
+    top: Array<{ name: string; amount: number; id: string }>;
+  };
+}
+
+export type EvaluationPreviews = Record<string, EvaluationPreview>;
+let previews: Promise<EvaluationPreviews> | null = null;
+export function loadEvaluationPreviews() {
+  previews ??= fetchJson<EvaluationPreviews>(dataUrl('/evaluation-map.json')).catch((error) => {
+    previews = null;
+    throw error;
+  });
+  return previews;
+}
+
+/** 全国の評価地図では、ほかの指標や財政内訳を読む前に市区町村を選べるようにする。 */
+export type EvaluationAreaIndex = Record<string, {
+  name: string;
+  prefecture: string;
+  totals: Record<string, [revenue: number, expenditure: number]>;
+}>;
+
+export function evaluationAreas(index: EvaluationAreaIndex, fiscalYear: number): LocalGovBudget[] {
+  const budgets: LocalGovBudget[] = [];
+  for (const [code, area] of Object.entries(index)) {
+    const pair = area.totals[fiscalYear];
+    if (!pair) continue;
+    budgets.push({
+      code, name: area.name, prefecture: area.prefecture, fiscalYear,
+      totalRevenue: pair[0], totalExpenditure: pair[1], revenues: [], expenditures: [],
+    });
+  }
+  if (!budgets.length) throw new Error('市区町村の索引に該当年度がありません。');
+  return budgets.sort((a, b) => a.code.localeCompare(b.code));
+}
+
+export async function loadEvaluationAreas(year: number) {
+  const bytes = await fetchBoundedBytes('evaluation-search/areas.json', new AbortController().signal, 4 * 1024 * 1024, fetch);
+  return evaluationAreas(JSON.parse(new TextDecoder().decode(bytes)), year);
+}
+
+/** 年度別の歳出総額（決算）。事業コストと比較する。 */
 export interface BudgetTotalsFile {
   schemaVersion: 1;
   source: string;

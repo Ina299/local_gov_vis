@@ -6,6 +6,7 @@ import {
   type EvaluationIndex, type EvaluationIndexEntry, type EvaluationLoadState,
 } from './evaluationLoader';
 import type { EvaluationDataset } from '@/types/evaluation';
+import { readLargeEvaluation, type ShardMessage } from './readLargeEvaluation';
 
 const assetPrefix = process.env.NEXT_PUBLIC_BASE_PATH ?? '';
 const subtle = webcrypto.subtle as unknown as SubtleCrypto;
@@ -201,6 +202,64 @@ describe('verified shards and bounded lazy loading', () => {
 });
 
 const settle = async () => { for (let i = 0; i < 8; i += 1) await Promise.resolve(); };
+describe('large municipality data loaded in a worker', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  function mockWorker() {
+    const worker = { postMessage: vi.fn(), terminate: vi.fn(), onmessage: (_: { data: ShardMessage }) => {} };
+    vi.stubGlobal('Worker', vi.fn(function () { return worker; }));
+    return worker;
+  }
+  const large = async () => ({ ...await descriptor(), datasetBytes: 3 * 1024 * 1024 });
+
+  it('assembles all batches, caches the verified result and releases the worker', async () => {
+    const worker = mockWorker();
+    const fetcher = responseFetch();
+    const loader = createEvaluationShardLoader({ backgroundLoad: readLargeEvaluation, fetcher });
+    const entry = await large();
+    const { sources, projects, generatedAt } = dataset();
+    const request = loader.load(entry, signal());
+    expect(worker.postMessage).toHaveBeenCalledWith(entry);
+    worker.onmessage({ data: { type: 'sources', items: sources } });
+    worker.onmessage({ data: { type: 'projects', items: projects } });
+    worker.onmessage({ data: { type: 'ready', sourceCount: sources.length, generatedAt, integrity: 'sha256_verified' } });
+    const result = await request;
+    expect(result).toEqual({ dataset: dataset(), integrity: 'sha256_verified' });
+    expect(await loader.load(entry, signal())).toBe(result);
+    expect(fetcher).not.toHaveBeenCalled();
+    expect(worker.terminate).toHaveBeenCalledTimes(1);
+  });
+
+  it('aborts in flight and never retries verification errors or incomplete batches as ordinary fetches', async () => {
+    const worker = mockWorker();
+    const fetcher = responseFetch();
+    const loader = createEvaluationShardLoader({ backgroundLoad: readLargeEvaluation, fetcher });
+    const entry = await large();
+    const controller = new AbortController();
+    const pending = loader.load(entry, controller.signal);
+    controller.abort();
+    await expect(pending).rejects.toMatchObject({ name: 'AbortError' });
+    const invalid = loader.load(entry, signal());
+    worker.onmessage({ data: { type: 'error', message: 'SHA-256 mismatch' } });
+    await expect(invalid).rejects.toThrow('SHA-256');
+    const incomplete = loader.load(entry, signal());
+    worker.onmessage({ data: { type: 'ready', sourceCount: 1, generatedAt: dataset().generatedAt, integrity: 'sha256_verified' } });
+    await expect(incomplete).rejects.toThrow('すべて受け取れません');
+    expect(worker.terminate).toHaveBeenCalledTimes(3);
+    expect(fetcher).not.toHaveBeenCalled();
+  });
+
+  it('keeps small data on the ordinary path and falls back when workers are unavailable', async () => {
+    const worker = mockWorker();
+    const fetcher = responseFetch();
+    const loader = createEvaluationShardLoader({ backgroundLoad: readLargeEvaluation, fetcher, subtle });
+    expect((await loader.load(await descriptor(), signal())).integrity).toBe('sha256_verified');
+    expect(worker.postMessage).not.toHaveBeenCalled();
+    vi.stubGlobal('Worker', undefined);
+    expect(await readLargeEvaluation(await large(), signal())).toBeNull();
+  });
+});
+
 describe('latest-request lifecycle and navigation contract', () => {
   it('aborts the old request and ignores an old success after a new municipality wins', async () => {
     const request = createEvaluationRequest<string>(); const states: EvaluationLoadState<string>[] = [];

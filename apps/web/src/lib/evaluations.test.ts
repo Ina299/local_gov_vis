@@ -70,6 +70,8 @@ describe('evaluation filtering', () => {
   });
   it('normalizes full-width Latin text and requires all search terms', () => {
     expect(filterEvaluations(projects, { ...filters, query: 'Ａ－０１　公園整備事業' }).map((project) => project.id)).toEqual(['project-1']);
+    expect(filterEvaluations([baseProject], { ...filters, query: 'みどり', nameOnly: true })).toHaveLength(0);
+    expect(filterEvaluations([baseProject], { ...filters, query: '整備　公園', nameOnly: true })).toHaveLength(1);
     expect(filterEvaluations(projects, { ...filters, query: '公園 見つからない' })).toHaveLength(0);
   });
   it('searches project descriptions, departments and original indicators', () => {

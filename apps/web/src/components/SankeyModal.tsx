@@ -3,9 +3,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { LocalGovBudget } from '@/types/budget';
 import { formatAmount } from '@/lib/format';
-import { dataUrl } from '@/lib/paths';
-import { evaluationEntryHref } from '@/lib/evaluationCoverage';
-import { EvaluationCostFlowPanel } from './EvaluationCostFlowPanel';
+import dynamic from 'next/dynamic';
+import { evaluationPanel, type EvaluationPanel, type MapPanel } from '@/lib/mapPanel';
 import { BudgetYearChanges } from './BudgetYearChanges';
 import { GLOSSARY } from '@/lib/glossary';
 import { loadAverages, type BudgetAverages } from '@/lib/averages';
@@ -21,7 +20,16 @@ import {
   type SankeyNode,
 } from '@/lib/sankey';
 
+const EvaluationBrowser = dynamic(() => import('./EvaluationBrowser').then((m) => m.EvaluationBrowser), {
+  loading: () => <p className="sankey-body" role="status">事務事業評価を読み込み中…</p>,
+});
+
 interface SankeyModalProps {
+  docked: boolean;
+  pendingBudget: boolean;
+  retryBudget?: () => void;
+  panel: MapPanel;
+  onPanelChange: (panel: MapPanel) => void;
   budget: LocalGovBudget;
   yearlyBudgets: LocalGovBudget[];
   onClose: () => void;
@@ -29,28 +37,55 @@ interface SankeyModalProps {
 
 
 /** 歳入内訳 → 財源区分（一般・特定） → 歳出（款） → 歳出（項）の資金フロー図 */
-export function SankeyModal({ budget, yearlyBudgets, onClose }: SankeyModalProps) {
+export function SankeyModal({
+  budget, yearlyBudgets, pendingBudget, retryBudget, docked, panel, onPanelChange, onClose,
+}: SankeyModalProps) {
   useEffect(() => {
     const handle = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (docked && !modalRef.current?.contains(document.activeElement)) return;
+      if (e.key === 'Escape' && !e.isComposing) onClose();
+      if (docked || e.key !== 'Tab' || !modalRef.current) return;
+      const controls = Array.from(modalRef.current.querySelectorAll<HTMLElement>(
+        'button:enabled, a[href], input:enabled, select:enabled, summary, [tabindex="0"]'
+      )).filter((el) => el.getClientRects().length > 0 && el.tabIndex >= 0);
+      const first = controls[0];
+      const last = controls[controls.length - 1];
+      if (e.shiftKey && (document.activeElement === first || document.activeElement === modalRef.current)) {
+        e.preventDefault();
+        last?.focus();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault();
+        first?.focus();
+      }
     };
     document.addEventListener('keydown', handle);
     return () => document.removeEventListener('keydown', handle);
-  }, [onClose]);
+  }, [onClose, docked]);
 
   // 開いたらモーダルへフォーカスを移し、閉じたら元の要素へ戻す（キーボード操作対応）
   const modalRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const previouslyFocused = document.activeElement as HTMLElement | null;
-    modalRef.current?.focus();
-    return () => previouslyFocused?.focus?.();
+    const dialog = modalRef.current;
+    dialog?.focus({ preventScroll: true });
+    return () => {
+      // 地図や検索欄に移った場合はそこに残し、閉じる操作からだけ元のボタンへ戻す。
+      if (document.activeElement === document.body || dialog?.contains(document.activeElement)) {
+        previouslyFocused?.focus?.({ preventScroll: true });
+      }
+    };
   }, []);
 
-  const { nodes, ribbons, bottom, estimated } = useMemo(() => buildLayout(budget), [budget]);
+  const flowBudget = panel.tab === 'flow' && !pendingBudget ? budget : null;
+  const { nodes, ribbons, bottom, estimated } = useMemo(
+    () => flowBudget ? buildLayout(flowBudget) : { nodes: [], ribbons: [], bottom: 0, estimated: false },
+    [flowBudget]
+  );
 
   // 全国平均構成比（同レベル間の単純平均）との比較
   const [averages, setAverages] = useState<BudgetAverages | null>(null);
   useEffect(() => {
+    if (panel.tab !== 'flow' || averages) return;
     let active = true;
     loadAverages()
       .then((a) => active && setAverages(a))
@@ -58,7 +93,7 @@ export function SankeyModal({ budget, yearlyBudgets, onClose }: SankeyModalProps
     return () => {
       active = false;
     };
-  }, []);
+  }, [panel.tab, averages]);
   const level = budget.code.length === 2 ? 'pref' : 'muni';
   /** ノードに対応する全国平均構成比（歳出は歳出総額比、歳入は歳入総額比） */
   const avgShare = (n: SankeyNode): number | null => {
@@ -156,54 +191,65 @@ export function SankeyModal({ budget, yearlyBudgets, onClose }: SankeyModalProps
   const showTip = (e: { clientX: number; clientY: number }, node: SankeyNode) =>
     setTip({ x: e.clientX, y: e.clientY, node });
 
-  // 事業コストの流れ（サンキー）がある市区町村はその図へ、なければ資料一覧へ
-  const hasCostFlow = budget.evaluationCoverage?.level === 0;
-  const evaluationUrl = dataUrl(evaluationEntryHref(budget.code, budget.evaluationCoverage));
-  // 事業コストの流れがある自治体は、収支図と同じモーダルの中でタブで切り替える
-  const [tab, setTab] = useState<'flow' | 'projects' | 'changes'>('flow');
+  const isEvaluation = panel.tab !== 'flow' && panel.tab !== 'changes';
+  // 一度開いた評価資料を保持する。大きな事業票の再取得とタブ移動時の位置ずれを防ぐ。
+  const lastEvaluation = useRef<EvaluationPanel | null>(null);
+  const evaluation = isEvaluation ? panel as EvaluationPanel : lastEvaluation.current;
+  useEffect(() => {
+    if (evaluation) lastEvaluation.current = evaluation;
+    setTip(null);
+  }, [evaluation]);
+  const tab = isEvaluation ? 'evaluation' : panel.tab;
+  const labels = { flow: '収支図', changes: '年度増減', evaluation: '事務事業評価' };
+  const tabs = ['flow', 'changes', 'evaluation'] as const;
+  const switchTab = (next: typeof tabs[number]) => {
+    if (next === tab) return;
+    onPanelChange(next === 'evaluation' ? evaluation ?? evaluationPanel(budget.evaluationCoverage) : { tab: next });
+  };
 
   return (
-    <div className="modal-overlay" onClick={onClose}>
+    <div className={docked ? 'ev-detail-pane' : 'modal-overlay'} onClick={docked ? undefined : onClose}>
       <div
         className="modal modal-wide"
         ref={modalRef}
         tabIndex={-1}
-        role="dialog"
-        aria-modal="true"
-        aria-label={`${budget.name} 収支図`}
+        role={docked ? 'region' : 'dialog'}
+        aria-modal={docked ? undefined : true}
+        aria-label={`${budget.name} ${labels[tab]}`}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="modal-head sankey-modal-head">
-          <h3>
-            {budget.code.length === 5 ? `${budget.prefecture} ` : ''}
-            {budget.name} {tab === 'flow' ? '収支図' : tab === 'changes' ? '年度増減' : '事務事業評価'}
-          </h3>
-          <div className="modal-head-actions">
-              <div className="comparison-segmented" role="tablist" aria-label="表示内容">
-                <button type="button" role="tab" aria-selected={tab === 'flow'} className={tab === 'flow' ? 'active' : ''} onClick={() => setTab('flow')}>収支図</button>
-                <button type="button" role="tab" aria-selected={tab === 'changes'} className={tab === 'changes' ? 'active' : ''} onClick={() => setTab('changes')}>年度増減</button>
-                {hasCostFlow && <button type="button" role="tab" aria-selected={tab === 'projects'} className={tab === 'projects' ? 'active' : ''} onClick={() => setTab('projects')}
-                  title="評価資料から読み取れた事業ごとの金額を、部局別にたどる図。予算の款・項と個別事業は自動で対応付けません">事務事業評価</button>}
-              </div>
-            {!hasCostFlow && (
-              <a className="text-button" href={evaluationUrl}
-                title="この自治体の事務事業評価と資料の取得状況を確認します。予算の款・項と個別事業は自動で対応付けません">
-                事務事業評価を読む →
-              </a>
-            )}
-            <button className="modal-close" onClick={onClose} aria-label="閉じる">
-              ×
-            </button>
+          <h3>{budget.code.length === 5 && <span>{budget.prefecture} </span>}{budget.name}</h3>
+          <div className="comparison-segmented" role="tablist" aria-label="表示内容">
+            {tabs.map((key, i) => (
+              <button type="button" role="tab" key={key} id={`map-tab-${key}`} aria-selected={tab === key}
+                tabIndex={tab === key ? 0 : -1} className={tab === key ? 'active' : ''}
+                onClick={() => switchTab(key)}
+                onKeyDown={(e) => {
+                  const next = e.key === 'ArrowRight' ? (i + 1) % tabs.length
+                    : e.key === 'ArrowLeft' ? (i + tabs.length - 1) % tabs.length : -1;
+                  if (next < 0) return;
+                  e.preventDefault();
+                  switchTab(tabs[next]);
+                  document.getElementById(`map-tab-${tabs[next]}`)?.focus();
+                }}>{labels[key]}</button>
+            ))}
           </div>
+          <button className="modal-close" type="button" onClick={onClose} aria-label="閉じる" title={docked ? '自治体の概要に戻る' : '地図に戻る'}>×</button>
         </div>
-        {tab === 'changes' ? (
+        {evaluation && <div className="evaluation-reader" role="tabpanel" aria-labelledby="map-tab-evaluation" hidden={!isEvaluation}>
+          <EvaluationBrowser visible={isEvaluation} code={budget.code} name={budget.name} coverage={budget.evaluationCoverage}
+            panel={evaluation} onPanelChange={onPanelChange} />
+        </div>}
+        {!isEvaluation && <div key={tab} className="sankey-body" role="tabpanel" aria-labelledby={`map-tab-${tab}`}>
+        {pendingBudget ? retryBudget ? (
+          <div role="alert">財政内訳を読み込めませんでした。<button type="button" className="text-button" onClick={retryBudget}>再試行</button></div>
+        ) : <p role="status">財政内訳を読み込んでいます…</p> : tab === 'changes' ? (
           <BudgetYearChanges key={`${budget.code}-${budget.fiscalYear}`} budget={budget} yearlyBudgets={yearlyBudgets} />
-        ) : tab === 'projects' ? (
-          <EvaluationCostFlowPanel code={budget.code} name={budget.name} coverage={budget.evaluationCoverage} />
         ) : (
           <>
         <p className="attribution">
-          歳入 {formatAmount(budget.totalRevenue)} → 歳出 {formatAmount(budget.totalExpenditure)}
+          {budget.fiscalYear}年度　歳入 {formatAmount(budget.totalRevenue)} → 歳出 {formatAmount(budget.totalExpenditure)}
           {population
             ? `（住民1人あたり 年${perCapita(budget.totalExpenditure)}の支出）`
             : ''}
@@ -426,6 +472,7 @@ export function SankeyModal({ budget, yearlyBudgets, onClose }: SankeyModalProps
           })()}
           </>
         )}
+        </div>}
       </div>
     </div>
   );

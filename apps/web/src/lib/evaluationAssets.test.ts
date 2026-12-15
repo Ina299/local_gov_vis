@@ -2,9 +2,80 @@ import { readFileSync } from 'node:fs';
 import { webcrypto } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { parseEvaluationIndex, validateEvaluationShard } from './evaluationLoader';
+import { costFlowYears, defaultFlowYear } from './projectCostFlow';
+import {
+  evaluationAreas, municipalityCounts, type BudgetTotalsFile, type EvaluationAreaIndex,
+  type EvaluationCoverageFile, type EvaluationPreviews,
+} from './evaluationCoverage';
+import type { LocalGovBudget } from '@/types/budget';
+import type { EvaluationDataset } from '@/types/evaluation';
+import { prepareNameSearch, type ProjectNameIndex } from './projectNameSearch';
 
 /** Exercise the same reader against every checked-in release asset, not only synthetic fixtures. */
 describe('local evaluation asset contract', () => {
+  it('keeps the small nationwide evaluation layer aligned with every fiscal year', () => {
+    const root = new URL('../../public/', import.meta.url);
+    const read = <T>(file: string): T => JSON.parse(readFileSync(new URL(file, root), 'utf8'));
+    const areas = read<EvaluationAreaIndex>('evaluation-search/areas.json');
+    const years = new Set(read<LocalGovBudget[]>('budgets.json').map((b) => b.fiscalYear));
+    const summary = ({ code, name, prefecture, totalRevenue, totalExpenditure, fiscalYear }: LocalGovBudget) =>
+      ({ code, name, prefecture, totalRevenue, totalExpenditure, fiscalYear });
+    for (const year of Array.from(years)) {
+      const source = read<LocalGovBudget[]>(`budgets/municipal-all/${year}.json`).sort((a, b) => a.code.localeCompare(b.code));
+      expect(evaluationAreas(areas, year).map(summary), String(year)).toEqual(source.map(summary));
+    }
+    expect(() => evaluationAreas(areas, 0)).toThrow();
+  }, 30_000);
+
+  it('keeps map counts and top project links in sync with both prefecture and municipal records', () => {
+    const root = new URL('../../public/', import.meta.url);
+    const read = <T>(file: string): T => JSON.parse(readFileSync(new URL(file, root), 'utf8'));
+    const previews = read<EvaluationPreviews>('evaluation-map.json');
+    const search = read<ProjectNameIndex>('evaluation-search/names.json');
+    const find = prepareNameSearch(search);
+    const coverage = read<EvaluationCoverageFile>('evaluation-coverage.json').municipalities;
+    const entries = ['evaluations-index.json', 'evaluations-prefectures-index.json']
+      .flatMap((file) => parseEvaluationIndex(read(file)).municipalities);
+    const totals = read<BudgetTotalsFile>('evaluation-budget-totals.json').totals;
+    const prefCounts = Object.keys(coverage).filter((code) => code.length === 2).map((code) => municipalityCounts(coverage, code));
+    const cities = entries.filter((row) => !row.municipalityCode.endsWith('000'));
+    expect(prefCounts.reduce((sum, part) => sum + part.total, 0)).toBe(cities.length);
+    expect(prefCounts.reduce((sum, part) => sum + part.projects, 0)).toBe(cities.filter((row) => row.primaryEvaluationRecords > 0).length);
+    expect(Object.keys(previews).sort()).toEqual(Object.keys(coverage).sort());
+    expect(Object.keys(previews)).toHaveLength(entries.length);
+    expect(Object.keys(search.names)).toHaveLength(entries.filter((e) => e.primaryEvaluationRecords > 0).length);
+    expect(Object.keys(find('給食費 無償化')).length).toBeGreaterThan(1);
+    for (const entry of entries) {
+      const code = entry.municipalityCode.replace(/000$/, '');
+      const preview = previews[code];
+      expect(preview.records, code).toBe(entry.primaryEvaluationRecords);
+      expect(!!preview.flow, code).toBe(coverage[code].level === 0);
+      const c = coverage[code];
+      expect(!!preview.comparison, code).toBe(!!c.transparency);
+      if (!preview.records) continue;
+      const { projects } = read<EvaluationDataset>(entry.datasetPath!);
+      expect(search.names[code], code).toEqual(projects.map((p) => p.projectName));
+      if (preview.comparison) {
+        const { recorded, total } = preview.comparison;
+        expect(total, code).toBe(totals[code][String(c.transparencyTotalYear)]);
+        const actual = costFlowYears(projects, 1, 'actual').find((y) => y.fiscalYear === c.transparencyYear);
+        expect(recorded, code).toBe(actual?.total);
+        expect(recorded / total, code).toBeCloseTo(c.transparency!, 6);
+      }
+      if (!preview.flow) continue;
+      const flow = preview.flow;
+      expect(flow.fiscalYear, code).toBe(coverage[code].flowYear);
+      const years = costFlowYears(projects, 5, flow.kind);
+      const year = years.find((item) => item.fiscalYear === defaultFlowYear(years))!;
+      expect(flow.fiscalYear, code).toBe(year.fiscalYear);
+      expect(flow.total, code).toBe(year.total);
+      expect(flow.count, code).toBe(year.projects.length);
+      expect(flow.top, code).toEqual(year.projects.slice(0, 5).map((p) => ({
+        id: p.recordIds[0], name: p.name, amount: p.amount,
+      })));
+    }
+  }, 60_000);
+
   it('accepts the index and verifies each referenced municipality shard without changing the PR1 parser', async () => {
     const root = new URL('../../public/', import.meta.url);
     const index = parseEvaluationIndex(JSON.parse(readFileSync(new URL('evaluations-index.json', root), 'utf8')));
