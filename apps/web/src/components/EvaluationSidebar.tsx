@@ -13,9 +13,11 @@ import {
 } from '@/lib/evaluationCoverage';
 import type { MapPanel } from '@/lib/mapPanel';
 import { ProjectMapSearch, type ProjectSearchProps } from './ProjectMapSearch';
+import { ProjectComparisonPicker, type ComparisonPickerProps } from './ProjectComparisonPicker';
 
 interface Props extends ProjectSearchProps {
-  hidden: boolean;
+  picker?: ComparisonPickerProps;
+  onStartComparison: () => void;
   region: LocalGovBudget | null;
   regions: LocalGovBudget[];
   scope: RegionScope;
@@ -189,12 +191,19 @@ export function EvaluationSidebar(props: Props) {
     return () => onHighlight(null);
   }, [matches, onHighlight]);
 
+  if (props.picker) return <aside key="compare" className="sidebar ev-sidebar ev-pick-sidebar" aria-label="事務事業評価">
+    <ProjectComparisonPicker {...props.picker} unit={scope.unit} keyword={props.keyword} matches={props.projectMatches}
+      onRetry={props.onRetrySearch} />
+    {props.coverageError && <p className="ev-note" role="alert">地図の収録状況を読み込めませんでした。
+      <button type="button" className="text-button" onClick={props.onRetryCoverage}>再試行</button></p>}
+  </aside>;
+
   const c = region?.evaluationCoverage;
   const label = coverageLabel(c);
   const preview = region && previews?.[region.code];
   const flow = preview?.flow;
   const hasProjects = c?.level === 0 || c?.level === 1 || !!preview?.records;
-  return <aside hidden={props.hidden} key={region?.code ?? scope.prefName ?? scope.kind} className="sidebar ev-sidebar" aria-label="事務事業評価">
+  return <aside key={region?.code ?? scope.prefName ?? scope.kind} className="sidebar ev-sidebar" aria-label="事務事業評価">
     {props.coverageError && <p className="ev-note" role="alert">
       地図の収録状況を読み込めませんでした。<button type="button" className="text-button" onClick={props.onRetryCoverage}>再試行</button>
     </p>}
@@ -219,6 +228,8 @@ export function EvaluationSidebar(props: Props) {
           {(c?.level === 0 || flow) && <button className="ev-primary" type="button" onClick={() => onPanelChange({ tab: 'costs' })}>事業コストの流れ <span>›</span></button>}
           {hasProjects && <button type="button" onClick={() => onPanelChange({ tab: 'projects' })}>事業票を検索</button>}
           <button type="button" onClick={() => onPanelChange({ tab: 'sources' })}>資料・本文を見る</button>
+          {hasProjects && (!props.keyword || props.projectMatches?.[region.code]) &&
+            <button type="button" className="ev-add-comparison" onClick={props.onStartComparison}>＋ 比較に追加</button>}
         </div>
       </section>
       {region.code.length === 2 && <WithinPrefecture region={region} coverage={props.coverage} onDrillDown={onDrillDown} />}

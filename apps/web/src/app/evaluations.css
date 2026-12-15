@@ -1,31 +1,15 @@
 /* 事務事業評価の地図 */
-/* 横に並べられるときは地図も操作できるままにする。 */
-.ev-detail-pane {
-  flex: 0 0 clamp(800px, 63vw, 1080px);
-  min-width: 0;
-  border-left: 1px solid var(--hair);
-}
-.ev-detail-pane .modal.modal-wide {
-  width: 100%;
-  height: 100%;
-  max-height: none;
-  border: none;
-  border-radius: 0;
-  box-shadow: none;
-}
-.ev-detail-pane .modal-wide:focus { outline: none; }
-.ev-detail-pane .sankey-body { padding-inline: 16px; }
-.ev-detail-pane .cost-context { gap: 10px; }
-.ev-detail-pane .cost-context strong { display: block; margin-left: 0; }
 .evaluation-map .map-container { container-type: inline-size; }
 /* 小数ズーム時のタイル境界に生じる白い線を防ぐ。タイルの寸法と位置は変えない。 */
 .evaluation-map .leaflet-tile { outline: 1px solid transparent; }
 .ev-local-scope { display: flex; align-items: center; cursor: default; }
+.ev-map-frame { display: grid; grid-template-rows: minmax(0, 1fr) auto; grid-template-columns: minmax(0, 1fr); }
+.ev-map-frame .leaflet-container { grid-area: 1 / 1; }
 .ev-map-tools {
-  position: absolute;
+  grid-area: 1 / 1;
+  place-self: end;
   z-index: 1000;
-  right: 12px;
-  bottom: 26px;
+  margin: 0 12px 26px 0;
   display: flex;
   gap: 6px;
 }
@@ -40,12 +24,75 @@
   box-shadow: var(--shadow);
   cursor: pointer;
 }
-.ev-map-tools button:hover, .ev-map-tools button[aria-expanded=true] { background: var(--brand-tint); }
+.ev-map-tools button:hover { background: var(--brand-tint); }
+/* 凡例は地図の外側に確保。地形や出典に重ねず、タップできる範囲と表示を揃える。 */
 .evaluation-map .legend {
-  right: 12px;
-  bottom: 72px;
-  max-height: calc(100% - 138px);
-  overflow-y: auto;
+  position: static;
+  grid-area: 2 / 1;
+  padding: 9px 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px 12px;
+  flex-wrap: wrap;
+  border-top: 1px solid var(--hair);
+  box-shadow: none;
+  border-radius: 0;
+  color: var(--ink-2);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.evaluation-map .legend-title { color: var(--ink); margin: 0; }
+.evaluation-map .legend-item { font-size: inherit; gap: 5px; }
+.evaluation-map .legend-color {
+  width: 12px;
+  height: 12px;
+  flex: none;
+  border-radius: 3px;
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 7%);
+}
+.ev-short-label { display: none; }
+@container (min-width: 880px) and (max-width: 1159px) {
+  .evaluation-map .legend-item span:has(+ .ev-short-label) { display: none; }
+  .ev-short-label { display: inline; }
+}
+@container (max-width: 879px) {
+  .evaluation-map .legend:has(.ev-short-label) {
+    display: grid;
+    grid-template-columns: max-content repeat(3, max-content);
+    grid-template-rows: repeat(2, auto);
+    justify-content: space-evenly;
+    gap: 4px 10px;
+    padding: 7px 8px;
+  }
+  .evaluation-map .legend:has(.legend-item:nth-child(8)) { grid-template-rows: repeat(3, auto); }
+  .evaluation-map .legend:has(.ev-short-label) .legend-title {
+    grid-row: 1 / -1;
+    writing-mode: vertical-rl;
+    letter-spacing: .14em;
+  }
+}
+@container (max-width: 549px) {
+  .evaluation-map .legend-item span:has(+ .ev-short-label) { display: none; }
+  .ev-short-label { display: inline; }
+}
+@container (max-width: 354px) {
+  .evaluation-map .legend { font-size: 11px; }
+  .evaluation-map .legend:has(.ev-short-label) { gap: 3px 5px; padding: 5px; }
+  .evaluation-map .legend-item { gap: 3px; }
+  .evaluation-map .legend-color { width: 10px; height: 10px; }
+  .ev-map-tools .ev-start-compare { min-width: 68px; }
+  .ev-start-compare span { display: none; }
+}
+@container (max-width: 309px) {
+  .evaluation-map .legend:has(.ev-short-label) {
+    grid-template-columns: max-content repeat(3, minmax(0, 1fr));
+    gap: 3px;
+    padding: 5px 3px;
+    line-height: 1.25;
+  }
+  .evaluation-map .leaflet-control-attribution { max-width: calc(100cqw - 48px); }
+  .ev-map-tools { margin-bottom: 34px; }
 }
 .map-options { display: contents; }
 @container (max-width: 768px) {
@@ -330,6 +377,25 @@
   overflow: hidden;
 }
 .modal-wide [hidden] { display: none !important; }
+dialog.map-dialog {
+  margin: auto;
+  width: min(1200px, 100% - 3rem);
+  max-width: none;
+  color: inherit;
+  border: 0;
+}
+dialog.map-dialog:not([open]) { display: none; }
+dialog.map-dialog::backdrop { background: rgb(18 30 42 / 50%); }
+@media (prefers-reduced-motion: no-preference) {
+  dialog.map-dialog[open] { animation: ev-enter 130ms ease-out; }
+  @keyframes ev-enter { from { opacity: 0; transform: translateY(4px); } }
+}
+/* 収支図のSVGは860pxが下限。余白とスクロールバーを除いた幅で判断する。 */
+.sankey-body:has(> .desktop-sankey) { container: flow / inline-size; }
+@container flow (width < 860px) {
+  .mobile-flow { display: block; margin-top: 10px; }
+  .desktop-sankey { display: none; }
+}
 .sankey-modal-head {
   flex: none;
   display: grid;
@@ -550,6 +616,7 @@
   .ev-sidebar .budget-card { padding: 12px 14px; }
   .ev-levels button, .ev-places .ev-row { min-height: 44px; }
   .modal.modal-wide { height: calc(100dvh - 1rem); max-height: calc(100dvh - 1rem); }
+  dialog.map-dialog { width: calc(100% - 1rem); }
   .sankey-modal-head {
     grid-template-columns: minmax(0, 1fr) auto;
     gap: 0 4px;
@@ -605,4 +672,248 @@
 
 @media (max-width: 345px) {
   .evaluation-reader .evaluation-filters label { font-size: 12px; }
+}
+
+/* 地図の比較候補。選択した自治体と比較ボタンは一覧をスクロールしても残す。 */
+.ev-map-tools .ev-start-compare { color: var(--brand-text); border-color: #93b5db; font-weight: var(--fw-bold); }
+@container (max-width: 549px) {
+  .ev-map-tools { flex-direction: column; align-items: end; gap: 4px; }
+  .ev-map-tools button { padding: 5px 9px; font-size: 12px; }
+}
+.ev-add-comparison { grid-column: 1 / -1; }
+.ev-sidebar.ev-pick-sidebar { padding: 0; }
+.ev-picks {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--paper);
+  border-bottom: var(--card-border);
+  box-shadow: var(--shadow);
+  padding: 10px 16px 14px;
+}
+.ev-pick-head, .ev-picked, .ev-picked button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.ev-pick-head { justify-content: space-between; margin-bottom: 6px; }
+.ev-pick-head strong { font-size: 16px; }
+.ev-pick-head span { font-size: 13px; margin-left: 4px; color: var(--brand-text); }
+.ev-picked { flex-wrap: wrap; }
+.ev-picked button {
+  padding: 5px 8px 5px 6px;
+  min-height: 36px;
+  border-radius: var(--radius-btn);
+  border: 1px solid #c4daf4;
+  cursor: pointer;
+  background: var(--brand-tint);
+  color: var(--brand-text);
+  font-size: 13px;
+}
+.ev-picked button:hover { border-color: var(--brand); }
+.ev-picked span { font-size: 16px; }
+.ev-map-pin, .ev-picked b, .ev-compare-table thead b {
+  display: inline-grid;
+  place-items: center;
+  background: var(--brand-text);
+  color: white;
+  border-radius: 50%;
+  width: 19px;
+  height: 19px;
+  font: var(--fw-bold) 12px/1 var(--latin);
+}
+.leaflet-marker-icon.ev-map-pin {
+  display: grid;
+  pointer-events: none;
+  border: 2px solid white;
+  box-shadow: 0 1px 4px #18334e7d;
+}
+.ev-sidebar .ev-pick-notice { margin-top: 6px; color: #953c12; }
+.ev-compare-open {
+  width: 100%;
+  padding: 8px;
+  background: var(--brand-text);
+  color: white;
+  border: 0;
+  min-height: 42px;
+  margin-top: 10px;
+  font-size: 14px;
+  font-weight: var(--fw-bold);
+  border-radius: var(--radius-btn);
+  cursor: pointer;
+}
+.ev-compare-open:disabled { cursor: default; background: var(--surface); color: var(--ink-2); }
+.ev-compare-open:enabled:hover { background: #164e93; }
+.ev-candidates { margin: 12px; }
+.ev-candidates h3 { padding-bottom: 10px; }
+.ev-candidates .ev-row[aria-pressed=true] { background: var(--brand-tint); }
+.ev-candidates .ev-row { scroll-margin-top: 220px; }
+.ev-variants { padding-top: 6px; overflow-wrap: anywhere; }
+
+/* 自治体ごとに1票。小画面では列見出しと左端の項目名を固定する。 */
+.ev-compare-head, .ev-compare-tools { padding: 12px 24px; border-bottom: var(--card-border); margin: 0; }
+.ev-compare-head { padding-block: 8px; }
+.ev-compare-tools { overflow-y: auto; max-height: 34%; flex-shrink: 0; }
+.ev-compare-tools form, .ev-compare-tools label, .ev-compare-tools .ev-examples {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.ev-compare-tools form { justify-content: space-between; }
+.ev-compare-tools form .text-button { font-size: 12px; padding: 6px 8px; min-height: 36px; }
+.ev-compare-tools .ev-search-bar { flex: 1 1 280px; max-width: 520px; margin: 0; }
+.ev-compare-tools label { margin-left: auto; font-size: 13px; font-weight: var(--fw-medium); }
+.ev-compare-tools select {
+  padding: 6px;
+  border: 1px solid #aebed0;
+  color: var(--ink);
+  font: inherit;
+  min-height: 38px;
+  background: white;
+  border-radius: var(--radius-btn);
+}
+.ev-compare-tools p, .ev-compare-tools .ev-examples, .ev-compare-note {
+  font-size: var(--fs-small);
+  color: var(--ink-2);
+  overflow-wrap: anywhere;
+  margin: 8px 0 0;
+  line-height: 1.6;
+}
+.sankey-body.ev-compare-body { padding: 0; scrollbar-gutter: auto; font-variant-numeric: tabular-nums; }
+.ev-compare-table {
+  border-collapse: separate;
+  border-spacing: 0;
+  table-layout: fixed;
+  width: 100%;
+  font-size: var(--fs-body);
+  line-height: 1.6;
+}
+.ev-compare-table :is(th, td) {
+  padding: 12px 18px;
+  text-align: left;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+  border-bottom: var(--card-border);
+  border-right: var(--card-border);
+}
+.ev-compare-table tr > :last-child { border-right: 0; }
+.ev-compare-table th { position: sticky; left: 0; background: #f6f8fa; color: var(--ink-2); font-size: 13px; }
+.ev-compare-table thead th { top: 0; left: auto; z-index: 1; vertical-align: middle; background: #edf3fa; }
+.ev-compare-table thead th:first-child { width: 132px; z-index: 2; left: 0; }
+.ev-compare-table thead th:not(:first-child) { font-size: 17px; color: var(--ink); }
+.ev-compare-table thead b { margin-right: 6px; vertical-align: 2px; }
+.ev-compare-table small { display: block; color: var(--ink-2); font-size: var(--fs-small); font-weight: var(--fw-body); }
+.ev-compare-table thead small { display: inline; margin-left: 8px; }
+.ev-compare-table td strong, .ev-compare-table a { display: block; }
+.ev-compare-table a, .ev-compare-table summary { color: var(--brand-text); cursor: pointer; }
+.ev-compare-table details { margin-top: 6px; font-size: var(--fs-small); }
+.ev-compare-table .ev-compare-guidance { color: var(--ink-2); padding-block: 18px; }
+.ev-compare-guidance strong { color: var(--ink); margin-bottom: 4px; }
+.ev-compare-topic th { padding-block: 3px; }
+.ev-compare-topic button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  width: 100%;
+  padding: 6px 0;
+  border: 0;
+  line-height: 1.4;
+  color: var(--brand-text);
+  font-weight: var(--fw-bold);
+  background: none;
+  cursor: pointer;
+  min-height: 38px;
+}
+.ev-compare-topic button span { font-size: 18px; }
+.ev-compare-topic:hover :is(th, td), .ev-compare-topic:focus-within :is(th, td) { background: var(--brand-tint); }
+.ev-compare-table p + p, .ev-compare-rating + .ev-compare-rating { margin-top: 8px; }
+.ev-compare-table .ev-compare-actual { background: #f1f7ff; }
+.ev-compare-actual strong { font-size: 20px; color: var(--brand-text); }
+.ev-compare-budget strong { font-size: 16px; }
+.ev-compare-missing { color: var(--ink-3); font-size: var(--fs-small); }
+.ev-ticket-options {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  margin-top: 6px;
+  padding-inline: 8px;
+  color: var(--brand-text);
+  font-size: var(--fs-small);
+  font-weight: var(--fw-medium);
+  background: var(--brand-tint);
+  border-radius: var(--radius-btn);
+}
+.ev-compare-tools p .text-button { margin-left: 8px; font-size: 12px; padding: 6px 9px; }
+.ev-compare-table .ev-partial { display: inline-block; color: var(--ink-3); }
+button.ev-ticket-options { cursor: pointer; border: 0; }
+dialog.map-dialog:has(> .ev-ticket-list) { width: min(680px, 100% - 1.5rem); height: min(80dvh, 760px); }
+.ev-ticket-list .ev-row { align-items: center; border-bottom: var(--card-border); padding: 12px 8px; }
+.ev-ticket-list .ev-row[aria-pressed=true] { background: var(--brand-tint); }
+.ev-ticket-list .ev-row b { color: var(--brand-text); flex: none; }
+.ev-ticket-list .ev-row span { min-width: 0; overflow-wrap: anywhere; }
+.ev-ticket-list .text-button { margin-top: 12px; }
+.ev-ticket-options::after { content: ''; width: 5px; height: 5px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: translateY(-1px) rotate(45deg); }
+.ev-ticket-options:focus-within, .ev-ticket-options:hover { outline: 2px solid var(--brand-text); }
+.ev-ticket-options select { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer; }
+.ev-compare-note { padding: 8px 20px 20px; }
+@media (max-width: 768px) {
+  .ev-compare-head { padding: 2px 12px; }
+  .ev-compare-tools { padding: 10px 12px; }
+  .ev-compare-tools .ev-search-bar { flex-basis: 230px; }
+  .ev-compare-tools label { margin-left: 0; gap: 4px; font-size: 12px; }
+  .ev-compare-tools form .text-button { padding-inline: 5px; }
+  .ev-compare-tools .ev-examples { gap: 4px; }
+  .ev-compare-tools select { min-height: 36px; }
+  .ev-compare-table { font-size: 13px; }
+  .ev-compare-table :is(th, td) { padding: 9px 7px; }
+  .ev-compare-table thead th:first-child { width: 72px; }
+  .ev-compare-table thead th:not(:first-child) { font-size: 14px; }
+  .ev-compare-table thead small { display: block; margin-left: 25px; }
+  .ev-compare-table th, .ev-compare-table small, .ev-compare-missing { font-size: 12px; }
+  .ev-ticket-options { font-size: 12px; padding-inline: 5px; gap: 4px; }
+  .ev-compare-table .ev-compare-topic th { padding-block: 0; }
+  .ev-compare-actual strong, .ev-compare-budget strong { font-size: 14px; }
+  .ev-compare-note { padding-inline: 12px; }
+}
+@media (max-width: 579px) {
+  .ev-compare-table { --columns: 2; }
+  .ev-compare-table[data-size="3"] { --columns: 3; }
+  .ev-compare-table, .ev-compare-table thead, .ev-compare-table tbody { display: block; }
+  .ev-compare-table tr { display: grid; grid-template-columns: repeat(var(--columns), minmax(0, 1fr)); }
+  .ev-compare-table :is(th, td) { padding: 8px; }
+  .ev-compare-table thead { position: sticky; top: 0; z-index: 1; }
+  .ev-compare-table thead th:first-child { display: none; }
+  .ev-compare-table thead th:not(:first-child) { font-size: 13px; }
+  .ev-compare-table thead small { display: block; }
+  .ev-compare-table tbody th, .ev-compare-table .ev-compare-guidance { grid-column: 1 / -1; }
+  .ev-compare-table tbody th { position: static; padding-block: 4px; border-right: 0; }
+  .ev-compare-table tbody th small { display: inline; margin-left: 6px; }
+  .ev-compare-table[data-size="3"] :is(td, th) { padding-inline: 6px; }
+  .ev-compare-table[data-size="3"] :is(.ev-compare-actual, .ev-compare-budget) strong { font-size: clamp(12px, 3.6vw, 15px); }
+  .ev-compare-table[data-size="3"] small { font-size: 11.5px; }
+  .ev-compare-table[data-size="3"] td { font-size: 12px; }
+  .ev-compare-table td { line-break: strict; }
+  .ev-compare-topic button { justify-content: start; gap: 8px; }
+  .ev-ticket-options select { font-size: 16px; }
+  .ev-compare-table[data-size="3"] .ev-ticket-options { font-size: 11.5px; gap: 3px; padding-inline: 4px; }
+  .ev-compare-table[data-size="3"] button.ev-ticket-options { flex-wrap: wrap; }
+  .ev-compare-table[data-size="3"] button.ev-ticket-options::after { display: none; }
+}
+@media (max-height: 500px) {
+  .ev-compare-head { padding-block: 0; }
+  .ev-compare-tools { padding-block: 6px; }
+  .ev-compare-tools .ev-search-bar :is(input,button) { min-height: 36px; height: 36px; }
+  .ev-compare-tools p { margin-top: 4px; }
+  .ev-compare-table thead th { padding-block: 5px; }
+  .ev-compare-table thead small { display: inline; margin-left: 5px; }
+}
+@media (max-height: 660px) {
+  .ev-picks { padding: 5px 12px 8px; }
+  .ev-picked { gap: 4px; }
+  .ev-picked button { font-size: 12px; padding: 3px 5px; min-height: 32px; gap: 3px; }
+  .ev-compare-open { min-height: 36px; margin-top: 6px; }
 }

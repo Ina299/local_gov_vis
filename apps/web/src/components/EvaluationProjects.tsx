@@ -1,17 +1,16 @@
 'use client';
 
 import { useDeferredValue, useEffect, useMemo, useState } from 'react';
-import { createEvaluationRequest, createEvaluationShardLoader, loadEvaluationIndex, type EvaluationLoadState, type LoadedEvaluationShard } from '@/lib/evaluationLoader';
+import { createEvaluationRequest, loadEvaluationIndex, type EvaluationLoadState } from '@/lib/evaluationLoader';
 import { evaluationYearOptions, filterEvaluations, formatEvaluationTimestamp } from '@/lib/evaluations';
 import { isPrefectureEvaluationCode } from '@/lib/evaluationEvidenceLoader';
-import { readLargeEvaluation } from '@/lib/readLargeEvaluation';
+import { loadProjectSheets, type LoadedProjects } from '@/lib/loadProjectSheets';
 import type { EvaluationPanel } from '@/lib/mapPanel';
 import type { EvaluationDataset } from '@/types/evaluation';
 import { CoverageSummary, ProjectCard } from './NormalizedEvaluationDetails';
 import { ProjectCostSankey } from './ProjectCostSankey';
 
 const PAGE_SIZE = 20;
-const loader = createEvaluationShardLoader({ backgroundLoad: readLargeEvaluation });
 
 function YearFilter({ label, value, years, onChange }: {
   label: string;
@@ -115,10 +114,6 @@ function ProjectSearch({ dataset, code, name, search, active, onPanelChange }: {
   </>;
 }
 
-interface LoadedProjects {
-  shard: LoadedEvaluationShard | null;
-  historical: number;
-}
 interface Props {
   code: string;
   name: string;
@@ -134,11 +129,7 @@ export function MunicipalityEvaluations({ code, name, costs, search, active, onP
   useEffect(() => createEvaluationRequest<LoadedProjects>().run(async (signal) => {
     const scope = isPrefectureEvaluationCode(code) ? 'prefecture' : 'municipal';
     const index = await loadEvaluationIndex(signal, fetch, scope);
-    const entry = index.municipalities.find((row) => row.municipalityCode === code);
-    if (entry?.dataStatus !== 'primary_available') {
-      return { shard: null, historical: entry?.historicalEvaluationRecords ?? 0 };
-    }
-    return { shard: await loader.load(entry, signal, retry > 0), historical: entry.historicalEvaluationRecords };
+    return loadProjectSheets(index, code, signal, retry > 0);
   }, setLoad), [code, retry]);
 
   if (load.status === 'loading') return <div className="sankey-body" role="status">{name}の事業票を読み込んでいます…</div>;

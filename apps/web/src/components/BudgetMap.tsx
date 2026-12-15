@@ -37,7 +37,11 @@ import {
   computeSignedBreaks,
   getDivergingColor,
 } from '@/lib/choropleth';
-import { RATE_BANDS, rateBand } from '@/lib/evaluationCoverage';
+import { COVERAGE_COLORS, COVERAGE_LEVELS, RATE_BANDS, rateBand } from '@/lib/evaluationCoverage';
+
+const coverageLegend = COVERAGE_LEVELS.map((label) => ({ color: COVERAGE_COLORS[label], label }));
+const compactCoverage = ['事業コスト', '整理済み事業票', '評価資料本文', '他の公式本文', '案内のみ', '未確認'];
+const compactRates = ['30%以上', '10〜30%未満', '1〜10%未満', '1%未満', '年度違い', '比較不可', '決算額未確認', '事業票未整理', '本文未取得'];
 
 interface BudgetMapProps {
   /** ビュー識別子（変わるとレイヤーを作り直す） */
@@ -79,7 +83,8 @@ interface BudgetMapProps {
   highlighted?: ReadonlySet<string> | null;
   projectQuery?: string;
   projectMatches?: ProjectMatches;
-  docked?: boolean;
+  picks?: string[];
+  onStartComparison?: () => void;
 }
 
 const NATION_CENTER: [number, number] = [36.5, 138];
@@ -210,7 +215,7 @@ function MapRef({ mapRef }: { mapRef: React.MutableRefObject<L.Map | null> }) {
   const map = useMap();
   useEffect(() => {
     mapRef.current = map;
-    // 詳細ペインが開閉するとウィンドウサイズを変えずに地図の幅が変わる。
+    // 凡例の行数が変わるとウィンドウサイズが同じでも地図の高さが変わる。
     const observer = new ResizeObserver(() => map.invalidateSize({ animate: false }));
     observer.observe(map.getContainer());
     return () => { observer.disconnect(); mapRef.current = null; };
@@ -238,7 +243,7 @@ function largestRingBounds(geometry: any): L.LatLngBounds | null {
   return L.latLngBounds((ring as number[][]).map(([lng, lat]) => [lat, lng] as [number, number]));
 }
 
-// 1段階で大きさが倍になる通常のズームでは、細いペインで余白が大きくなりすぎる。
+// 1段階で大きさが倍になる通常のズームでは、狭い地図で余白が大きくなりすぎる。
 function fitEvaluationBounds(map: L.Map, bounds: L.LatLngBoundsExpression, options: L.FitBoundsOptions) {
   const { zoomSnap } = map.options;
   try {
@@ -262,7 +267,7 @@ function regionBounds(features: GeoFeature[], code: string, includeNearby = fals
     if (feature.properties.code !== code) continue;
     const b = largestRingBounds(feature.geometry);
     if (!b) continue;
-    // 遠く離れた離島で全体を縮めず、本体に近い島は詳細ペインの横にも収める。
+    // 遠く離れた離島で全体を縮めず、本体に近い島は表示範囲に収める。
     if (includeNearby && feature.geometry.type === 'MultiPolygon') {
       const nearby = b.pad(1);
       for (const polygon of feature.geometry.coordinates as number[][][][]) {
@@ -275,7 +280,7 @@ function regionBounds(features: GeoFeature[], code: string, includeNearby = fals
   return bounds;
 }
 
-/** 上部の検索欄・表示範囲と下部の「全国に戻る」「凡例」を避ける。 */
+/** 上部の検索欄・表示範囲と下部の「全国に戻る」を避ける。 */
 function fitEvaluationRegion(map: L.Map, bounds: L.LatLngBounds, maxZoom: number, force = false) {
   const size = map.getSize();
   // 狭い幅では収録率のランキングだけが検索欄の下に回る。
@@ -291,7 +296,7 @@ function fitEvaluationRegion(map: L.Map, bounds: L.LatLngBounds, maxZoom: number
   });
 }
 
-/** 画面回転・ペイン幅の変更には追従し、利用者自身が動かした地図は維持する。 */
+/** 画面回転や地図のサイズ変更に追従し、利用者自身が動かした地図は維持する。 */
 function resizeUntilMoved(map: L.Map, fit: () => void) {
   let manual = false;
   const mark = () => { manual = true; };
@@ -311,6 +316,8 @@ function ProjectMarkers({ features, matches, onSelect }: {
   onSelect: BudgetMapProps['onSelectCode'];
 }) {
   const map = useMap();
+  const select = useRef(onSelect);
+  select.current = onSelect;
   useEffect(() => {
     const layer = L.layerGroup().addTo(map);
     const touch = window.matchMedia('(pointer: coarse)').matches;
@@ -328,27 +335,60 @@ function ProjectMarkers({ features, matches, onSelect }: {
       // 透明なタップ領域を点より先に描く。近接する別の点をタップした場合はその点を優先する。
       if (touch) {
         L.circleMarker(point, { radius: 12, fillOpacity: 0, stroke: false, bubblingMouseEvents: false })
-          .on('click', () => onSelect(code)).addTo(targets);
+          .on('click', () => select.current(code)).addTo(targets);
       }
       L.circleMarker(point, {
         radius: 5, fillColor: HIT_COLOR, color: '#fff', weight: 1.5, fillOpacity: 1,
         bubblingMouseEvents: false,
       }).bindTooltip(label, { direction: 'top', offset: [0, -5] })
-        .on('click', () => onSelect(code)).addTo(dots);
+        .on('click', () => select.current(code)).addTo(dots);
     }
     targets.addTo(layer);
     dots.addTo(layer);
     return () => { layer.remove(); };
-  }, [map, features, matches, onSelect]);
+  }, [map, features, matches]);
   return null;
 }
 
-/** 表示幅を変える際に選択地域が地図からはみ出さないよう、地域の本体に合わせる。 */
-function EvaluationExtent({ national, features, docked, selectedCode, focusTarget, onCompact, projectQuery }: {
+/** 全国図では隣接する市区町村が同じ点に集まる。番号だけずらし引出線で地図と結ぶ。 */
+function ComparisonPins({ codes, features }: { codes: string[]; features: GeoFeature[] }) {
+  const map = useMap();
+  useEffect(() => {
+    const centers = codes.map((code) => features.find((f) => f.properties.code === code && f.properties.center)?.properties.center);
+    const layer = L.layerGroup().addTo(map);
+    const draw = () => {
+      layer.clearLayers();
+      const occupied: L.Point[] = [];
+      const offsets = [[0, -17], [-28, -17], [28, -17], [0, 17], [-28, 17], [28, 17]];
+      const size = map.getSize();
+      centers.forEach((center, i) => {
+        if (!center) return;
+        const source = map.latLngToContainerPoint(center as [number, number]);
+        const candidates = offsets.map(([x, y]) => source.add([x, y]));
+        const free = (point: L.Point) => occupied.every((p) => Math.abs(p.x - point.x) >= 25 || Math.abs(p.y - point.y) >= 25);
+        const point = candidates.find((p) => p.x >= 14 && p.x < size.x - 14 && p.y >= 68 && p.y < size.y - 30 && free(p))
+          ?? candidates.find(free) ?? source;
+        occupied.push(point);
+        const position = map.containerPointToLatLng(point);
+        L.polyline([center as [number, number], position], { color: '#124d91', weight: 1.5, interactive: false }).addTo(layer);
+        L.marker(position, {
+          interactive: false, keyboard: false,
+          icon: L.divIcon({ className: 'ev-map-pin', html: String(i + 1), iconSize: [23, 23] }),
+        }).addTo(layer);
+      });
+    };
+    draw();
+    map.on('moveend resize', draw);
+    return () => { map.off('moveend resize', draw); layer.remove(); };
+  }, [map, codes, features]);
+  return null;
+}
+
+/** 地域名で移動したときだけ選択地域に合わせ、事業票の開閉では位置を保つ。 */
+function EvaluationExtent({ national, features, selectedCode, focusTarget, onCompact, projectQuery }: {
   national: boolean;
   projectQuery?: string;
   features: GeoFeature[];
-  docked: boolean;
   selectedCode: string | null;
   focusTarget: BudgetMapProps['focusTarget'];
   onCompact: (compact: boolean) => void;
@@ -389,21 +429,17 @@ function EvaluationExtent({ national, features, docked, selectedCode, focusTarge
   }, [map, national, projectQuery]);
 
   useEffect(() => {
-    if (!selectedCode) return;
-    const targeted = focusTarget?.code === selectedCode && focusTarget.zoom !== false;
-    if (!docked && !targeted) return;
+    if (!selectedCode || focusTarget?.code !== selectedCode || focusTarget.zoom === false) return;
     const bounds = regionBounds(features, selectedCode, true);
     if (!bounds) return;
-
     const fit = (force = false) => fitEvaluationRegion(map, bounds, selectedCode.length === 2 ? 9 : 11, force);
-    const requested = targeted && focusTarget.seq !== lastFocus.current;
-    if (docked || requested) {
+    if (focusTarget.seq !== lastFocus.current) {
       map.invalidateSize({ animate: false });
-      fit(requested);
-      if (requested) lastFocus.current = focusTarget.seq;
+      fit(true);
+      lastFocus.current = focusTarget.seq;
     }
     return resizeUntilMoved(map, fit);
-  }, [map, features, docked, selectedCode, focusTarget]);
+  }, [map, features, selectedCode, focusTarget]);
   return null;
 }
 
@@ -602,13 +638,12 @@ export default function BudgetMap({
   highlighted = null,
   projectQuery,
   projectMatches,
-  docked = false,
+  picks,
+  onStartComparison,
 }: BudgetMapProps) {
   const evaluation = metricDef(metricKey).category === 'evaluation';
-  const [legendOpen, setLegendOpen] = useState(false);
   const [compact, setCompact] = useState(true);
   const thinBorders = evaluation && compact;
-  useEffect(() => { setLegendOpen(false); }, [metricKey, viewKey, selectedCode, docked]);
   // 同一コードが複数ポリゴンを持つ（政令市の区）ため、レイヤーは配列で持つ
   const layersRef = useRef<Array<{ layer: Path; feature: GeoFeature }>>([]);
   const mapRef = useRef<L.Map | null>(null);
@@ -753,6 +788,8 @@ export default function BudgetMap({
   // GeoJSON のイベントは初回に登録される。再検索後は最新の条件で事業票を開く。
   const onSelectCodeRef = useRef(onSelectCode);
   onSelectCodeRef.current = onSelectCode;
+  const pickingRef = useRef(!!picks);
+  pickingRef.current = !!picks;
   const projectMatchesRef = useRef(projectMatches);
   projectMatchesRef.current = projectMatches;
   const onDrillDownRef = useRef(onDrillDown);
@@ -931,6 +968,11 @@ export default function BudgetMap({
 
         const map = e.target._map;
 
+        if (pickingRef.current) {
+          map.closeTooltip(hoverTooltip);
+          onSelectCodeRef.current(code);
+          return;
+        }
         selectedCodeRef.current = code;
         paintSelection(code);
         onSelectCodeRef.current(code);
@@ -983,6 +1025,7 @@ export default function BudgetMap({
   const legendItems = useMemo(() => {
     if (projectQuery) return [{ label: '事業名が一致', color: HIT_COLOR }];
     if (metricKey === 'evaluationTransparency') return RATE_BANDS;
+    if (metricKey === 'evaluationCoverage') return coverageLegend;
     if (isCategory) {
       // 区分色: 表示中の自治体に出てくる区分を多い順に
       const counts = new Map<string, number>();
@@ -1041,7 +1084,7 @@ export default function BudgetMap({
   }, [breaks, metricKey, invertColor, ramp, signedBreaks, isCategory, budgetsByCode, electionYear, projectQuery]);
 
   return (
-    <div style={{ position: 'relative', height: '100%', width: '100%' }}>
+    <div className={evaluation ? 'ev-map-frame' : undefined} style={{ position: 'relative', height: '100%', width: '100%' }}>
       <MapContainer
         center={NATION_CENTER}
         zoom={NATION_ZOOM}
@@ -1061,7 +1104,7 @@ export default function BudgetMap({
         <MapRef mapRef={mapRef} />
         <MapClickHandler onClick={clearSelection} />
         {evaluation && <EvaluationExtent national={!selectedCode && !viewKey.startsWith('municipal-')}
-          features={features} docked={docked} selectedCode={selectedCode} focusTarget={focusTarget}
+          features={features} selectedCode={selectedCode} focusTarget={focusTarget}
           projectQuery={projectQuery} onCompact={setCompact} />}
         <FitView viewKey={viewKey} evaluation={evaluation} features={evaluation && selectedCode ? [] : focusFeatures ?? features} />
         {!evaluation && <BackPopup viewKey={viewKey} features={focusFeatures ?? features} onBack={onBack} />}
@@ -1084,20 +1127,25 @@ export default function BudgetMap({
         )}
         {compact && viewKey === 'nation-muni' && projectMatches && !selectedCode &&
           <ProjectMarkers features={preparedFeatures} matches={projectMatches} onSelect={onSelectCode} />}
+        {picks && <ComparisonPins codes={picks} features={preparedFeatures} />}
       </MapContainer>
       {evaluation && <div className="ev-map-tools">
+        {!picks && onStartComparison && <button type="button" className="ev-start-compare" aria-label="自治体を比較" onClick={onStartComparison}>
+          <span>自治体を</span>比較
+        </button>}
         {onBack ? <button type="button" onClick={() => { onBack(); if (mapRef.current) fitJapan(mapRef.current); }}>← 全国に戻る</button>
           : <button type="button" onClick={() => { if (mapRef.current) fitJapan(mapRef.current); }}>全国表示</button>}
-        {legendItems.length > 0 && <button type="button" aria-expanded={legendOpen}
-          onClick={() => setLegendOpen(!legendOpen)}>凡例</button>}
       </div>}
-      {legendItems.length > 0 && (!evaluation || legendOpen) && (
-        <div className="legend">
-          <div className="legend-title">{projectQuery ? '事業名の検索結果' : metricDisplayLabel(metricKey, scale)}</div>
-          {legendItems.map(({ color, label }) => (
-            <div className="legend-item" key={color}>
+      {legendItems.length > 0 && (
+        <div className="legend" role="group" aria-label="凡例">
+          <div className="legend-title">{evaluation ? '凡例' : metricDisplayLabel(metricKey, scale)}</div>
+          {legendItems.map(({ color, label }, index) => (
+            <div className="legend-item" key={color} title={label}>
               <div className="legend-color" style={{ background: color }} />
               <span>{label}</span>
+              {evaluation && !projectQuery && <span className="ev-short-label">
+                {metricKey === 'evaluationTransparency' ? compactRates[index] : compactCoverage[index]}
+              </span>}
             </div>
           ))}
           {!evaluation && <div className="legend-item">

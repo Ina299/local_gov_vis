@@ -19,6 +19,23 @@ describe('national project name search', () => {
     expect(find('.*')).toEqual({});
   });
 
+  it('finds spelling variants in compound terms, retaining source names, partial terms and counts', () => {
+    const variants = prepareNameSearch({ schemaVersion: 1, names: {
+      '01': ['空き家対策', '空家対策', '空家・空き家対策', '空き地の管理'],
+      '01100': ['障がいのあるこども見守り事業', '障害のある子供みまもり事業'],
+      '01202': ['街づくりの取組み', 'ごみ処理（空家）', 'ごみ処理場'],
+    } });
+    for (const query of ['空き家対策', '空家対策']) {
+      expect(variants(query)).toEqual({ '01': { count: 3, title: '空き家対策' } });
+    }
+    expect(variants('障害のある子ども 見守り')).toEqual({ '01100': { count: 2, title: '障がいのあるこども見守り事業' } });
+    expect(variants('まちづくり 取り組み')['01202'].title).toBe('街づくりの取組み');
+    expect(variants('空き')['01'].count).toBe(3);
+    expect(variants('ｺﾞﾐ処理(空き家)')['01202'].count).toBe(1);
+    expect(variants('ゴミ処理.*')).toEqual({});
+    expect(variants('空家[')).toEqual({});
+  });
+
   it('rejects unreadable, empty or malformed releases instead of reporting zero matches', () => {
     for (const names of [{}, { '00': ['title'] }, { '01100': [] }, { '21': [null] }, { '12': '事業' }]) {
       expect(() => prepareNameSearch({ schemaVersion: 1, names } as ProjectNameIndex)).toThrow();

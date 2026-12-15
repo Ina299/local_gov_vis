@@ -2,6 +2,45 @@ import type { FlowKind } from './projectCostFlow';
 import type { CoverageEntry } from './evaluationCoverage';
 import { COST_FLOW_ANCHOR } from './evaluationCoverage';
 
+export interface ProjectComparison {
+  codes: string[];
+  open: boolean;
+  query: string;
+  year?: number | 'all';
+  records: Record<string, string>;
+}
+
+/** 比較中も地図の検索語（project）を保ち、比較画面の条件は別に持つ。 */
+export function readProjectComparison(params: URLSearchParams, municipal: boolean, prefCode?: string | null): ProjectComparison | null {
+  const raw = params.get('pick');
+  if (raw === null || raw.length > 17) return null;
+  const codes = raw ? raw.split(',') : [];
+  if (codes.length > 3 || new Set(codes).size !== codes.length || codes.some((code) =>
+    !/^(0[1-9]|[1-3]\d|4[0-7])(?:\d{3})?$/.test(code) || code.endsWith('000') ||
+    code.length !== (municipal ? 5 : 2) || (prefCode && !code.startsWith(prefCode)))) return null;
+  const records: Record<string, string> = {};
+  for (const code of codes) {
+    const id = params.get(`sheet.${code}`);
+    if (id && id.length <= 256) records[code] = id;
+  }
+  const year = params.get('fy') ?? '';
+  return {
+    codes, open: codes.length >= 2 && params.get('panel') === 'compare',
+    query: (params.get('theme') ?? params.get('project') ?? '').trim().slice(0, 100),
+    year: year === 'all' ? 'all' : /^\d{4}$/.test(year) ? Number(year) : undefined,
+    records,
+  };
+}
+
+export function writeProjectComparison(params: URLSearchParams, comparison: ProjectComparison) {
+  const { codes, open, query, year, records } = comparison;
+  params.set('pick', codes.join(','));
+  if (open) params.set('panel', 'compare');
+  if (query !== (params.get('project') ?? '')) params.set('theme', query);
+  if (year) params.set('fy', String(year));
+  for (const code of codes) if (records[code]) params.set(`sheet.${code}`, records[code]);
+}
+
 /** The map owns the region. Only the detail being read is additional URL state. */
 export type MapPanel =
   | { tab: 'flow' | 'changes' }

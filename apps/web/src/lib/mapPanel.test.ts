@@ -1,7 +1,30 @@
 import { describe, expect, it } from 'vitest';
-import { evaluationPanel, legacyMapCode, readMapPanel, writeMapPanel, type MapPanel } from './mapPanel';
+import { evaluationPanel, legacyMapCode, readMapPanel, writeMapPanel, readProjectComparison, writeProjectComparison, type MapPanel } from './mapPanel';
 import { evaluationEntryHref } from './evaluationCoverage';
 import { evidenceHref } from './evaluationEvidence';
+
+describe('project comparisons on the map', () => {
+  it('preserves the map query, explicit records, fiscal year and selection order', () => {
+    const params = new URLSearchParams({ project: '空家対策' });
+    const comparison = { codes: ['27140', '01543', '14402'], open: true, query: '空き家', year: 2024, records: { '01543': 'ticket-1' } };
+    writeProjectComparison(params, comparison);
+    expect(params.get('project')).toBe('空家対策');
+    expect(readProjectComparison(params, true)).toEqual(comparison);
+    params.delete('panel');
+    expect(readProjectComparison(params, true)?.open).toBe(false);
+    params.set('theme', '');
+    expect(readProjectComparison(params, true)?.query).toBe('');
+  });
+
+  it('rejects invalid, duplicate, mixed, out-of-scope and excessive selections', () => {
+    for (const pick of ['01,02', '13101,13101', '13,13101', '01100,13101,14100,14205', '14000,14100', 'xy', '48100', '../a']) {
+      expect(readProjectComparison(new URLSearchParams({ pick }), true)).toBeNull();
+    }
+    expect(readProjectComparison(new URLSearchParams('pick=13101,14100'), true, '14')).toBeNull();
+    expect(readProjectComparison(new URLSearchParams('pick=13&panel=compare'), false)?.open).toBe(false);
+    expect(readProjectComparison(new URLSearchParams('pick=13,14&panel=compare'), false)?.open).toBe(true);
+  });
+});
 
 describe('evaluation links on the map', () => {
   const legacy = (href: string) => {

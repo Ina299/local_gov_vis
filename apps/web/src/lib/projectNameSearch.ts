@@ -17,12 +17,36 @@ export function normalizeSearch(text: string): string {
   return text.normalize('NFKC').toLowerCase();
 }
 
-export function searchTerms(query: string): string[] {
-  return normalizeSearch(query).trim().split(/\s+/).filter(Boolean);
+// 原文での部分一致（例「空き」「街」）を残すため、事業名は書き換えず検索語の中の既知の語だけを展開する。
+const spellings = [
+  ['空き家', '空家'],
+  ['子ども', 'こども', '子供'],
+  ['障害', '障がい', '障碍'],
+  ['ごみ', 'ゴミ'],
+  ['まちづくり', '街づくり', '町づくり', 'まち作り', '街作り', '町作り'],
+  ['ひきこもり', '引きこもり'],
+  ['見守り', 'みまもり'],
+  ['取り組み', '取組み', '取組'],
+];
+const aliases = new Map(spellings.flatMap((group) => group.map((word) => [word, group] as const)));
+const knownWords = new RegExp(Array.from(aliases.keys()).join('|'), 'g');
+const escapeLiteral = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+export function searchTerms(query: string): (string | RegExp)[] {
+  return normalizeSearch(query).trim().split(/\s+/).filter(Boolean).map((term) => {
+    const words = term.match(knownWords);
+    if (!words) return term;
+    return new RegExp(escapeLiteral(term).replace(knownWords, (word) => `(?:${aliases.get(word)!.join('|')})`));
+  });
 }
 
-export function includesTerms(text: string, terms: string[]) {
-  return terms.every((term) => text.includes(term));
+export function searchSpellings(query: string): string[] {
+  const words = normalizeSearch(query).match(knownWords) ?? [];
+  return Array.from(new Set(words.map((word) => aliases.get(word)!.join('・'))));
+}
+
+export function includesTerms(text: string, terms: (string | RegExp)[]) {
+  return terms.every((term) => typeof term === 'string' ? text.includes(term) : term.test(text));
 }
 
 /** 初回の検索でだけ展開・正規化し、同じ索引で再検索できるようにする。 */

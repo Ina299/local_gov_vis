@@ -74,6 +74,12 @@ describe('evaluation filtering', () => {
     expect(filterEvaluations([baseProject], { ...filters, query: '整備　公園', nameOnly: true })).toHaveLength(1);
     expect(filterEvaluations(projects, { ...filters, query: '公園 見つからない' })).toHaveLength(0);
   });
+  it('uses the same spelling variants for map results, project names and local text', () => {
+    const row = { ...baseProject, projectName: '空家対策事業', purpose: '子どもをみまもり' };
+    expect(filterEvaluations([row], { ...filters, query: '空き家対策', nameOnly: true })).toEqual([row]);
+    expect(filterEvaluations([row], { ...filters, query: '空き家 こども 見守り' })).toEqual([row]);
+    expect(filterEvaluations([row], { ...filters, query: '空き家 こども', nameOnly: true })).toEqual([]);
+  });
   it('searches project descriptions, departments and original indicators', () => {
     expect(filterEvaluations(projects, { ...filters, query: '快適 みどり' })).toHaveLength(2);
     expect(filterEvaluations(projects, { ...filters, query: '利用者数' })).toHaveLength(3);

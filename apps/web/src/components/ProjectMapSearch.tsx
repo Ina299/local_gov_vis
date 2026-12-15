@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import type { LocalGovBudget } from '@/types/budget';
-import type { ProjectMatches } from '@/lib/projectNameSearch';
+import { searchSpellings, type ProjectMatches } from '@/lib/projectNameSearch';
 
 export interface ProjectSearchProps {
   keyword: string;
@@ -25,6 +25,7 @@ function Results({ keyword, projectMatches, regions, municipal, loadingMap, onSc
     <button className="text-button" type="button" onClick={onRetrySearch}>再試行</button>
   </p>;
   if (!projectMatches || loadingMap) return <p role="status">全国の事業票を検索中…</p>;
+  const variants = searchSpellings(keyword);
   const codes = Object.keys(projectMatches);
   const cities = codes.filter((code) => code.length === 5).length;
   const prefectures = codes.length - cities;
@@ -34,6 +35,7 @@ function Results({ keyword, projectMatches, regions, municipal, loadingMap, onSc
 
   return <section className="budget-card ev-hits" aria-label="全国の事業名検索結果">
     <h3 role="status">「{keyword}」<span>全国 {codes.length.toLocaleString()}団体</span></h3>
+    {variants.length > 0 && <p className="ev-variants">表記揺れも検索　{variants.join(' ／ ')}</p>}
     {!!codes.length && <div className="ev-scopes" role="group" aria-label="検索結果の表示範囲">
       <button type="button" aria-pressed={municipal} onClick={() => onScope('muni')}>市区町村 {cities}</button>
       <button type="button" aria-pressed={!municipal} onClick={() => onScope('pref')}>都道府県 {prefectures}</button>

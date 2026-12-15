@@ -6,6 +6,7 @@ import { formatAmount } from '@/lib/format';
 import dynamic from 'next/dynamic';
 import { evaluationPanel, type EvaluationPanel, type MapPanel } from '@/lib/mapPanel';
 import { BudgetYearChanges } from './BudgetYearChanges';
+import { MapDialog } from './MapDialog';
 import { GLOSSARY } from '@/lib/glossary';
 import { loadAverages, type BudgetAverages } from '@/lib/averages';
 import { MobileFlowMosaic } from '@/components/MobileFlowMosaic';
@@ -25,7 +26,6 @@ const EvaluationBrowser = dynamic(() => import('./EvaluationBrowser').then((m) =
 });
 
 interface SankeyModalProps {
-  docked: boolean;
   pendingBudget: boolean;
   retryBudget?: () => void;
   panel: MapPanel;
@@ -38,43 +38,8 @@ interface SankeyModalProps {
 
 /** 歳入内訳 → 財源区分（一般・特定） → 歳出（款） → 歳出（項）の資金フロー図 */
 export function SankeyModal({
-  budget, yearlyBudgets, pendingBudget, retryBudget, docked, panel, onPanelChange, onClose,
+  budget, yearlyBudgets, pendingBudget, retryBudget, panel, onPanelChange, onClose,
 }: SankeyModalProps) {
-  useEffect(() => {
-    const handle = (e: KeyboardEvent) => {
-      if (docked && !modalRef.current?.contains(document.activeElement)) return;
-      if (e.key === 'Escape' && !e.isComposing) onClose();
-      if (docked || e.key !== 'Tab' || !modalRef.current) return;
-      const controls = Array.from(modalRef.current.querySelectorAll<HTMLElement>(
-        'button:enabled, a[href], input:enabled, select:enabled, summary, [tabindex="0"]'
-      )).filter((el) => el.getClientRects().length > 0 && el.tabIndex >= 0);
-      const first = controls[0];
-      const last = controls[controls.length - 1];
-      if (e.shiftKey && (document.activeElement === first || document.activeElement === modalRef.current)) {
-        e.preventDefault();
-        last?.focus();
-      } else if (!e.shiftKey && document.activeElement === last) {
-        e.preventDefault();
-        first?.focus();
-      }
-    };
-    document.addEventListener('keydown', handle);
-    return () => document.removeEventListener('keydown', handle);
-  }, [onClose, docked]);
-
-  // 開いたらモーダルへフォーカスを移し、閉じたら元の要素へ戻す（キーボード操作対応）
-  const modalRef = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const previouslyFocused = document.activeElement as HTMLElement | null;
-    const dialog = modalRef.current;
-    dialog?.focus({ preventScroll: true });
-    return () => {
-      // 地図や検索欄に移った場合はそこに残し、閉じる操作からだけ元のボタンへ戻す。
-      if (document.activeElement === document.body || dialog?.contains(document.activeElement)) {
-        previouslyFocused?.focus?.({ preventScroll: true });
-      }
-    };
-  }, []);
 
   const flowBudget = panel.tab === 'flow' && !pendingBudget ? budget : null;
   const { nodes, ribbons, bottom, estimated } = useMemo(
@@ -208,272 +173,262 @@ export function SankeyModal({
   };
 
   return (
-    <div className={docked ? 'ev-detail-pane' : 'modal-overlay'} onClick={docked ? undefined : onClose}>
-      <div
-        className="modal modal-wide"
-        ref={modalRef}
-        tabIndex={-1}
-        role={docked ? 'region' : 'dialog'}
-        aria-modal={docked ? undefined : true}
-        aria-label={`${budget.name} ${labels[tab]}`}
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="modal-head sankey-modal-head">
-          <h3>{budget.code.length === 5 && <span>{budget.prefecture} </span>}{budget.name}</h3>
-          <div className="comparison-segmented" role="tablist" aria-label="表示内容">
-            {tabs.map((key, i) => (
-              <button type="button" role="tab" key={key} id={`map-tab-${key}`} aria-selected={tab === key}
-                tabIndex={tab === key ? 0 : -1} className={tab === key ? 'active' : ''}
-                onClick={() => switchTab(key)}
-                onKeyDown={(e) => {
-                  const next = e.key === 'ArrowRight' ? (i + 1) % tabs.length
-                    : e.key === 'ArrowLeft' ? (i + tabs.length - 1) % tabs.length : -1;
-                  if (next < 0) return;
-                  e.preventDefault();
-                  switchTab(tabs[next]);
-                  document.getElementById(`map-tab-${tabs[next]}`)?.focus();
-                }}>{labels[key]}</button>
-            ))}
-          </div>
-          <button className="modal-close" type="button" onClick={onClose} aria-label="閉じる" title={docked ? '自治体の概要に戻る' : '地図に戻る'}>×</button>
-        </div>
-        {evaluation && <div className="evaluation-reader" role="tabpanel" aria-labelledby="map-tab-evaluation" hidden={!isEvaluation}>
-          <EvaluationBrowser visible={isEvaluation} code={budget.code} name={budget.name} coverage={budget.evaluationCoverage}
-            panel={evaluation} onPanelChange={onPanelChange} />
-        </div>}
-        {!isEvaluation && <div key={tab} className="sankey-body" role="tabpanel" aria-labelledby={`map-tab-${tab}`}>
-        {pendingBudget ? retryBudget ? (
-          <div role="alert">財政内訳を読み込めませんでした。<button type="button" className="text-button" onClick={retryBudget}>再試行</button></div>
-        ) : <p role="status">財政内訳を読み込んでいます…</p> : tab === 'changes' ? (
-          <BudgetYearChanges key={`${budget.code}-${budget.fiscalYear}`} budget={budget} yearlyBudgets={yearlyBudgets} />
-        ) : (
-          <>
-        <p className="attribution">
-          {budget.fiscalYear}年度　歳入 {formatAmount(budget.totalRevenue)} → 歳出 {formatAmount(budget.totalExpenditure)}
-          {population
-            ? `（住民1人あたり 年${perCapita(budget.totalExpenditure)}の支出）`
-            : ''}
-          。項目に触れる（タップする）と、そのお金が何に使われるかの解説を表示。
-        </p>
-        {/* 詳しい注記。場所を取るので折りたたんで表示 */}
-        {(() => {
-          const notes = (
-            <>
-              帯の太さは金額に比例。2%未満の項目は「その他」に集約。
-              歳出への財源充当は総務省「地方財政状況調査」の目的別財源内訳による
-              {estimated && '（この団体はデータがないため歳入構成比から推計）'}。
-              一般財源 = 地方税・地方交付税・地方譲与税・地方特例交付金等。歳入項目から財源区分への割当は推計。
-              「中央値±」は住民1人あたり額の全国中央値（全国の{level === 'pref' ? '都道府県' : '市区町村'}を1人あたり額で並べたときの真ん中）との差（赤=中央値より多い・青=少ない）。
-              都道府県と市区町村では役割分担が異なり、政令指定都市では教職員給与や保健所などが市側に計上されるため、同じ費目でも団体により計上先が異なることがある。
-            </>
-          );
-          return (
-            <details className="attribution sankey-notes-collapsed">
-              <summary>この図の見方・注記</summary>
-              <p>{notes}</p>
-            </details>
-          );
-        })()}
-        <MobileFlowMosaic budget={budget} />
-        <div className="desktop-sankey" style={{ overflowX: 'auto' }}>
-        <svg
-          viewBox={`0 0 ${WIDTH} ${height}`}
-          style={{ width: '100%', minWidth: 860, height: 'auto', display: 'block' }}
-          onPointerDown={() => setTip(null)}
-        >
-          {ribbons.map((r) => (
-            <path
-              key={`ribbon-${r.key}`}
-              d={ribbonPath(r.x0, r.y0, r.x1, r.y1, r.h)}
-              fill={r.color}
-              opacity={0.3}
-            >
-              <title>{tooltip(r.name, r.amount)}</title>
-            </path>
+    <MapDialog label={`${budget.name} ${labels[tab]}`} onClose={onClose}>
+      <div className="modal-head sankey-modal-head">
+        <h3>{budget.code.length === 5 && <span>{budget.prefecture} </span>}{budget.name}</h3>
+        <div className="comparison-segmented" role="tablist" aria-label="表示内容">
+          {tabs.map((key, i) => (
+            <button type="button" role="tab" key={key} id={`map-tab-${key}`} aria-selected={tab === key}
+              tabIndex={tab === key ? 0 : -1} className={tab === key ? 'active' : ''}
+              onClick={() => switchTab(key)}
+              onKeyDown={(e) => {
+                const next = e.key === 'ArrowRight' ? (i + 1) % tabs.length
+                  : e.key === 'ArrowLeft' ? (i + tabs.length - 1) % tabs.length : -1;
+                if (next < 0) return;
+                e.preventDefault();
+                switchTab(tabs[next]);
+                document.getElementById(`map-tab-${tabs[next]}`)?.focus();
+              }}>{labels[key]}</button>
           ))}
-          {nodes.map((n) => {
-            const labelY = labelYs.get(n.key);
-            const displaced = labelY !== undefined && Math.abs(labelY - (n.y + n.h / 2)) > n.h / 2 + 2;
-            return (
-              <g
-                key={`node-${n.key}`}
-                onPointerEnter={(e) => showTip(e, n)}
-                onPointerMove={(e) => showTip(e, n)}
-                onPointerLeave={() => setTip(null)}
-                onPointerDown={(e) => {
-                  e.stopPropagation();
-                  showTip(e, n);
-                }}
-              >
-                <rect x={n.x} y={n.y} width={NODE_W} height={n.h} fill={n.color} />
-                {n.label === 'left' && labelY !== undefined && (
+        </div>
+        <button className="modal-close" type="button" onClick={onClose} aria-label="閉じる" title="地図に戻る">×</button>
+      </div>
+      {evaluation && <div className="evaluation-reader" role="tabpanel" aria-labelledby="map-tab-evaluation" hidden={!isEvaluation}>
+        <EvaluationBrowser visible={isEvaluation} code={budget.code} name={budget.name} coverage={budget.evaluationCoverage}
+          panel={evaluation} onPanelChange={onPanelChange} />
+      </div>}
+      {!isEvaluation && <div key={tab} className="sankey-body" role="tabpanel" aria-labelledby={`map-tab-${tab}`}>
+      {pendingBudget ? retryBudget ? (
+        <div role="alert">財政内訳を読み込めませんでした。<button type="button" className="text-button" onClick={retryBudget}>再試行</button></div>
+      ) : <p role="status">財政内訳を読み込んでいます…</p> : tab === 'changes' ? (
+        <BudgetYearChanges key={`${budget.code}-${budget.fiscalYear}`} budget={budget} yearlyBudgets={yearlyBudgets} />
+      ) : (
+        <>
+      <p className="attribution">
+        {budget.fiscalYear}年度　歳入 {formatAmount(budget.totalRevenue)} → 歳出 {formatAmount(budget.totalExpenditure)}
+        {population
+          ? `（住民1人あたり 年${perCapita(budget.totalExpenditure)}の支出）`
+          : ''}
+        。項目に触れる（タップする）と、そのお金が何に使われるかの解説を表示。
+      </p>
+      {/* 詳しい注記。場所を取るので折りたたんで表示 */}
+      {(() => {
+        const notes = (
+          <>
+            帯の太さは金額に比例。2%未満の項目は「その他」に集約。
+            歳出への財源充当は総務省「地方財政状況調査」の目的別財源内訳による
+            {estimated && '（この団体はデータがないため歳入構成比から推計）'}。
+            一般財源 = 地方税・地方交付税・地方譲与税・地方特例交付金等。歳入項目から財源区分への割当は推計。
+            「中央値±」は住民1人あたり額の全国中央値（全国の{level === 'pref' ? '都道府県' : '市区町村'}を1人あたり額で並べたときの真ん中）との差（赤=中央値より多い・青=少ない）。
+            都道府県と市区町村では役割分担が異なり、政令指定都市では教職員給与や保健所などが市側に計上されるため、同じ費目でも団体により計上先が異なることがある。
+          </>
+        );
+        return (
+          <details className="attribution sankey-notes-collapsed">
+            <summary>この図の見方・注記</summary>
+            <p>{notes}</p>
+          </details>
+        );
+      })()}
+      <MobileFlowMosaic budget={budget} />
+      <div className="desktop-sankey" style={{ overflowX: 'auto' }}>
+      <svg
+        viewBox={`0 0 ${WIDTH} ${height}`}
+        style={{ width: '100%', minWidth: 860, height: 'auto', display: 'block' }}
+        onPointerDown={() => setTip(null)}
+      >
+        {ribbons.map((r) => (
+          <path
+            key={`ribbon-${r.key}`}
+            d={ribbonPath(r.x0, r.y0, r.x1, r.y1, r.h)}
+            fill={r.color}
+            opacity={0.3}
+          >
+            <title>{tooltip(r.name, r.amount)}</title>
+          </path>
+        ))}
+        {nodes.map((n) => {
+          const labelY = labelYs.get(n.key);
+          const displaced = labelY !== undefined && Math.abs(labelY - (n.y + n.h / 2)) > n.h / 2 + 2;
+          return (
+            <g
+              key={`node-${n.key}`}
+              onPointerEnter={(e) => showTip(e, n)}
+              onPointerMove={(e) => showTip(e, n)}
+              onPointerLeave={() => setTip(null)}
+              onPointerDown={(e) => {
+                e.stopPropagation();
+                showTip(e, n);
+              }}
+            >
+              <rect x={n.x} y={n.y} width={NODE_W} height={n.h} fill={n.color} />
+              {n.label === 'left' && labelY !== undefined && (
+                <>
+                  {displaced && (
+                    <path
+                      d={`M${n.x - 2},${n.y + n.h / 2} L${n.x - 6},${labelY}`}
+                      stroke="#b0aea6"
+                      strokeWidth={0.8}
+                      fill="none"
+                    />
+                  )}
+                  <text x={n.x - 9} y={labelY - 1} textAnchor="end" fontSize={11} fill="#1a1a2e">
+                    {n.name} {formatAmount(n.amount)}（{pct(n.share)}）
+                  </text>
+                  <text x={n.x - 9} y={labelY + 11} textAnchor="end" fontSize={10} fill="#898781">
+                    {subLine(n)}
+                  </text>
+                </>
+              )}
+              {n.label === 'right' && labelY !== undefined && (
+                <>
+                  {displaced && (
+                    <path
+                      d={`M${n.x + NODE_W + 2},${n.y + n.h / 2} L${n.x + NODE_W + 6},${labelY}`}
+                      stroke="#b0aea6"
+                      strokeWidth={0.8}
+                      fill="none"
+                    />
+                  )}
+                  <text x={n.x + NODE_W + 9} y={labelY - 1} fontSize={11} fill="#1a1a2e">
+                    {n.name} {formatAmount(n.amount)}（{pct(n.share)}）
+                  </text>
+                  <text x={n.x + NODE_W + 9} y={labelY + 11} fontSize={10} fill="#898781">
+                    {subLine(n)}
+                  </text>
+                </>
+              )}
+              {n.label === 'halo' &&
+                (n.h >= 30 ? (
                   <>
-                    {displaced && (
-                      <path
-                        d={`M${n.x - 2},${n.y + n.h / 2} L${n.x - 6},${labelY}`}
-                        stroke="#b0aea6"
-                        strokeWidth={0.8}
-                        fill="none"
-                      />
-                    )}
-                    <text x={n.x - 9} y={labelY - 1} textAnchor="end" fontSize={11} fill="#1a1a2e">
-                      {n.name} {formatAmount(n.amount)}（{pct(n.share)}）
-                    </text>
-                    <text x={n.x - 9} y={labelY + 11} textAnchor="end" fontSize={10} fill="#898781">
-                      {subLine(n)}
-                    </text>
-                  </>
-                )}
-                {n.label === 'right' && labelY !== undefined && (
-                  <>
-                    {displaced && (
-                      <path
-                        d={`M${n.x + NODE_W + 2},${n.y + n.h / 2} L${n.x + NODE_W + 6},${labelY}`}
-                        stroke="#b0aea6"
-                        strokeWidth={0.8}
-                        fill="none"
-                      />
-                    )}
-                    <text x={n.x + NODE_W + 9} y={labelY - 1} fontSize={11} fill="#1a1a2e">
-                      {n.name} {formatAmount(n.amount)}（{pct(n.share)}）
-                    </text>
-                    <text x={n.x + NODE_W + 9} y={labelY + 11} fontSize={10} fill="#898781">
-                      {subLine(n)}
-                    </text>
-                  </>
-                )}
-                {n.label === 'halo' &&
-                  (n.h >= 30 ? (
-                    <>
-                      <text
-                        x={n.x + NODE_W / 2}
-                        y={n.y + n.h / 2 - 2}
-                        textAnchor="middle"
-                        fontSize={11}
-                        fontWeight={600}
-                        fill="#1a1a2e"
-                        stroke="#ffffff"
-                        strokeWidth={3.5}
-                        paintOrder="stroke"
-                      >
-                        {n.name} {formatAmount(n.amount)}（{pct(n.share)}）
-                      </text>
-                      <text
-                        x={n.x + NODE_W / 2}
-                        y={n.y + n.h / 2 + 12}
-                        textAnchor="middle"
-                        fontSize={10}
-                        fill="#52514e"
-                        stroke="#ffffff"
-                        strokeWidth={3}
-                        paintOrder="stroke"
-                      >
-                        {subLine(n)}
-                      </text>
-                    </>
-                  ) : (
                     <text
                       x={n.x + NODE_W / 2}
-                      y={n.y + n.h / 2 + 4}
+                      y={n.y + n.h / 2 - 2}
                       textAnchor="middle"
-                      fontSize={10.5}
+                      fontSize={11}
                       fontWeight={600}
                       fill="#1a1a2e"
+                      stroke="#ffffff"
+                      strokeWidth={3.5}
+                      paintOrder="stroke"
+                    >
+                      {n.name} {formatAmount(n.amount)}（{pct(n.share)}）
+                    </text>
+                    <text
+                      x={n.x + NODE_W / 2}
+                      y={n.y + n.h / 2 + 12}
+                      textAnchor="middle"
+                      fontSize={10}
+                      fill="#52514e"
                       stroke="#ffffff"
                       strokeWidth={3}
                       paintOrder="stroke"
                     >
-                      {n.name} {formatAmount(n.amount)}（{pct(n.share)}）
-                      {(() => {
-                        const pc = perCapita(n.amount);
-                        const d = diffLabel(n);
-                        return (
-                          <>
-                            {pc && (
-                              <tspan dx={4} fill="#52514e" fontWeight={400}>
-                                年{pc}/人
-                              </tspan>
-                            )}
-                            {d && (
-                              <tspan dx={4} fill={d.color}>
-                                {d.text}
-                              </tspan>
-                            )}
-                          </>
-                        );
-                      })()}
+                      {subLine(n)}
                     </text>
-                  ))}
-              </g>
-            );
-          })}
-        </svg>
-        </div>
-        {tip &&
-          (() => {
-            const n = tip.node;
-            const avg = avgShare(n);
-            const pcMedian = medianPerCapita(n);
-            const d = diffLabel(n);
-            const pc = perCapita(n.amount);
-            const desc = GLOSSARY[n.name];
-            const W = 280;
-            return (
-              <div
-                role="tooltip"
-                style={{
-                  position: 'fixed',
-                  left: Math.max(8, Math.min(tip.x + 14, window.innerWidth - W - 12)),
-                  top: Math.min(tip.y + 18, window.innerHeight - 180),
-                  width: W,
-                  background: '#fff',
-                  border: '1px solid #d8d6cf',
-                  borderRadius: 8,
-                  boxShadow: '0 4px 16px rgba(0, 0, 0, 0.18)',
-                  padding: '8px 10px',
-                  fontSize: 12,
-                  lineHeight: 1.6,
-                  color: '#1a1a2e',
-                  pointerEvents: 'none',
-                  zIndex: 1000,
-                }}
-              >
-                <div style={{ fontWeight: 600 }}>
-                  {n.name} {formatAmount(n.amount)}（{pct(n.share)}）
+                  </>
+                ) : (
+                  <text
+                    x={n.x + NODE_W / 2}
+                    y={n.y + n.h / 2 + 4}
+                    textAnchor="middle"
+                    fontSize={10.5}
+                    fontWeight={600}
+                    fill="#1a1a2e"
+                    stroke="#ffffff"
+                    strokeWidth={3}
+                    paintOrder="stroke"
+                  >
+                    {n.name} {formatAmount(n.amount)}（{pct(n.share)}）
+                    {(() => {
+                      const pc = perCapita(n.amount);
+                      const d = diffLabel(n);
+                      return (
+                        <>
+                          {pc && (
+                            <tspan dx={4} fill="#52514e" fontWeight={400}>
+                              年{pc}/人
+                            </tspan>
+                          )}
+                          {d && (
+                            <tspan dx={4} fill={d.color}>
+                              {d.text}
+                            </tspan>
+                          )}
+                        </>
+                      );
+                    })()}
+                  </text>
+                ))}
+            </g>
+          );
+        })}
+      </svg>
+      </div>
+      {tip &&
+        (() => {
+          const n = tip.node;
+          const avg = avgShare(n);
+          const pcMedian = medianPerCapita(n);
+          const d = diffLabel(n);
+          const pc = perCapita(n.amount);
+          const desc = GLOSSARY[n.name];
+          const W = 280;
+          return (
+            <div
+              role="tooltip"
+              style={{
+                position: 'fixed',
+                left: Math.max(8, Math.min(tip.x + 14, window.innerWidth - W - 12)),
+                top: Math.min(tip.y + 18, window.innerHeight - 180),
+                width: W,
+                background: '#fff',
+                border: '1px solid #d8d6cf',
+                borderRadius: 8,
+                boxShadow: '0 4px 16px rgba(0, 0, 0, 0.18)',
+                padding: '8px 10px',
+                fontSize: 12,
+                lineHeight: 1.6,
+                color: '#1a1a2e',
+                pointerEvents: 'none',
+                zIndex: 1000,
+              }}
+            >
+              <div style={{ fontWeight: 600 }}>
+                {n.name} {formatAmount(n.amount)}（{pct(n.share)}）
+              </div>
+              {(pc || d) && (
+                <div style={{ color: '#52514e' }}>
+                  {pc ? `1人あたり 年${pc}` : ''}
+                  {d && (
+                    <span style={{ color: d.color, fontWeight: 600, marginLeft: pc ? 6 : 0 }}>
+                      {d.text}
+                      {population && pcMedian !== null
+                        ? `（全国中央値 年${fmtPerPerson(pcMedian)}/人）`
+                        : avg !== null
+                          ? `（全国平均${pct(avg)}）`
+                          : ''}
+                    </span>
+                  )}
                 </div>
-                {(pc || d) && (
-                  <div style={{ color: '#52514e' }}>
-                    {pc ? `1人あたり 年${pc}` : ''}
-                    {d && (
-                      <span style={{ color: d.color, fontWeight: 600, marginLeft: pc ? 6 : 0 }}>
-                        {d.text}
-                        {population && pcMedian !== null
-                          ? `（全国中央値 年${fmtPerPerson(pcMedian)}/人）`
-                          : avg !== null
-                            ? `（全国平均${pct(avg)}）`
-                            : ''}
-                      </span>
-                    )}
+              )}
+              {desc && <div style={{ marginTop: 4, color: '#52514e' }}>{desc}</div>}
+              {n.natures &&
+                // 款名と同じ区分1件だけの自明な内訳（公債費→公債費100%）は出さない
+                !(n.natures.length === 1 && n.natures[0].name === n.name) && (
+                  <div style={{ marginTop: 4, color: '#52514e' }}>
+                    内訳:{' '}
+                    <span style={{ fontWeight: 600 }}>
+                      {n.natures.map((x) => `${x.name} ${x.share}%`).join('・')}
+                    </span>
                   </div>
                 )}
-                {desc && <div style={{ marginTop: 4, color: '#52514e' }}>{desc}</div>}
-                {n.natures &&
-                  // 款名と同じ区分1件だけの自明な内訳（公債費→公債費100%）は出さない
-                  !(n.natures.length === 1 && n.natures[0].name === n.name) && (
-                    <div style={{ marginTop: 4, color: '#52514e' }}>
-                      内訳:{' '}
-                      <span style={{ fontWeight: 600 }}>
-                        {n.natures.map((x) => `${x.name} ${x.share}%`).join('・')}
-                      </span>
-                    </div>
-                  )}
-              </div>
-            );
-          })()}
-          </>
-        )}
-        </div>}
-      </div>
-    </div>
+            </div>
+          );
+        })()}
+        </>
+      )}
+      </div>}
+    </MapDialog>
   );
 }
