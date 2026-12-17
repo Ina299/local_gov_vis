@@ -1,10 +1,12 @@
 'use client';
 
-import { useState } from 'react';
+import { useContext, useState } from 'react';
 import type { ProjectEvaluation } from '@/types/evaluation';
 import type { ProjectTotal } from '@/lib/projectAmounts';
 import { FLOW_KIND_LABEL } from '@/lib/projectCostFlow';
 import { formatEvaluationAmount } from '@/lib/evaluations';
+import { formatFigure, populationBasis, projectFigure } from '@/lib/projectUnits';
+import { ProjectUnitContext } from './ProjectAmount';
 import { MapDialog } from './MapDialog';
 
 const PAGE_SIZE = 20;
@@ -17,7 +19,10 @@ export function ProjectBreakdown({ items, total, onChoose }: {
 }) {
   const [open, setOpen] = useState(false);
   const [limit, setLimit] = useState(PAGE_SIZE);
+  const unit = useContext(ProjectUnitContext);
   if (!items.length) return null;
+  const code = items[0].project.municipalityCode;
+  const figure = projectFigure(total, code, unit);
   const close = () => { setOpen(false); setLimit(PAGE_SIZE); };
   const title = `${items[0].project.municipalityName}の${FLOW_KIND_LABEL[total.kind]}内訳`;
   return <>
@@ -31,13 +36,16 @@ export function ProjectBreakdown({ items, total, onChoose }: {
       </div>
       <div className="ev-compare-tools">
         {total.year}年度　{total.projects.toLocaleString()}事業の合計　<b>{formatEvaluationAmount(total.yen)}</b>
+        {figure.population && total.yen != null && <p>{populationBasis(total.year, figure.population)}
+          <strong>　{formatFigure(figure)}</strong></p>}
         <p>事業を選ぶと、金額の出典となった事業票を表示します。</p>
       </div>
       <div className="sankey-body ev-ticket-list ev-breakdown-list">
         {items.slice(0, limit).map(({ project, yen }) =>
           <button key={project.id} type="button" className="ev-row" onClick={() => { close(); onChoose(project); }}>
             <span><strong>{project.projectName}</strong>{project.department && <small>{project.department}</small>}</span>
-            <b>{formatEvaluationAmount(yen)} ›</b>
+            <b>{figure.population && <small>{formatFigure(projectFigure({ year: total.year, yen }, code, unit))}</small>}
+              {formatEvaluationAmount(yen)} ›</b>
           </button>)}
         {items.length > limit && <button type="button" className="text-button" onClick={() => setLimit(limit + PAGE_SIZE)}>
           次の{Math.min(PAGE_SIZE, items.length - limit)}事業を表示

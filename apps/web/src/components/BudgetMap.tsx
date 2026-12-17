@@ -1,9 +1,10 @@
 'use client';
 import { categoryColor, categoryOrder } from '@/lib/parties';
 import type { ProjectMatches, ProjectMatch } from '@/lib/projectNameSearch';
-import { AMOUNT_BANDS, amountBand, byAmount, type AmountOptions } from '@/lib/projectAmounts';
+import { formatFigure } from '@/lib/projectUnits';
+import { amountBands, amountBand, byAmount, type AmountOptions } from '@/lib/projectAmounts';
 import { FLOW_KIND_LABEL } from '@/lib/projectCostFlow';
-import { evaluationPanel, type MapPanel } from '@/lib/mapPanel';
+import type { MapPanel } from '@/lib/mapPanel';
 
 /** 欠損ではなく「対象外」を示す薄い灰色（要確認度の新規・終了など） */
 const EXCLUDED_COLOR = '#d9dde3';
@@ -93,9 +94,9 @@ interface BudgetMapProps {
 
 const NATION_CENTER: [number, number] = [36.5, 138];
 function hitLabel(name: string, hit: ProjectMatch) {
-  const total = hit.total;
-  return total?.yen == null ? name + ' · 金額未確認'
-    : `${name} · ${total.year}年度 ${FLOW_KIND_LABEL[total.kind]} ${total.yen.toLocaleString('ja-JP')}円`;
+  const { total, figure } = hit;
+  return total?.yen == null || !figure ? name + ' · 金額未確認'
+    : `${name} · ${total.year}年度 ${FLOW_KIND_LABEL[total.kind]} ${formatFigure(figure)}`;
 }
 const NATION_ZOOM = 5;
 const PREFECTURE_LABEL_MAX_ZOOM = 6;
@@ -365,7 +366,7 @@ function ProjectMarkers({ features, matches, onSelect }: {
     const dots = L.layerGroup();
     const seen = new Set<string>();
     // 点が重なったときは収録額のある自治体を前面に置く。
-    const ordered = [...features].sort((a, b) => byAmount(matches[b.properties.code]?.total?.yen, matches[a.properties.code]?.total?.yen));
+    const ordered = [...features].sort((a, b) => byAmount(matches[b.properties.code]?.figure?.value, matches[a.properties.code]?.figure?.value));
     for (const { properties } of ordered) {
       const { code, name, center } = properties;
       const match = matches[code];
@@ -380,7 +381,7 @@ function ProjectMarkers({ features, matches, onSelect }: {
           .on('click', () => select.current(code)).addTo(targets);
       }
       L.circleMarker(point, {
-        radius: match.total?.yen == null ? 4 : 6, fillColor: amountBand(match.total?.yen).color,
+        radius: match.figure?.value == null ? 4 : 6, fillColor: amountBand(match.figure?.value, match.figure?.scale).color,
         color: '#fff', weight: 1.5, fillOpacity: 1,
         bubblingMouseEvents: false,
       }).bindTooltip(label, { direction: 'top', offset: [0, -5] })
@@ -784,7 +785,7 @@ export default function BudgetMap({
     const isBackground = code.length === 2 && backgroundBudgetsByCode !== undefined;
     if (projectMatches) {
       return projectMatches[code]
-        ? { fillColor: amountBand(projectMatches[code].total?.yen).color, weight: 1, color: '#fff', fillOpacity: 0.88 }
+        ? { fillColor: amountBand(projectMatches[code].figure?.value, projectMatches[code].figure?.scale).color, weight: 1, color: '#fff', fillOpacity: 0.88 }
         : { fillColor: '#b6c4d3', weight: thinBorders ? 0 : 0.5, color: '#fff', fillOpacity: 0.25 };
     }
     if (evaluation && (isBackground || !budgetFor(code)?.evaluationCoverage)) {
@@ -894,7 +895,6 @@ export default function BudgetMap({
     const value = metricValue(budget, key, scaleRef.current, electionYearRef.current);
     const label = metricLabelValue(budget, key, electionYearRef.current);
     const coverage = budget?.evaluationCoverage;
-    const isEvaluation = metricDef(key).category === 'evaluation';
     const infoText = key === 'evaluationCoverage' ? label
       : key === 'evaluationTransparency' && value === null && coverage ? RATE_BANDS[rateBand(coverage)].label
       : value !== null || label !== null
@@ -907,18 +907,14 @@ export default function BudgetMap({
     }
     const buttons = document.createElement('div');
     buttons.className = 'drill-popup-buttons';
-    const addPanelButton = (text: string, panel: MapPanel) => {
+    if (budget) {
       const button = document.createElement('button');
       button.type = 'button';
       button.className = 'drill-popup-button';
       button.setAttribute('aria-haspopup', 'dialog');
-      button.textContent = text;
-      button.onclick = () => onPanelChangeRef.current(panel);
+      button.textContent = '収支図を見る';
+      button.onclick = () => onPanelChangeRef.current({ tab: 'flow' });
       buttons.appendChild(button);
-    };
-    if (budget) {
-      addPanelButton('収支図を見る', { tab: 'flow' });
-      if (isEvaluation) addPanelButton('事業評価を見る', evaluationPanel(coverage));
     }
     // 都道府県（2桁コード）はドリルダウンボタンも表示
     if (code.length === 2 && onDrillDownRef.current) {
@@ -1092,7 +1088,7 @@ export default function BudgetMap({
 
   // 凡例の階級ラベルを生成
   const legendItems = useMemo(() => {
-    if (projectQuery) return AMOUNT_BANDS;
+    if (projectQuery) return amountBands(projectPeriod.scale);
     if (metricKey === 'evaluationTransparency') return RATE_BANDS;
     if (metricKey === 'evaluationCoverage') return coverageLegend;
     if (isCategory) {
@@ -1150,7 +1146,7 @@ export default function BudgetMap({
     });
     if (metricKey === 'roadFundingAnomaly') classes.push({ color: EXCLUDED_COLOR, label: '対象外（前年度比なし: 新規・終了）' });
     return classes;
-  }, [breaks, metricKey, invertColor, ramp, signedBreaks, isCategory, budgetsByCode, electionYear, projectQuery]);
+  }, [breaks, metricKey, invertColor, ramp, signedBreaks, isCategory, budgetsByCode, electionYear, projectQuery, projectPeriod.scale]);
 
   return (
     <div className={evaluation ? 'ev-map-frame' : undefined} style={{ position: 'relative', height: '100%', width: '100%' }}>
@@ -1208,14 +1204,14 @@ export default function BudgetMap({
       {legendItems.length > 0 && (
         <div className={projectQuery ? 'legend ev-money-legend' : 'legend'} role="group" aria-label="凡例">
           <div className="legend-title">{evaluation ? '凡例' : metricDisplayLabel(metricKey, scale)}
-            {projectQuery && <span>{projectPeriod.year ? projectPeriod.year + '年度 ' + FLOW_KIND_LABEL[projectPeriod.kind] : '事業名検索'}</span>}
+            {projectQuery && <span>{projectPeriod.year ? projectPeriod.year + '年度 ' + FLOW_KIND_LABEL[projectPeriod.kind] + (projectPeriod.scale === 'perCapita' ? ' / 人' : '') : '事業名検索'}</span>}
           </div>
           {legendItems.map(({ color, label }, index) => (
             <div className="legend-item" key={color} title={label}>
               <div className="legend-color" style={{ background: color }} />
               <span>{label}</span>
               {evaluation && <span className="ev-short-label">
-                {projectQuery ? AMOUNT_BANDS[index].short : metricKey === 'evaluationTransparency' ? compactRates[index] : compactCoverage[index]}
+                {projectQuery ? amountBands(projectPeriod.scale)[index].short : metricKey === 'evaluationTransparency' ? compactRates[index] : compactCoverage[index]}
               </span>}
             </div>
           ))}

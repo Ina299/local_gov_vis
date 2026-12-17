@@ -1,15 +1,16 @@
 'use client';
 
 import { useContext, useDeferredValue, useEffect, useMemo, useState } from 'react';
-import { createEvaluationRequest, loadEvaluationIndex, type EvaluationLoadState } from '@/lib/evaluationLoader';
+import { createEvaluationRequest, type EvaluationLoadState } from '@/lib/evaluationLoader';
 import { evaluationYearOptions, filterEvaluations, formatEvaluationAmount, formatEvaluationTimestamp } from '@/lib/evaluations';
-import { isPrefectureEvaluationCode } from '@/lib/evaluationEvidenceLoader';
-import { loadProjectSheets, type LoadedProjects } from '@/lib/loadProjectSheets';
+import { readSelectedProjects } from '@/lib/evaluationSelection';
+import type { LoadedProjects } from '@/lib/loadProjectSheets';
 import type { EvaluationPanel } from '@/lib/mapPanel';
 import { prepareProjectAmounts, totalFor } from '@/lib/projectAmounts';
 import { FLOW_KIND_LABEL } from '@/lib/projectCostFlow';
 import { ProjectBreakdown } from './ProjectBreakdown';
-import { MapProjectPeriod } from './ProjectAmount';
+import { formatFigure, populationBasis, projectFigure } from '@/lib/projectUnits';
+import { MapProjectPeriod, ProjectUnitContext } from './ProjectAmount';
 import type { EvaluationDataset, ProjectEvaluation } from '@/types/evaluation';
 import { CoverageSummary, ProjectCard } from './NormalizedEvaluationDetails';
 import { ProjectCostSankey } from './ProjectCostSankey';
@@ -68,6 +69,8 @@ function ProjectSearch({ dataset, code, name, search, active, onPanelChange }: {
     const summary = measure(matches);
     return { total: totalFor(summary.totals, mapPeriod), items: summary.breakdown(mapPeriod) };
   }, [mapPeriod, measure, term, matches]);
+  const unit = useContext(ProjectUnitContext);
+  const figure = projectFigure(total, code, unit);
   const contributions = useMemo(() => new Map(total ? items.map(({ project, yen }) =>
     [project, { kind: total.kind, fiscalYear: total.year, amountYen: yen }] as const) : []), [items, total]);
   const projects = useMemo(() => {
@@ -115,9 +118,11 @@ function ProjectSearch({ dataset, code, name, search, active, onPanelChange }: {
       </button>
     </div>}
     {mapPeriod?.year && search.nameOnly && term.trim() && <div className="ev-search-total">
-      <span>{mapPeriod.year}年度 {FLOW_KIND_LABEL[mapPeriod.kind]}合計</span>
+      <span>{mapPeriod.year}年度 {FLOW_KIND_LABEL[mapPeriod.kind]}{unit.scale === 'total' ? '合計' : '・1人当たり'}</span>
       {total?.yen != null ? <>
-        <strong>{formatEvaluationAmount(total.yen)}</strong>
+        <strong>{formatFigure(figure)}</strong>
+        {unit.scale === 'perCapita' && <small>総額 {formatEvaluationAmount(total.yen)}
+          {figure.population && ' ／ ' + populationBasis(total.year, figure.population)}</small>}
         <ProjectBreakdown items={items} total={total} onChoose={(project) => {
           setChosen(project);
           requestAnimationFrame(() => document.getElementById('evaluation-results-title')?.focus());
@@ -161,11 +166,8 @@ interface Props {
 export function MunicipalityEvaluations({ code, name, costs, search, active, onPanelChange }: Props) {
   const [load, setLoad] = useState<EvaluationLoadState<LoadedProjects>>({ status: 'loading' });
   const [retry, setRetry] = useState(0);
-  useEffect(() => createEvaluationRequest<LoadedProjects>().run(async (signal) => {
-    const scope = isPrefectureEvaluationCode(code) ? 'prefecture' : 'municipal';
-    const index = await loadEvaluationIndex(signal, fetch, scope);
-    return loadProjectSheets(index, code, signal, retry > 0);
-  }, setLoad), [code, retry]);
+  useEffect(() => createEvaluationRequest<LoadedProjects>().run((signal) =>
+    readSelectedProjects(code, signal, retry > 0), setLoad), [code, retry]);
 
   if (load.status === 'loading') return <div className="sankey-body" role="status">{name}の事業票を読み込んでいます…</div>;
   if (load.status === 'error') return <div className="sankey-body" role="alert">

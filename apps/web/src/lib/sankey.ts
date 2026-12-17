@@ -29,6 +29,7 @@ export const BALANCE_COLOR = '#898781';
 export const GENERAL_SOURCES = new Set([
   '地方税',
   '地方交付税',
+  '特別区財政調整交付金',
   '地方譲与税',
   '地方特例交付金等',
 ]);

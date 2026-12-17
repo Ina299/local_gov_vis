@@ -29,7 +29,7 @@ test('RRR uses the five-year cohort ratio and rejects zero denominators', () => 
 test('saved annual RRR can be reproduced from its official age inputs', () => {
   const saved = JSON.parse(readFileSync(new URL('../../../data/demographics/reproduction.json',import.meta.url),'utf8'));
   const rates = new Map<string,number[]>(Object.entries(saved.ageSpecificFertility));
-  for (let year=2020;year<=2024;year++) {
+  for (let year=2020;year<=2025;year++) {
     const actual = buildRegionalReproductionRates(new Map(Object.entries(saved.femaleAges[year-4])),new Map(Object.entries(saved.femaleAges[year+1])),rates);
     assert.deepEqual(Object.fromEntries(actual),saved.regionalReproduction[year]);
   }

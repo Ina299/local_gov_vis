@@ -16,10 +16,16 @@ import { readFileSync, writeFileSync, readdirSync, existsSync } from 'fs';
 import { join, dirname } from 'path';
 import { fileURLToPath } from 'url';
 import { parse } from 'csv-parse/sync';
+import { parseArgs } from 'node:util';
+import { resolveMunicipality } from './utils/municipality.js';
 import type { LocalGovBudget, Safety } from './types/budget.js';
 
 /** 集計対象の暦年（=予算年度）。公表済みの最新年に合わせて更新する */
-const YEARS = [2020, 2021, 2022, 2023, 2024];
+const { values } = parseArgs({ options: { year: { type: 'string' } } });
+const YEARS = [2020, 2021, 2022, 2023, 2024, 2025].filter((year) =>
+  values.year === undefined || String(year) === values.year
+);
+if (!YEARS.length) throw new Error('指定の年は交通事故データの対象外です');
 
 const honhyoUrl = (year: number) =>
   `https://www.npa.go.jp/publications/statistics/koutsuu/opendata/${year}/honhyo_${year}.csv`;
@@ -62,26 +68,6 @@ function loadMasterCodes(muniDir: string): Set<string> {
   return codes;
 }
 
-/**
- * 事故データの5桁コードを予算データのコードへ解決する。
- * 政令指定都市の区（マスタにないコード）は、同一都道府県内で
- * そのコード未満かつ最も近いマスタコード（=親の市）へ集約する。
- * 年途中の合併で旧コードが残る場合も同じ規則で近隣へ寄せず、
- * 差が大きいものは不明としてnullを返す
- */
-function resolveCode(code: string, master: Set<string>): string | null {
-  if (master.has(code)) return code;
-  const pref = code.slice(0, 2);
-  let best: string | null = null;
-  for (const c of master) {
-    if (!c.startsWith(pref) || c >= code) continue;
-    if (best === null || c > best) best = c;
-  }
-  // 政令市の区は市コードとの差が高々30程度。それを大きく超えるものは別物
-  if (best !== null && Number(code) - Number(best) <= 40) return best;
-  return null;
-}
-
 interface SafetyAgg {
   accidents: number;
   fatalities: number;
@@ -115,7 +101,7 @@ function aggregate(
     const jisPref = POLICE_PREF_TO_JIS[row[cPref]];
     if (!jisPref) continue;
     const rawCode = jisPref + row[cCity].padStart(3, '0');
-    const code = resolveCode(rawCode, master);
+    const code = resolveMunicipality(rawCode, master);
     if (!code) {
       unmatched.set(rawCode, (unmatched.get(rawCode) ?? 0) + 1);
       continue;
@@ -159,7 +145,7 @@ function patchFile(path: string, byYear: Map<number, Map<string, SafetyAgg>>): n
   for (const b of budgets) {
     const s = byYear.get(b.fiscalYear)?.get(b.code);
     if (s) {
-      b.safety = s satisfies Safety;
+      b.safety = { ...b.safety, ...s } satisfies Safety;
       patched++;
     }
   }
@@ -185,6 +171,7 @@ async function main() {
   }
   for (const year of YEARS) {
     const agg = byYear.get(year)!;
+    if (agg.size < 1000) throw new Error(`${year}年の本票に十分な団体がありません`);
     // 事故が1件もない団体は「データなし」ではなく0件（意味のある値）として埋める
     for (const code of master) {
       if (!agg.has(code)) agg.set(code, { accidents: 0, fatalities: 0, injuries: 0 });

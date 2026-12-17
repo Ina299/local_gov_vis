@@ -1,9 +1,7 @@
 /**
  * データパイプライン全体を正しい順序で実行するオーケストレーター。
  *
- * ベースのインポーター（import-dashboard / import-municipal）はJSONを一から
- * 再生成し、後続インポーターが付与するenrichmentフィールドを消してしまう。
- * そのため必ずこの順序で全ステップを流し直す必要がある。
+ * 住基人口を更新してから決算と各統計を付与し、最後に地図・事業評価用に集約する。
  *
  * 個別の npm スクリプト（import:demographics 等）は毎回 build:municipal-all を
  * 連結しているが、ここでは各 tsx ファイルを直接呼び、集約ビルドは最後に一度だけ
@@ -20,11 +18,11 @@ const CRAWLER_ROOT = join(__dirname, '..');
 
 /** 実行順のステップ（src/ 直下のファイル名と説明） */
 const STEPS: Array<{ file: string; label: string }> = [
+  { file: 'build-evaluation-population.ts', label: '年度別住基人口 取込' },
   { file: 'import-dashboard.ts', label: '都道府県 財政データ取込' },
   { file: 'import-municipal.ts', label: '市区町村 財政データ取込' },
   { file: 'import-yomi.ts', label: '検索用の読み仮名 付与' },
   { file: 'import-demographics.ts', label: '人口統計 付与' },
-  { file: 'import-funding.ts', label: '目的別財源・性質別内訳 付与' },
   { file: 'import-employment.ts', label: '就労・所得 付与' },
   { file: 'import-infrastructure.ts', label: 'インフラ 付与' },
   { file: 'import-safety.ts', label: '交通事故（安全）付与' },
@@ -33,6 +31,7 @@ const STEPS: Array<{ file: string; label: string }> = [
   { file: 'import-election.ts', label: '衆院選（小選挙区）の結果 付与' },
   { file: 'build-municipal-all.ts', label: '全国市区町村ビュー 結合' },
   { file: 'build-averages.ts', label: '全国平均 算出' },
+  { file: 'build-evaluation-coverage.ts', label: '事業評価の年度別決算額と収録状況 更新' },
   { file: 'verify-data.ts', label: 'データ検証' },
 ];
 

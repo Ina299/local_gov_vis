@@ -170,9 +170,7 @@ export const METRICS: MetricDef[] = [
     kind: 'money',
     category: 'money',
     budgetItem: { list: 'expenditures', name: '商工費' },
-    description:
-      '商業・工業・観光の振興への支出（目的別歳出。市区町村の決算データには商工費の款がないため都道府県のみ）',
-    prefOnly: true,
+    description: '商業・工業・観光の振興への支出（目的別歳出）',
   },
   {
     key: 'expenditureAgriculture',
@@ -211,7 +209,7 @@ export const METRICS: MetricDef[] = [
     kind: 'money',
     category: 'money',
     budgetItem: { list: 'revenues', name: '地方交付税' },
-    description: '国から交付される使途自由な財源。自前の税収で標準的な行政サービスを賄えない分を補填（不交付団体は0円）',
+    description: '国から交付される使途自由な財源。自前の税収で標準的な行政サービスを賄えない分を補填。不交付団体は0円。東京都から23区への特別区財政調整交付金は除く',
   },
   {
     key: 'revenueNationalTreasury',
@@ -452,6 +450,7 @@ export const METRICS: MetricDef[] = [
   {
     key: 'waterPipeAging',
     label: '水道管の老朽化',
+    maxYear: 2024,
     kind: 'ratio',
     category: 'infra',
     description:

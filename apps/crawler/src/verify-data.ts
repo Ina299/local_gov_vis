@@ -2,8 +2,7 @@
  * 生成済みデータにenrichmentフィールド（人口統計・財源・就労・インフラ・安全・犯罪）が
  * 付与されているかを検証する。欠落していれば日本語メッセージを出して exit 1 で失敗する。
  *
- * ベースのインポーター（import-dashboard / import-municipal）はJSONを一から再生成して
- * enrichmentを消すため、update:all で全ステップを流し直したあと、この検証で取りこぼしを検出する。
+ * 全年度の収支・内訳・財源を照合し、全国地図や事業評価が同じ決算・人口を使うことも検証する。
  *
  * 実行: npm run -w @local-gov/crawler verify:data
  */
@@ -11,6 +10,7 @@ import { readFileSync, existsSync, readdirSync } from 'fs';
 import { join, dirname } from 'path';
 import { fileURLToPath } from 'url';
 import type { LocalGovBudget } from './types/budget.js';
+import { verifyFinanceFiles } from './finance/verify.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = join(__dirname, '..', '..', '..');
@@ -233,6 +233,12 @@ function main(): void {
   verifyMunicipalFiles();
   verifyMunicipalAll();
   verifyAverages();
+  try {
+    const count = verifyFinanceFiles(WEB_PUBLIC);
+    record('全年度決算', '収支・内訳・財源・人口・全国地図・事業評価', true, `${count}件`);
+  } catch (error) {
+    record('全年度決算', '決算と配信データの整合性', false, String(error));
+  }
   printSummary();
 
   const failed = results.filter((r) => !r.ok);

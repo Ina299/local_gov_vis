@@ -257,8 +257,11 @@
 .ev-hits h3 { flex-wrap: wrap; }
 .ev-hits h3 span { font-size: var(--fs-small); font-weight: var(--fw-body); }
 .ev-period, .ev-amount-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
-.ev-period .comparison-segmented { display: flex; flex: 1; }
-.ev-period .comparison-segmented button { min-height: 36px; padding-inline: 6px; font-size: 13px; flex: 1; }
+.ev-period .comparison-segmented { display: flex; flex: 1 0 auto; }
+.ev-period .ev-unit { order: 1; }
+.ev-period small { order: 2; flex-basis: 100%; color: var(--ink-2); }
+.ev-unit button { font-size: 13px; min-height: 36px; white-space: nowrap; }
+.ev-period .comparison-segmented button { min-height: 36px; padding-inline: 5px; font-size: 13px; flex: 1 0 auto; }
 .ev-period .comparison-segmented button:disabled { cursor: default; opacity: .52; }
 .ev-period select {
   border-radius: var(--radius-btn);
@@ -541,7 +544,13 @@ dialog.map-dialog::backdrop { background: rgb(18 30 42 / 50%); }
 .evaluation-reader :is(button, input, select, summary, [tabindex]):focus-visible { outline-offset: -2px; }
 .evaluation-reader h3:focus { outline: none; }
 .evaluation-reader .evaluation-source-card { min-width: 0; }
-.evaluation-reader .evaluation-project-filters { background: var(--surface); border-color: var(--hair); }
+.evaluation-reader .evaluation-project-filters {
+  grid-template-columns: minmax(0, 1fr) max-content max-content;
+  align-items: end;
+  background: var(--surface);
+  border-color: var(--hair);
+}
+.evaluation-project-filters select { min-width: 8.5em; padding-inline: 8px; }
 .evaluation-disclosure { margin: 12px 0; }
 .evaluation-disclosure summary, .cost-notes summary {
   font-size: 13px;
@@ -562,7 +571,7 @@ dialog.map-dialog::backdrop { background: rgb(18 30 42 / 50%); }
   flex-wrap: wrap;
   gap: 8px 12px;
 }
-.cost-controls h3 { margin-right: auto; }
+.cost-controls h3 { margin-right: 4px; }
 .cost-controls select, .cost-list-heading select { max-width: 100%; font-size: 13px; }
 .cost-controls .comparison-segmented button { min-width: 46px; }
 .cost-context {
@@ -695,7 +704,6 @@ dialog.map-dialog::backdrop { background: rgb(18 30 42 / 50%); }
   .cost-context { gap: 8px; }
   .cost-context strong { display: block; margin-left: 0; }
   .cost-controls h3 { width: 100%; }
-  .cost-controls .comparison-segmented:last-child { margin-left: auto; }
 }
 @media (max-width: 768px) {
   .evaluation-map .map-container { height: min(51dvh, 55%); }
@@ -729,7 +737,7 @@ dialog.map-dialog::backdrop { background: rgb(18 30 42 / 50%); }
   .cost-controls h3 { display: none; }
   .cost-controls .comparison-segmented button { padding-inline: 6px; min-width: 38px; min-height: 36px; }
   .cost-controls select { min-height: 38px; font-size: 12px; max-width: 100%; padding-inline: 4px; }
-  .cost-controls .evaluation-cost-flow-year { min-width: 0; flex: 1 1 120px; }
+  .cost-controls .evaluation-cost-flow-year { min-width: 0; flex: 0 1 auto; }
   .cost-notes summary { font-size: 12px; }
   .cost-list-rows button { padding: 10px 3px; gap: 8px; }
   .cost-list-heading { gap: 6px; }
@@ -772,6 +780,12 @@ dialog.map-dialog::backdrop { background: rgb(18 30 42 / 50%); }
   .ev-search-results .ev-scopes { margin-block: 4px; }
   .ev-search-results .ev-money-row { padding-block: 6px; }
 }
+@media (max-width: 370px) {
+  .ev-period { gap: 4px; }
+  .ev-period select, .ev-period .comparison-segmented button { padding-inline: 3px; font-size: 12px; }
+  .evaluation-reader .evaluation-project-filters select { min-width: 0; padding-inline: 4px; }
+}
+
 @media (max-width: 345px) {
   .evaluation-reader .evaluation-filters label { font-size: 12px; }
 }
@@ -889,10 +903,11 @@ dialog.map-dialog::backdrop { background: rgb(18 30 42 / 50%); }
   flex-wrap: wrap;
   gap: 8px;
 }
-.ev-compare-tools form { justify-content: space-between; }
+.ev-compare-tools form { justify-content: flex-start; }
 .ev-compare-tools form .text-button { font-size: 12px; padding: 6px 8px; min-height: 36px; }
 .ev-compare-tools .ev-search-bar { flex: 1 1 280px; max-width: 520px; margin: 0; }
-.ev-compare-tools label { margin-left: auto; font-size: 13px; font-weight: var(--fw-medium); }
+.ev-theme-short { display: none; }
+.ev-compare-tools label { font-size: 13px; font-weight: var(--fw-medium); }
 .ev-compare-tools select {
   padding: 6px;
   border: 1px solid #aebed0;
@@ -1020,8 +1035,11 @@ dialog.map-dialog:has(> .ev-ticket-list) { width: min(680px, 100% - 1.5rem); hei
 @media (max-width: 768px) {
   .ev-compare-head { padding: 2px 12px; }
   .ev-compare-tools { padding: 10px 12px; }
-  .ev-compare-tools .ev-search-bar { flex-basis: 230px; }
-  .ev-compare-tools label { margin-left: 0; gap: 4px; font-size: 12px; }
+  .ev-compare-tools .ev-search-bar { flex-basis: 100%; max-width: none; }
+  .ev-compare-tools .ev-unit button { padding-inline: 8px; }
+  .ev-compare-tools .ev-year-label { display: none; }
+  .ev-compare-tools form { gap: 6px; }
+  .ev-compare-tools label { gap: 4px; font-size: 12px; }
   .ev-compare-tools form .text-button { padding-inline: 5px; }
   .ev-compare-tools .ev-examples { gap: 4px; }
   .ev-compare-tools select { min-height: 36px; }
@@ -1061,6 +1079,11 @@ dialog.map-dialog:has(> .ev-ticket-list) { width: min(680px, 100% - 1.5rem); hei
   .ev-compare-table[data-size="3"] .ev-ticket-options { font-size: 11.5px; gap: 3px; padding-inline: 4px; }
   .ev-compare-table[data-size="3"] button.ev-ticket-options { flex-wrap: wrap; }
   .ev-compare-table[data-size="3"] button.ev-ticket-options::after { display: none; }
+}
+@media (max-width: 370px) {
+  .ev-compare-tools .ev-unit button { padding-inline: 4px; }
+  .ev-compare-tools .ev-theme-long { display: none; }
+  .ev-compare-tools .ev-theme-short { display: inline; }
 }
 @media (max-width: 480px) {
   .ev-compare-table[data-size="3"] tr:has(.ev-large-amount) td > strong { min-height: 3.2em; }

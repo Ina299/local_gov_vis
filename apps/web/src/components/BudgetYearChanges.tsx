@@ -49,6 +49,6 @@ export function BudgetYearChanges({ budget, yearlyBudgets }: { budget: LocalGovB
       {rows.length === 0 && <p role="status">この年度の項目別内訳は収録されていません。</p>}
       <p className="attribution">増減額＝比較先−比較元。比較元が0円の場合は増減率を「—」と表示します。一方の年度にない項目は未収録として扱います。項目の名称・分類が変わった場合も自動で合算しません。</p>
     </>}
-    <p className="attribution">出典：Japan Dashboard 地方財政／デジタル庁・総務省（地方財政状況調査）。当初予算との比較ではありません。</p>
+    <p className="attribution">出典：総務省「地方財政状況調査」。各年度の決算額を比較しています。</p>
   </section>;
 }

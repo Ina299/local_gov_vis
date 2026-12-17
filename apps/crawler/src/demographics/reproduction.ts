@@ -2,7 +2,7 @@ import * as XLSX from 'xlsx';
 const FEMALE_BIRTH_SHARE = 100 / 205;
 export const AGE_TABLES: Record<number, string> = {
   2016:'000031429220', 2017:'000031598552', 2018:'000031736918', 2019:'000031843913', 2020:'000031971233',
-  2021:'000040306689', 2022:'000032224641', 2023:'000040306667', 2024:'000040306678', 2025:'000040306662',
+  2021:'000040306689', 2022:'000032224641', 2023:'000040306667', 2024:'000040306678', 2025:'000040306662', 2026:'000040479054',
 };
 export const FERTILITY_TABLE = '000040174881';
 
@@ -27,7 +27,7 @@ export async function loadReproductionData(fetchTable: (id: string) => Promise<B
   // Bound requests to one official table at a time.
   for (const [year, id] of Object.entries(AGE_TABLES)) ages.set(Number(year), parseFemaleAges(await fetchTable(id)));
   const byYear = new Map<number, Map<string, number>>();
-  for (let year = 2020; year <= 2024; year++) byYear.set(year, buildRegionalReproductionRates(ages.get(year-4)!, ages.get(year+1)!, rates));
+  for (let year = 2020; year <= 2025; year++) byYear.set(year, buildRegionalReproductionRates(ages.get(year-4)!, ages.get(year+1)!, rates));
   return { byYear, fertility, ages, rates };
 }
 /** 0～4歳から45～49歳までの日本人女性人口（5歳階級） */

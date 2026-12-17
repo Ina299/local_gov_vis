@@ -12,20 +12,20 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 # 依存関係インストール
 npm install
 
-# データ更新（一括・推奨）: 全インポートを正しい順序で実行し、最後に build:municipal-all → build:averages → verify:data を実行
+# データ更新（一括・推奨）: 全インポートを正しい順序で実行し、最後に build:municipal-all → build:averages → build:evaluation-coverage → verify:data を実行
 npm run -w @local-gov/crawler update:all
 
 # データ検証: enrichment（人口・安全・インフラ等）の欠落を検査。import系を単体実行した後は必ず確認すること
 npm run -w @local-gov/crawler verify:data
 
-# データ取得（個別実行。import:dashboard / import:municipal はベースJSONを再生成するため、
-# 後続インポーターの付与済みデータが消える。単体実行後は残りを順に再実行するか update:all を使う）
+# 既存の同じ団体・年度の付与データは保持される。決算更新後は全国地図・平均・事業評価を再生成する。
+npm run -w @local-gov/crawler build:evaluation-population # 年度内1月1日の住基人口
+npm run -w @local-gov/crawler import:finance          # 全団体の決算・財源・財政指標を一括取込（旧 import:funding も同じ処理）
 npm run -w @local-gov/crawler import:dashboard        # 都道府県
 npm run -w @local-gov/crawler import:municipal        # 市区町村（都道府県別JSON＋検索インデックス。読み仮名付与までチェーン）
 npm run -w @local-gov/crawler import:yomi             # 検索インデックスに読み仮名・ローマ字を付与（総務省コード表。単体でも実行可）
 npm run -w @local-gov/crawler build:municipal-all     # 全国市区町村ビュー用の結合データ（年度別分割 municipal-all/{年度}.json。import:municipal後に実行）
-npm run -w @local-gov/crawler import:demographics     # 人口統計（住基・面積調、2020〜2024年度の年度別）を既存JSONに付与＋municipal-all再生成
-npm run -w @local-gov/crawler import:funding          # 目的別歳出の充当一般財源等・性質別内訳（地方財政状況調査）を付与（収支図用）
+npm run -w @local-gov/crawler import:demographics     # 人口統計（住基・面積調、2020〜2025年度の年度別）を既存JSONに付与＋municipal-all再生成
 npm run -w @local-gov/crawler import:employment       # 就労・所得（課税状況調・国勢調査）を付与（実行後にbuild:municipal-all再実行）
 npm run -w @local-gov/crawler import:infrastructure   # インフラ（公共施設状況調: 道路・公園・公営住宅・下水道＋見える化DB: 水道管・病院＋メンテ年報: 橋梁点検）を付与＋municipal-all再生成
 npm run -w @local-gov/crawler import:safety           # 安全（警察庁 交通事故オープンデータの市区町村別集計・年度別）を付与＋municipal-all再生成
@@ -84,10 +84,10 @@ local_gov_crawler/
 
 ## Data Flow
 
-1. **Importer** (`import-dashboard.ts`) → デジタル庁 Japan Dashboard の地方財政CSV（総務省・地方財政状況調査の決算データ、2020〜2024年度）をダウンロード・変換 → `data/budgets/prefectures.json` と `apps/web/public/budgets.json`
+1. **Importer** (`finance/load.ts`) → 総務省「地方財政状況調査」・主要財政指標一覧・住民基本台帳人口を決算年度で照合し、2020〜2025年度の都道府県・市区町村決算を生成。詳細は [財政データの更新手順](docs/finance.md) を参照。
 2. **Web** → JSONデータ読み込み → GeoJSONと結合 → Leaflet地図で描画（年度・指標切替あり）
 
-データ利用時は出典記載が必須: 「Japan Dashboard 地方財政（都道府県ごと）／デジタル庁・総務省」（サイドバーに常時表示）。
+財政の出典には総務省「地方財政状況調査」「主要財政指標一覧」を表示する。自治体マスタの出典は Japan Dashboard 地方財政（デジタル庁・総務省）。
 旧Playwrightクローラー・PDF/VLM抽出は公式CSV移行により削除済み（履歴はgitに残っている）。
 
 ## Key Types

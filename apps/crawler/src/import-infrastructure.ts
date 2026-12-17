@@ -5,12 +5,12 @@
  * 1) 総務省「公共施設状況調経年比較表」https://www.soumu.go.jp/iken/shisetsu/index.html
  *    道路・公園・公営住宅・下水道。**年度別**で、調査は年度末時点のストックのため
  *    「予算年度Y ← 調査年度Y-1（＝年度Yの期首時点）」と1年ずらして対応させる。
- *    これで最新調査（令和5年度末）が2024年度に載り、全予算年度が埋まる。
+ *    2025年度は令和6年度末の値を使う。
  *    都道府県は自団体分＋県内市町村の計（下水道は市町村のみ）
  * 2) 内閣府「経済・財政と暮らしの指標『見える化』データベース」
  *    https://www5.cao.go.jp/keizai-shimon/kaigi/special/reform/mieruka/db_top/index.html
  *    水道管の経年化率（地方公営企業決算。水道事業体→市区町村の対応付け済み）と
- *    病院数・病床数（医療施設調査）。**年度別**の値としてfiscalYearごとに付与する。
+ *    病院数・病床数（医療施設調査）。2025年分は厚生労働省の調査から直接取得する。
  *    都道府県は病院・病床が県内市区町村の合算、経年化率は単純平均（参考値）
  * 3) 国交省「道路メンテナンス年報」橋梁点検結果（地方公共団体）
  *    https://www.mlit.go.jp/road/sisaku/yobohozen/yobohozen_maint_index.html
@@ -29,13 +29,14 @@ import * as XLSX from 'xlsx';
 import { parse } from 'csv-parse/sync';
 import type { LocalGovBudget, Infrastructure } from './types/budget.js';
 
-const MUNI_URL = 'https://www.soumu.go.jp/main_content/001068878.xlsx';
-const PREF_URL = 'https://www.soumu.go.jp/main_content/000641019.xlsx';
+import { readMinistryExcel } from './utils/estat.js';
+import { hospitalCounts2025 } from './utils/hospitals.js';
+
 /**
  * 経年比較表から取り込む調査年度（予算年度-1に対応。最新年度公表時に追加）。
- * 予算2020〜2024年度 ← 調査2019〜2023年度
+ * 決算2020〜2025年度 ← 調査2019〜2024年度
  */
-const SOUMU_YEARS = ['2019', '2020', '2021', '2022', '2023'];
+const SOUMU_YEARS = ['2019', '2020', '2021', '2022', '2023', '2024'];
 
 /** 見える化DBのダウンロードエンドポイントと項目コード（市区町村収録データ説明表より） */
 const MIERUKA_URL = 'https://wwwb.cao.go.jp/ittaikaikaku/mDownload/download_multi.php';
@@ -85,7 +86,7 @@ function parseMuni(buf: Buffer): {
   muni: Map<string, Map<string, Infrastructure>>;
   prefSums: Map<string, Map<string, Infrastructure>>;
 } {
-  const wb = XLSX.read(buf);
+  const wb = XLSX.read(buf, { dense: true, sheets: ['AFAHO14H1030'] });
   const rows: unknown[][] = XLSX.utils.sheet_to_json(wb.Sheets['AFAHO14H1030'], { header: 1 });
   const muni = new Map<string, Map<string, Infrastructure>>(SOUMU_YEARS.map((y) => [y, new Map()]));
   const prefSums = new Map<string, Map<string, Infrastructure>>(
@@ -175,9 +176,10 @@ async function fetchMieruka(code: string): Promise<Map<string, Map<number, numbe
     zipDirName: 'tmp',
   });
   for (const key of ['areaArr[]', 'prefArr[]', 'tokuchouArr[]']) body.append(key, '-1');
-  const res = await fetch(MIERUKA_URL, { method: 'POST', body });
+  const res = await fetch(MIERUKA_URL, { method: 'POST', body, signal: AbortSignal.timeout(30000) });
   if (!res.ok) throw new Error(`ダウンロード失敗: HTTP ${res.status} (見える化DB ${code})`);
   const text = (await res.text()).replace(/^﻿/, '');
+  if (text.trimStart().startsWith('<')) throw new Error('見える化DBがCSVの代わりにHTMLを返しました');
   const rows: string[][] = parse(text, { relax_column_count: true });
 
   // 10行目が年ヘッダー（[,,1975,1976,…]）、以降が[コード, 団体名, 値…]の行
@@ -318,7 +320,12 @@ function patchFile(
     const y = mierukaByYear.get(b.fiscalYear)?.get(b.code);
     const br = bridges.get(b.code);
     if (d || y || br) {
-      b.infrastructure = { ...d, ...y, ...br };
+      // 配布が停止した見える化DBの過去値は同じ年度・同じ団体でのみ維持する。
+      const existing: Infrastructure = {};
+      if (MIERUKA_YEARS.includes(b.fiscalYear)) {
+        for (const { field } of MIERUKA_ITEMS) existing[field] = b.infrastructure?.[field];
+      }
+      b.infrastructure = { ...d, ...existing, ...y, ...br };
       patched++;
     } else {
       delete b.infrastructure;
@@ -329,7 +336,7 @@ function patchFile(
 }
 
 async function main() {
-  const [muniBuf, prefBuf] = await Promise.all([fetchBuffer(MUNI_URL), fetchBuffer(PREF_URL)]);
+  const [muniBuf, prefBuf] = await Promise.all([readMinistryExcel('001068878'), readMinistryExcel('000641019')]);
   const { muni, prefSums } = parseMuni(muniBuf);
   const prefOwn = parsePref(prefBuf);
   const soumuByYear = new Map<string, Map<string, Infrastructure>>();
@@ -345,12 +352,22 @@ async function main() {
 
   const mierukaTables: Array<[keyof Infrastructure, Map<string, Map<number, number>>]> = [];
   for (const item of MIERUKA_ITEMS) {
-    const table = await fetchMieruka(item.code);
+    let table;
+    try {
+      table = await fetchMieruka(item.code);
+    } catch (error) {
+      console.warn('見える化DBを取得できないため同一年度の既存値を維持します', String(error));
+      break;
+    }
     if (table.size < 1500) throw new Error(`見える化DB ${item.code}: 件数不足 ${table.size}`);
     mierukaTables.push([item.field, table]);
     await sleep(1000);
   }
   const mierukaByYear = buildYearly(mierukaTables);
+  const municipalities = new Set(muni.get('2024')!.keys());
+  const hospitals = await hospitalCounts2025(municipalities);
+  mierukaByYear.set(2025, hospitals);
+  console.log(`医療施設調査 2025年: ${hospitals.size}団体`);
   for (const year of MIERUKA_YEARS) {
     console.log(`見える化DB ${year}年: ${mierukaByYear.get(year)!.size}団体`);
   }

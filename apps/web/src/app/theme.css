@@ -229,12 +229,12 @@ select {
   }
 }
 
-.year-select { width: 156px; flex: 0 0 156px; }
+.year-select { flex: 0 0 auto; }
 .year-select select {
-  width: 100%;
+  width: auto;
   font-variant-numeric: tabular-nums;
   min-height: 36px;
-  padding: 0 32px 0 var(--sp-2);
+  padding: 0 26px 0 var(--sp-2);
   border: 1px solid rgba(255, 255, 255, 0.28);
   border-radius: var(--radius-btn);
   background: transparent url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='M2 4l4 4 4-4' fill='none' stroke='%23ffffff' stroke-width='1.6'/%3E%3C/svg%3E") no-repeat right 10px center;
@@ -255,7 +255,7 @@ select {
   font-weight: var(--fw-medium);
   cursor: default;
   background-image: none;
-  padding-right: 32px;
+  padding-right: var(--sp-2);
 }
 
 /* ---------- 地図の上の部品 ---------- */

@@ -2,6 +2,7 @@
 import { readFile, writeFile, mkdir, readdir } from 'node:fs/promises';
 import { resolve, join } from 'node:path';
 import { createHash } from 'node:crypto';
+import { readStatFile } from './utils/estat.js';
 import { AGE_TABLES, FERTILITY_TABLE, loadReproductionData } from './demographics/reproduction';
 import type { LocalGovBudget } from './types/budget';
 const root = resolve(import.meta.dirname, '../../..');
@@ -13,8 +14,7 @@ const result = await loadReproductionData(async id => {
   let bytes: Buffer;
   try { bytes = await readFile(path); } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
-    const response = await fetch(url); if (!response.ok) throw new Error(`${response.status}: ${url}`);
-    bytes = Buffer.from(await response.arrayBuffer()); await writeFile(path, bytes);
+    bytes = await readStatFile(id, 'xlsx'); await writeFile(path, bytes);
   }
   sources.push({id,url,sha256:createHash('sha256').update(bytes).digest('hex')});
   console.log(`Loaded ${id}`); return bytes;

@@ -11,6 +11,7 @@ import type { LocalGovBudget } from '@/types/budget';
 import type { EvaluationDataset } from '@/types/evaluation';
 import { prepareNameSearch, type ProjectNameIndex } from './projectNameSearch';
 import { indexProjectAmounts, prepareProjectAmounts } from './projectAmounts';
+import { parsePopulations } from './projectUnits';
 import { comparisonProjects } from './projectComparison';
 
 /** Exercise the same reader against every checked-in release asset, not only synthetic fixtures. */
@@ -19,12 +20,21 @@ describe('local evaluation asset contract', () => {
     const root = new URL('../../public/', import.meta.url);
     const read = <T>(file: string): T => JSON.parse(readFileSync(new URL(file, root), 'utf8'));
     const areas = read<EvaluationAreaIndex>('evaluation-search/areas.json');
-    const years = new Set(read<LocalGovBudget[]>('budgets.json').map((b) => b.fiscalYear));
+    const prefectures = read<LocalGovBudget[]>('budgets.json');
+    const years = new Set(prefectures.map((b) => b.fiscalYear));
+    const populations = parsePopulations(read('evaluation-search/population.json'));
+    const { totals } = read<BudgetTotalsFile>('evaluation-budget-totals.json');
+    expect(years).toContain(2025);
+    expect(Object.values(populations[2025])).toHaveLength(1788);
+    expect(prefectures.filter((b) => b.fiscalYear === 2025).reduce((n, b) => n + b.population!, 0)).toBe(123_767_642);
     const summary = ({ code, name, prefecture, totalRevenue, totalExpenditure, fiscalYear }: LocalGovBudget) =>
       ({ code, name, prefecture, totalRevenue, totalExpenditure, fiscalYear });
     for (const year of Array.from(years)) {
       const source = read<LocalGovBudget[]>(`budgets/municipal-all/${year}.json`).sort((a, b) => a.code.localeCompare(b.code));
       expect(evaluationAreas(areas, year).map(summary), String(year)).toEqual(source.map(summary));
+      const annual = [...source, ...prefectures.filter((b) => b.fiscalYear === year)];
+      expect(Object.fromEntries(annual.map((b) => [b.code, b.population]))).toEqual(populations[year]);
+      expect(annual.filter((b) => totals[b.code]?.[String(year)] !== b.totalExpenditure)).toEqual([]);
     }
     expect(() => evaluationAreas(areas, 0)).toThrow();
   }, 30_000);

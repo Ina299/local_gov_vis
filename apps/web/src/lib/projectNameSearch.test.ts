@@ -56,6 +56,15 @@ describe('national project name search', () => {
     expect(matches!['01100'].total).toMatchObject({ yen: 100, title: '空き家改修', projects: 2 });
     expect(['01202', '01204', '01203', '01100'].sort((a, b) => rankProjects(matches!, a, b)))
       .toEqual(['01100', '01204', '01203', '01202']);
+    const unit = { scale: 'perCapita' as const, populations: {
+      2024: { '01100': 150, '01203': 1, '01204': 20 },
+      2025: { '01100': 1000, '01203': 10, '01204': 25 },
+    } };
+    const perCapita = projectSearchView(raw, true, {}, unit).matches!;
+    expect(['01202', '01204', '01203', '01100'].sort((a, b) => rankProjects(perCapita, a, b)))
+      .toEqual(['01204', '01100', '01203', '01202']);
+    expect(perCapita['01100'].figure?.value).toBe(100 / 150);
+    expect(projectSearchView(raw, true, { kind: 'budget' }, unit).matches!['01204'].figure?.value).toBe(80 / 25);
     expect(projectSearchView(raw, false, {}).period.year).toBe(2026);
     const budget = projectSearchView(raw, true, { kind: 'budget' }).matches!;
     expect(budget['01204'].total?.yen).toBe(80);

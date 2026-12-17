@@ -29,6 +29,7 @@ export const EXPENDITURE_COLORS: Record<string, string> = {
 export const REVENUE_COLORS: Record<string, string> = {
   地方税: '#2a78d6',
   地方交付税: '#1baf7a',
+  特別区財政調整交付金: '#158783',
   国庫支出金: '#eda100',
   都道府県支出金: '#eb6834',
   地方債: '#4a3aa7',

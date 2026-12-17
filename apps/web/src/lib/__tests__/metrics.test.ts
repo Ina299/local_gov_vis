@@ -116,7 +116,7 @@ describe('カテゴリ定義', () => {
     expect(metricCategory('fiscalIndex')).toBe('fiscal');
   });
 
-  it('歳入・歳出カテゴリのトグル順（商工費は都道府県のみ）', () => {
+  it('歳入・歳出カテゴリのトグル順（市区町村でも商工費を選べる）', () => {
     expect(categoryKeys('money')).toEqual([
       'expenditure',
       'expenditureEducation',
@@ -133,7 +133,7 @@ describe('カテゴリ定義', () => {
       'roadFundingChange',
       'roadFundingAnomaly',
     ]);
-    expect(metricDef('expenditureCommerce').prefOnly).toBe(true);
+    expect(metricDef('expenditureCommerce').prefOnly).toBeUndefined();
     expect(metricDef('expenditureEducation').prefOnly).toBeUndefined();
   });
 

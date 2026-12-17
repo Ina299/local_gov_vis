@@ -132,7 +132,7 @@ await writeFile(join(publicDir, 'evaluation-search/areas.json'), JSON.stringify(
 console.log(JSON.stringify(Object.fromEntries(COVERAGE_LEVELS.map((label, i) => [label, counts[i]])), null, 1));
 
 const sortedTotals = Object.fromEntries(Object.keys(totals).sort().map((code) => [code, totals[code]]));
-await writeFile(join(publicDir, 'evaluation-budget-totals.json'), JSON.stringify({ schemaVersion: 1, source: 'Japan Dashboard 地方財政（総務省 地方財政状況調査・決算）の歳出総額', totals: sortedTotals } satisfies BudgetTotalsFile) + '\n');
+await writeFile(join(publicDir, 'evaluation-budget-totals.json'), JSON.stringify({ schemaVersion: 1, source: '総務省「地方財政状況調査」決算収支の状況（表02）の歳出総額', totals: sortedTotals } satisfies BudgetTotalsFile) + '\n');
 console.log(`budget totals: ${Object.keys(totals).length}団体`);
 const measured = Object.values(municipalities).filter((e) => e.transparency);
 console.log(`事業別決算額の収録率: ${measured.length}団体（年度違いの参考値: ${measured.filter((e) => e.transparencyYear !== e.transparencyTotalYear).length}）`);

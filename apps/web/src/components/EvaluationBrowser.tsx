@@ -5,11 +5,14 @@ import { createEvaluationRequest, type EvaluationLoadState } from '@/lib/evaluat
 import { dataUrl } from '@/lib/paths';
 import type { CoverageEntry } from '@/lib/evaluationCoverage';
 import type { EvaluationPanel } from '@/lib/mapPanel';
-import { createEvidenceLoader, isPrefectureEvaluationCode, loadEvidenceIndex, type LoadedEvidence } from '@/lib/evaluationEvidenceLoader';
+import { createEvidenceLoader, isPrefectureEvaluationCode, type LoadedEvidence } from '@/lib/evaluationEvidenceLoader';
 import { sourceAcquisitionLabel, DISCOVERY_LABELS, EVALUATION_TYPE_LABELS, ROLE_LABELS, TEXT_LABELS, YEAR_LABELS, evidenceHref, findTextMatches, safeEvidenceUrl } from '@/lib/evaluationEvidence';
 import { formatEvaluationTimestamp } from '@/lib/evaluations';
 import type { DocumentText, DocumentTextContinuation, EvidenceIndex, EvidenceSource, IndexEntry, MunicipalityEvidence, OfficialLink } from '@/types/evaluationEvidence';
+import { readSelectedIndex, readSelectedSources } from '@/lib/evaluationSelection';
 import { MunicipalityEvaluations } from './EvaluationProjects';
+
+export { preloadEvaluation } from '@/lib/evaluationSelection';
 
 type Loader = ReturnType<typeof createEvidenceLoader>;
 const PAGE_SIZE = 24;
@@ -145,7 +148,7 @@ function MunicipalitySources({ entry, sourceId, loader, onSource }: {
   const [query, setQuery] = useState('');
   const [onlyText, setOnlyText] = useState(false);
   const [limit, setLimit] = useState(PAGE_SIZE);
-  useEffect(() => request.run((signal) => loader.loadMunicipality(entry, signal, retry > 0), setLoad), [entry, loader, request, retry]);
+  useEffect(() => request.run((signal) => readSelectedSources(entry, signal, retry > 0), setLoad), [entry, request, retry]);
   useEffect(() => setLimit(PAGE_SIZE), [query, onlyText]);
   const data = load.status === 'ready' ? load.value.data : null;
   const selectedSource = data?.sources.find((source) => source.id === sourceId);
@@ -199,7 +202,7 @@ function Sources({ code, source, onSource }: {
   const [loader] = useState(() => createEvidenceLoader());
   const [retry, setRetry] = useState(0);
   useEffect(() => createEvaluationRequest<EvidenceIndex>().run((signal) =>
-    loadEvidenceIndex(signal, fetch, isPrefectureEvaluationCode(code) ? 'prefecture' : 'municipal'), setLoad), [code, retry]);
+    readSelectedIndex(code, signal, retry > 0), setLoad), [code, retry]);
   if (load.status === 'loading') return <p role="status">資料の収録状況を読み込んでいます…</p>;
   if (load.status === 'error') return <Failure message={load.message} retry={() => setRetry((n) => n + 1)} />;
   const entry = load.value.municipalities.find((item) => item.municipalityCode === code);

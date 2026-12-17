@@ -1,3 +1,4 @@
+import type { MapScale } from '@/types/budget';
 import type { ProjectEvaluation } from '@/types/evaluation';
 import { flowProjectKey, type FlowKind } from './projectCostFlow';
 
@@ -161,7 +162,7 @@ export function amountOptions(groups: ProjectTotal[][], filter: AmountFilter = {
   return { kind, year, byKind, years };
 }
 
-export type AmountOptions = ReturnType<typeof amountOptions>;
+export type AmountOptions = ReturnType<typeof amountOptions> & { scale?: MapScale };
 
 export function totalFor(totals: ProjectTotal[] | undefined, filter: AmountFilter) {
   return totals?.find((t) => t.year === filter.year && t.kind === filter.kind);
@@ -182,6 +183,21 @@ export const AMOUNT_BANDS = [
   { color: '#909aaa', label: '金額未確認', short: '金額未確認' },
 ] as const;
 
-export function amountBand(yen: number | null | undefined) {
-  return AMOUNT_BANDS[yen == null ? 5 : yen === 0 ? 4 : yen < 1e6 ? 3 : yen < 1e7 ? 2 : yen < 1e8 ? 1 : 0];
+const PER_PERSON_BANDS = [
+  { ...AMOUNT_BANDS[0], label: '1万円以上', short: '1万円以上' },
+  { ...AMOUNT_BANDS[1], label: '1,000〜1万円未満', short: '千〜1万円' },
+  { ...AMOUNT_BANDS[2], label: '100〜1,000円未満', short: '百〜千円' },
+  { ...AMOUNT_BANDS[3], label: '0円超〜100円未満', short: '100円未満' },
+  AMOUNT_BANDS[4],
+  { ...AMOUNT_BANDS[5], label: '金額・人口未確認', short: '算出不可' },
+] as const;
+
+export function amountBands(scale: MapScale = 'total') {
+  return scale === 'perCapita' ? PER_PERSON_BANDS : AMOUNT_BANDS;
+}
+
+export function amountBand(value: number | null | undefined, scale: MapScale = 'total') {
+  const low = scale === 'perCapita' ? 100 : 1e6;
+  const index = value == null ? 5 : value === 0 ? 4 : value < low ? 3 : value < low * 10 ? 2 : value < low * 100 ? 1 : 0;
+  return amountBands(scale)[index];
 }

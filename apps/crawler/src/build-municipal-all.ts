@@ -35,7 +35,7 @@ const MAP_INDICATORS = new Set([
 const MAP_REVENUES = new Set(['地方税', '地方交付税', '国庫支出金']);
 
 /** 地図指標に使う歳出の款のみ残す */
-const MAP_EXPENDITURES = new Set(['教育費', '民生費', '衛生費', '土木費', '農林水産業費']);
+const MAP_EXPENDITURES = new Set(['教育費', '民生費', '衛生費', '土木費', '商工費', '農林水産業費']);
 
 function main() {
   const prefFiles = readdirSync(BUDGETS_DIR)

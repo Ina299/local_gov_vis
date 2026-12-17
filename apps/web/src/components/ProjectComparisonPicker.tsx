@@ -25,7 +25,7 @@ export function ProjectComparisonPicker({ codes, eligible, budgets, notice, onTo
   const [limit, setLimit] = useState(20);
   const size = codes.length;
   const candidates = Array.from(eligible).slice(0, limit);
-  const maximum = matches?.[candidates[0]]?.total?.yen ?? 0;
+  const maximum = matches?.[candidates[0]]?.figure?.value ?? 0;
   return <>
     <section className="ev-picks" aria-label="比較する自治体">
       <div className="ev-pick-head">

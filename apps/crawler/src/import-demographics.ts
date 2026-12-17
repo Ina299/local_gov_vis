@@ -1,6 +1,6 @@
 /**
  * 人口統計（人口密度・高齢化比率・外国人比率・出生・増減の元データ）を
- * 予算データのある全年度分（2020〜2024年度）取得し、生成済みの予算JSONに
+ * 予算データのある全年度分（2020〜2025年度）取得し、生成済みの予算JSONに
  * 年度別の demographics フィールドとして付与する。
  * あわせて、静的値になっていた都道府県の人口を市区町村マスタ人口の
  * 県別合算で年度別の値に置き換える。
@@ -17,7 +17,7 @@
  *   地域人口再生産率（RRR）:
  *     - 厚生労働省「平成30年～令和4年 人口動態保健所・市区町村別統計」
  *       （母の年齢階級別出生率・ベイズ推定値）
- *     - 総務省「住民基本台帳に基づく人口」2016〜2025年の日本人女性年齢階級別人口（年度YはY−4→Y＋1年）
+ *     - 総務省「住民基本台帳に基づく人口」2016〜2026年の日本人女性年齢階級別人口（年度YはY−4→Y＋1年）
  *     地域人口再生産率（廣嶋2011）の定義に従い、純再生産率の生存率を
  *     人口移動を含む年齢別累積残存率に置き換えて算出する。
  *     定義のレビュー: 丸山洋平（2023）「マクロ統計データの組み合わせによる
@@ -35,6 +35,7 @@ import { constants as cryptoConstants } from 'crypto';
 import * as XLSX from 'xlsx';
 import { parse } from 'csv-parse/sync';
 import type { LocalGovBudget, Demographics } from './types/budget.js';
+import { readStatFile } from './utils/estat.js';
 import { loadReproductionData } from './demographics/reproduction';
 
 /** e-Stat 住基4表のstatInfId。キーは対応する予算年度（値はその翌年1月1日時点の版） */
@@ -74,11 +75,14 @@ const JUKI_TABLES: Record<
     totalDynamics: '000040306653',
     foreignDynamics: '000040306688',
   },
+  2025: {
+    total: '000040479050',
+    foreign: '000040479058',
+    totalDynamics: '000040479049',
+    foreignDynamics: '000040479057',
+  },
 };
 
-// fileKind=0 はExcel
-const estatUrl = (statInfId: string) =>
-  `https://www.e-stat.go.jp/stat-search/file-download?statInfId=${statInfId}&fileKind=0`;
 // 国土地理院 面積調（令和6年1月以降の時点別面積を含むCSV, Shift_JIS）
 const MENCHO_URL = 'https://www.gsi.go.jp/KOKUJYOHO/MENCHO/backnumber/R8_04_mencho.csv';
 
@@ -95,18 +99,11 @@ interface AgePopulation {
   elderly: number | null; // 秘匿(X)を含む場合はnull
 }
 
-async function fetchBuffer(url: string): Promise<Buffer> {
-  console.log(`ダウンロード中: ${url}`);
-  const res = await fetch(url);
-  if (!res.ok) throw new Error(`ダウンロード失敗: HTTP ${res.status} (${url})`);
-  return Buffer.from(await res.arrayBuffer());
-}
-
 const estatBufferCache = new Map<string, Promise<Buffer>>();
 function fetchEstatBuffer(statInfId: string): Promise<Buffer> {
   const cached = estatBufferCache.get(statInfId);
   if (cached) return cached;
-  const request = fetchBuffer(estatUrl(statInfId));
+  const request = readStatFile(statInfId, 'xlsx');
   estatBufferCache.set(statInfId, request);
   return request;
 }

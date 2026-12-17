@@ -1,6 +1,6 @@
 # 地方自治体予算マップ
 
-日本の地方自治体（47都道府県・約1,700市区町村）の財政・人口データを地図上で可視化するWebアプリです。
+日本の地方自治体（47都道府県・1,741市区町村）の財政・人口データを地図上で可視化するWebアプリです。
 
 **🌐 デモ: https://ina299.github.io/local_gov_vis/**
 
@@ -8,7 +8,7 @@
 
 - **収支図**（中心機能）: 自治体を選ぶと「どの財源が、何に使われたか」をサンキー形式で表示。金額は住民1人あたりに換算し、全国中央値との差（中央値±、赤=多い・青=少ない）を併記。款・項・財源の各項目は行政用語のままホバー/タップで生活の言葉の解説が出る
 - **コロプレス地図**: 選択した指標の5分位で全国を塗り分け（Leaflet + 国土数値情報の行政区域境界）。初期表示は「歳出・一人当たり」
-- **指標カテゴリ**（ハンバーガーメニューで切替。2020〜2024年度）
+- **指標カテゴリ**（ハンバーガーメニューで切替。2020〜2025年度）
   - 歳入・歳出: 歳出（款別含む）・歳入・地方税・地方交付税・国庫支出金、総額／一人当たり切替
   - 人口: 人口・人口密度・高齢化比率・出生数・地域人口再生産率（RRR）・外国人比率・外国人出生割合・増減数（増減数はマイナス=赤／プラス=青の発散配色）
   - 財政指標: 財政力指数・経常収支比率・実質公債費比率・将来負担比率（財政力指数は低いほど濃い）
@@ -24,7 +24,9 @@
 
 ## 事務事業評価
 
-収支図の「事務事業評価」から、全国1,741自治体を名前・都道府県・コードで検索できます。初期表示はすべての自治体が対象です。選択した自治体の確認済み公式ページ・資料・取得テキストを読み込み、資料ごとの本文検索もできます。案内ページ・評価資料・関連資料を区別し、事務事業／施策／施設／教育点検などの評価区分も表示します。読めるテキストは数値の構造化が未対応でも閲覧できます。
+[事務事業評価の地図](https://ina299.github.io/local_gov_vis/evaluations/)で自治体を選ぶと、事業票や資料の一覧を先読みします。自治体名の下の「事業評価」から開けます。事業名で検索すると、同じ年度・区分の金額を「総額」と「1人当たり」で切り替え、2〜3団体の内訳を横に並べて確認できます。[2025年度の「防災」を人口当たりで比較](https://ina299.github.io/local_gov_vis/evaluations/?g=muni&project=防災&amountYear=2025&amountKind=actual&amountScale=perCapita&pick=20202,33202,14100&panel=compare&fy=2025&kind=actual)
+
+選択した自治体の確認済み公式ページ・資料・取得テキストを読み込み、資料ごとの本文検索もできます。案内ページ・評価資料・関連資料を区別し、事務事業／施策／施設／教育点検などの評価区分も表示します。読めるテキストは数値の構造化が未対応でも閲覧できます。
 
 従来の整理済み事業票は同じ自治体内の別表示として保持しています。全国一覧、原資料の取得、本文を読める範囲、整理済み事業票の範囲は別です。全自治体の評価資料・全事業・最新版の網羅を示しません。未発見や取得制約を未公開と判断せず、年度不明・抽出欠落・テキスト省略を明示し、財政マップの集計には混ぜません。
 
@@ -38,13 +40,14 @@ npm run -w @local-gov/crawler import:evaluations
 
 | データ | 出典 |
 |---|---|
-| 財政（決算・財政指標） | [Japan Dashboard 地方財政（都道府県ごと・市町村ごと）](https://www.digital.go.jp/resources/japandashboard/prefectural-finance)／デジタル庁・総務省（地方財政状況調査） |
+| 財政（決算・財政指標） | [地方財政状況調査](https://www.e-stat.go.jp/stat-search/files?toukei=00200251&tstat=000001077755)・[主要財政指標一覧](https://www.soumu.go.jp/iken/shihyo_ichiran.html)（総務省） |
+| 自治体名・コードの元データ | [Japan Dashboard 地方財政（都道府県）](https://www.digital.go.jp/resources/japandashboard/prefectural-finance)・[市区町村](https://www.digital.go.jp/resources/japandashboard/municipal-finance)（デジタル庁・総務省） |
 | 目的別歳出の財源内訳・性質別内訳（収支図） | [地方財政状況調査 調査表「歳出内訳及び財源内訳」](https://www.e-stat.go.jp/stat-search/files?toukei=00200251&tstat=000001077755)（総務省・e-Stat） |
 | 人口・出生・増減・外国人 | [住民基本台帳に基づく人口、人口動態及び世帯数](https://www.soumu.go.jp/main_sosiki/jichi_gyousei/daityo/jinkou_jinkoudoutai-setaisuu.html)（総務省・各年度） |
-| 地域人口再生産率（RRR） | [人口動態保健所・市区町村別統計](https://www.e-stat.go.jp/stat-search/files?stat_infid=000040174881)の年齢別出生率（厚生労働省、2018〜2022年）と住民基本台帳の日本人女性年齢階級別人口（総務省、2020・2025年）から、[丸山（2023）](https://doi.org/10.24454/jps.2301005)が整理する地域人口再生産率の定義で算出 |
+| 地域人口再生産率（RRR） | [人口動態保健所・市区町村別統計](https://www.e-stat.go.jp/stat-search/files?stat_infid=000040174881)の年齢別出生率（厚生労働省、2018〜2022年）と住民基本台帳の日本人女性年齢階級別人口（総務省、2016〜2026年）から、[丸山（2023）](https://doi.org/10.24454/jps.2301005)が整理する地域人口再生産率の定義で算出 |
 | 面積 | [全国都道府県市区町村別面積調](https://www.gsi.go.jp/KOKUJYOHO/MENCHO-title.htm)（国土地理院） |
 | 就労・所得 | 市町村税課税状況等の調（総務省）・国勢調査の産業別就業者数（総務省統計局） |
-| インフラ | 公共施設状況調（総務省）／内閣府「見える化DB」（水道管=地方公営企業決算・病院=医療施設調査）／道路メンテナンス年報の橋梁点検（国土交通省） |
+| インフラ | 公共施設状況調（総務省）／内閣府「見える化DB」（水道管・病院は2024年度まで）／[医療施設調査](https://www.e-stat.go.jp/stat-search/files?stat_infid=000040501271)（厚生労働省、2025年）／道路メンテナンス年報の橋梁点検（国土交通省） |
 | 交通事故 | 交通事故統計オープンデータ（警察庁・暦年） |
 | 犯罪統計 | 犯罪統計資料（警察庁・暦年。都道府県のみ） |
 | 行政区域境界 | 国土交通省 国土数値情報（行政区域）を [smartnews-smri/japan-topography](https://github.com/smartnews-smri/japan-topography) が1%簡略化したもの |
@@ -73,7 +76,18 @@ npm run -w @local-gov/crawler typecheck
 npm run -w @local-gov/crawler update:all
 ```
 
-> **注意**: `import:dashboard` / `import:municipal` を単体で再実行するとベースJSONが再生成され、人口統計・安全・インフラ等の付与済みデータが消えます。単体実行した場合は残りのインポートを順に再実行するか、`update:all` を使ってください。データの欠落は `npm run -w @local-gov/crawler verify:data` で検査できます。
+決算に限って更新する場合は、自治体マスタ `apps/web/public/search-index.json` を使って次の順に実行します。既存の人口統計や安全などの付与項目は同じ団体・年度で保持します。新年度に他の年次統計も追加するときは `update:all` を使用します。
+
+```bash
+npm run -w @local-gov/crawler build:evaluation-population
+npm run -w @local-gov/crawler import:finance
+npm run -w @local-gov/crawler build:municipal-all
+npm run -w @local-gov/crawler build:averages
+npm run -w @local-gov/crawler build:evaluation-coverage
+npm run -w @local-gov/crawler verify:data
+```
+
+[調査年度と決算年度、内訳の対応、照合方法](docs/finance.md)をまとめています。
 
 個別コマンドの一覧と実行順序は [CLAUDE.md](CLAUDE.md) を参照してください。
 

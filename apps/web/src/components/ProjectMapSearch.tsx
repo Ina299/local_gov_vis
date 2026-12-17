@@ -1,8 +1,8 @@
 'use client';
 
-import { useState } from 'react';
+import { useContext, useState } from 'react';
 import type { LocalGovBudget } from '@/types/budget';
-import { ProjectAmount, ProjectPeriod, type PeriodProps } from './ProjectAmount';
+import { ProjectAmount, ProjectPeriod, ProjectUnitContext, type PeriodProps } from './ProjectAmount';
 import { FLOW_KIND_LABEL } from '@/lib/projectCostFlow';
 import { rankProjects, searchSpellings, type ProjectMatches } from '@/lib/projectNameSearch';
 
@@ -25,6 +25,8 @@ interface Props extends ProjectSearchProps {
 function Results({ keyword, projectMatches, regions, municipal, loadingMap, onScope, onSelect, onRetrySearch,
   period, onPeriodChange, onStartComparison }: Props) {
   const [limit, setLimit] = useState(12);
+  const { populations } = useContext(ProjectUnitContext);
+  const waiting = period.scale === 'perCapita' && populations == null;
   if (projectMatches === null) return <p role="alert">事業名の索引を読み込めませんでした。
     <button className="text-button" type="button" onClick={onRetrySearch}>再試行</button>
   </p>;
@@ -35,8 +37,8 @@ function Results({ keyword, projectMatches, regions, municipal, loadingMap, onSc
   const prefectures = codes.length - cities;
   const hits = regions.filter((b) => projectMatches[b.code])
     .sort((a, b) => rankProjects(projectMatches, a.code, b.code));
-  const maximum = hits.length ? projectMatches[hits[0].code].total?.yen ?? 0 : 0;
-  const withAmount = hits.filter((b) => projectMatches[b.code].total?.yen != null).length;
+  const maximum = hits.length ? projectMatches[hits[0].code].figure?.value ?? 0 : 0;
+  const withAmount = hits.filter((b) => projectMatches[b.code].figure?.value != null).length;
 
   return <section className="ev-hits" aria-label={`「${keyword}」の事業名検索結果`}>
     {!!codes.length && <div className="ev-scopes" role="group" aria-label="検索結果の表示範囲">
@@ -48,9 +50,9 @@ function Results({ keyword, projectMatches, regions, municipal, loadingMap, onSc
       : '一致する事業名がありません。短い語や、スペースで区切った複数の語で検索してみてください。'}</p> : <>
       <ProjectPeriod period={period} onPeriodChange={onPeriodChange} />
       <div className="ev-amount-head">
-        <p className="ev-hit-summary" role="status">{withAmount
-          ? FLOW_KIND_LABEL[period.kind] + '順　' + withAmount + ' / ' + hits.length + '団体で確認'
-          : '金額未確認 ' + hits.length + '団体'}</p>
+        <p className="ev-hit-summary" role="status">{waiting ? `一致 ${hits.length}団体` : withAmount
+          ? (period.scale === 'perCapita' ? '1人当たり' : FLOW_KIND_LABEL[period.kind]) + '順　' + withAmount + ' / ' + hits.length + '団体で確認'
+          : (period.scale === 'perCapita' ? '算出不可 ' : '金額未確認 ') + hits.length + '団体'}</p>
         {hits.length >= 2 && <button type="button" className="text-button" onClick={onStartComparison}>選んで比較</button>}
       </div>
       {hits.slice(0, limit).map(({ code, name, prefecture }) =>
@@ -62,7 +64,8 @@ function Results({ keyword, projectMatches, regions, municipal, loadingMap, onSc
       {hits.length > limit && <button type="button" className="text-button" onClick={() => setLimit(limit + 12)}>続きを表示</button>}
     </>}
     {variants.length > 0 && <p className="ev-variants">表記揺れも検索　{variants.join(' ／ ')}</p>}
-    {!!withAmount && <p className="ev-hit-note">一致した事業で金額を確認できた分の合計です。同じ事業の同額の再掲は一度だけ数え、金額が食い違う事業は除外します。事業範囲や収録率は自治体ごとに異なります。</p>}
+    {!!withAmount && <p className="ev-hit-note">{period.scale === 'perCapita' && period.year &&
+      `1人当たりは${period.year + 1}年1月1日の住民基本台帳人口で算出しています。`}一致した事業で金額を確認できた分の合計です。同じ事業の同額の再掲は一度だけ数え、金額が食い違う事業は除外します。事業範囲や収録率は自治体ごとに異なります。</p>}
   </section>;
 }
 

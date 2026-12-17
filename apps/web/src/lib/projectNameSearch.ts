@@ -1,3 +1,4 @@
+import { projectFigure, type ProjectFigure, type ProjectUnit } from './projectUnits';
 import { fetchBoundedBytes } from './boundedFetch';
 import {
   amountOptions, byAmount, matchingAmounts, projectTotals, totalFor,
@@ -17,6 +18,7 @@ export interface ProjectMatch {
   title: string;
   totals?: ProjectTotal[];
   total?: ProjectTotal;
+  figure?: ProjectFigure;
 }
 export type ProjectMatches = Record<string, ProjectMatch>;
 
@@ -70,17 +72,20 @@ function validRow(row: AmountRow, count: number) {
 }
 
 /** 表示階層を混ぜずに年度を決め、同じ金額を地図・一覧・比較候補へ渡す。 */
-export function projectSearchView(raw: ProjectMatches | null | undefined, municipal: boolean, filter: AmountFilter) {
+export function projectSearchView(raw: ProjectMatches | null | undefined, municipal: boolean, filter: AmountFilter,
+  unit: ProjectUnit = { scale: 'total' }) {
   const entries = Object.entries(raw ?? {});
   const groups = entries.filter(([code]) => (code.length === 5) === municipal).map(([, hit]) => hit.totals ?? []);
-  const period = amountOptions(groups, filter);
-  const matches = raw && Object.fromEntries(entries.map(([code, hit]) =>
-    [code, { ...hit, total: totalFor(hit.totals, period) }]));
+  const period = { ...amountOptions(groups, filter), scale: unit.scale };
+  const matches = raw && Object.fromEntries(entries.map(([code, hit]) => {
+    const total = totalFor(hit.totals, period);
+    return [code, { ...hit, total, figure: projectFigure(total, code, unit) }];
+  }));
   return { matches, period };
 }
 
 export function rankProjects(matches: ProjectMatches, a: string, b: string) {
-  return byAmount(matches[a].total?.yen, matches[b].total?.yen) || a.localeCompare(b);
+  return byAmount(matches[a].figure?.value, matches[b].figure?.value) || a.localeCompare(b);
 }
 
 /** 初回の検索でだけ展開・正規化し、同じ索引で再検索できるようにする。 */

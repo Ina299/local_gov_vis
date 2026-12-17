@@ -368,7 +368,7 @@ export function IndicatorComparison({
       </section>
       <p className="comparison-note">
         相関は因果関係を意味しません。欠損値のある団体は集計から除外しています。
-        出典: Japan Dashboard 地方財政（都道府県ごと・市町村ごと）／デジタル庁・総務省
+        出典: 総務省「地方財政状況調査」「主要財政指標一覧」
       </p>
       {rankingOpen && (
         <CorrelationRankingModal
