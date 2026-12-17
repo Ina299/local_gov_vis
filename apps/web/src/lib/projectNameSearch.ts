@@ -1,12 +1,24 @@
 import { fetchBoundedBytes } from './boundedFetch';
+import {
+  amountOptions, byAmount, matchingAmounts, projectTotals, totalFor,
+  type AmountFilter, type AmountRow, type ProjectTotal,
+} from './projectAmounts';
 
 export interface ProjectNameIndex {
   schemaVersion: 1;
   /** 地図の自治体コードごとに、各年度の事業票と同じ順序で名前を保持する。 */
   names: Record<string, string[]>;
+  /** 同じファイルの事業名を位置で参照する。旧版の名前だけの索引も読める。 */
+  amounts?: Record<string, AmountRow[]>;
 }
 
-export type ProjectMatches = Record<string, { count: number; title: string }>;
+export interface ProjectMatch {
+  count: number;
+  title: string;
+  totals?: ProjectTotal[];
+  total?: ProjectTotal;
+}
+export type ProjectMatches = Record<string, ProjectMatch>;
 
 export interface ProjectSearchResult {
   query: string;
@@ -49,6 +61,28 @@ export function includesTerms(text: string, terms: (string | RegExp)[]) {
   return terms.every((term) => typeof term === 'string' ? text.includes(term) : term.test(text));
 }
 
+function validRow(row: AmountRow, count: number) {
+  if (!Array.isArray(row) || row.length !== 4) return false;
+  const [year, kind, yen, indices] = row;
+  return Number.isInteger(year) && year >= 1000 && year <= 9999 && (kind === 'actual' || kind === 'budget')
+    && (yen === null || (Number.isSafeInteger(yen) && yen >= 0))
+    && Array.isArray(indices) && indices.length > 0 && indices.every((i) => Number.isInteger(i) && i >= 0 && i < count);
+}
+
+/** 表示階層を混ぜずに年度を決め、同じ金額を地図・一覧・比較候補へ渡す。 */
+export function projectSearchView(raw: ProjectMatches | null | undefined, municipal: boolean, filter: AmountFilter) {
+  const entries = Object.entries(raw ?? {});
+  const groups = entries.filter(([code]) => (code.length === 5) === municipal).map(([, hit]) => hit.totals ?? []);
+  const period = amountOptions(groups, filter);
+  const matches = raw && Object.fromEntries(entries.map(([code, hit]) =>
+    [code, { ...hit, total: totalFor(hit.totals, period) }]));
+  return { matches, period };
+}
+
+export function rankProjects(matches: ProjectMatches, a: string, b: string) {
+  return byAmount(matches[a].total?.yen, matches[b].total?.yen) || a.localeCompare(b);
+}
+
 /** 初回の検索でだけ展開・正規化し、同じ索引で再検索できるようにする。 */
 export function prepareNameSearch(data: ProjectNameIndex) {
   if (data?.schemaVersion !== 1 || !data.names || Array.isArray(data.names) || !Object.keys(data.names).length) {
@@ -59,20 +93,25 @@ export function prepareNameSearch(data: ProjectNameIndex) {
         !names.every((name) => typeof name === 'string')) {
       throw new Error('事業名の索引に不正な項目があります。');
     }
-    return { code, names, normalized: names.map(normalizeSearch) };
+    const amounts = data.amounts?.[code];
+    if (data.amounts !== undefined && (!Array.isArray(amounts) || !amounts.every((row) => validRow(row, names.length)))) {
+      throw new Error('事業名の索引に不正な金額があります。');
+    }
+    return { code, names, normalized: names.map(normalizeSearch), amounts };
   });
   return (query: string) => {
     const matches: ProjectMatches = {};
     const terms = searchTerms(query);
     if (!terms.length) return matches;
-    for (const { code, names, normalized } of regions) {
-      let count = 0, title = '';
+    for (const { code, names, normalized, amounts } of regions) {
+      const indices = new Set<number>();
       for (let i = 0; i < normalized.length; i++) {
-        if (!includesTerms(normalized[i], terms)) continue;
-        if (!count) title = names[i];
-        count++;
+        if (includesTerms(normalized[i], terms)) indices.add(i);
       }
-      if (count) matches[code] = { count, title };
+      if (!indices.size) continue;
+      const hit: ProjectMatch = { count: indices.size, title: names[indices.values().next().value!] };
+      if (amounts) hit.totals = projectTotals(matchingAmounts(amounts, indices), names);
+      matches[code] = hit;
     }
     return matches;
   };

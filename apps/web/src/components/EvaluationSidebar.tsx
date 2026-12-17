@@ -11,13 +11,13 @@ import {
   RATE_BANDS, isReferenceRate, rateBand, municipalityCounts, matchesAvailability,
   type CoverageEntry, type EvaluationPreviews, type MunicipalityFilter,
 } from '@/lib/evaluationCoverage';
-import type { MapPanel } from '@/lib/mapPanel';
+import { evaluationPanel, type MapPanel } from '@/lib/mapPanel';
+import { RegionAction } from './RegionAction';
 import { ProjectMapSearch, type ProjectSearchProps } from './ProjectMapSearch';
 import { ProjectComparisonPicker, type ComparisonPickerProps } from './ProjectComparisonPicker';
 
 interface Props extends ProjectSearchProps {
   picker?: ComparisonPickerProps;
-  onStartComparison: () => void;
   region: LocalGovBudget | null;
   regions: LocalGovBudget[];
   scope: RegionScope;
@@ -193,6 +193,7 @@ export function EvaluationSidebar(props: Props) {
 
   if (props.picker) return <aside key="compare" className="sidebar ev-sidebar ev-pick-sidebar" aria-label="事務事業評価">
     <ProjectComparisonPicker {...props.picker} unit={scope.unit} keyword={props.keyword} matches={props.projectMatches}
+      period={props.period} onPeriodChange={props.onPeriodChange}
       onRetry={props.onRetrySearch} />
     {props.coverageError && <p className="ev-note" role="alert">地図の収録状況を読み込めませんでした。
       <button type="button" className="text-button" onClick={props.onRetryCoverage}>再試行</button></p>}
@@ -202,13 +203,14 @@ export function EvaluationSidebar(props: Props) {
   const label = coverageLabel(c);
   const preview = region && previews?.[region.code];
   const flow = preview?.flow;
-  const hasProjects = c?.level === 0 || c?.level === 1 || !!preview?.records;
+  const detail = evaluationPanel(c, preview);
   return <aside key={region?.code ?? scope.prefName ?? scope.kind} className="sidebar ev-sidebar" aria-label="事務事業評価">
     {props.coverageError && <p className="ev-note" role="alert">
       地図の収録状況を読み込めませんでした。<button type="button" className="text-button" onClick={props.onRetryCoverage}>再試行</button>
     </p>}
     {!region && !transparency && scope.kind !== 'municipal' &&
       <ProjectMapSearch key={props.keyword} keyword={props.keyword} projectMatches={props.projectMatches}
+        period={props.period} onPeriodChange={props.onPeriodChange} onStartComparison={props.onStartComparison}
         loadingMap={props.loadingMap} municipal={scope.kind === 'nationMuni'} regions={regions} onSelect={onSelect}
         onScope={props.onScope} onRetrySearch={props.onRetrySearch}
         onSearch={(query) => { setLevel(null); setStatus(''); props.onSearch(query); }} />}
@@ -222,15 +224,21 @@ export function EvaluationSidebar(props: Props) {
           </span></h3>
           <button type="button" className="text-button" onClick={() => onSelect(null)}>{props.keyword ? '検索結果に戻る' : '選択解除'}</button>
         </div>
+        <div className="budget-action-row">
+          <RegionAction action="flow" onClick={() => onPanelChange({ tab: 'flow' })} />
+          <RegionAction action="evaluation" subtitle={detail.tab === 'costs' ? '事業コスト' : detail.tab === 'projects' ? '事業票を検索' : '資料・本文'}
+            onClick={() => onPanelChange(detail)} />
+        </div>
+        {detail.tab !== 'sources' && <div className="card-head-actions ev-shortcuts">
+          {detail.tab === 'costs' && <button type="button" className="text-button" aria-haspopup="dialog"
+            onClick={() => onPanelChange({ tab: 'projects' })}>事業票を検索</button>}
+          <button type="button" className="text-button" aria-haspopup="dialog"
+            onClick={() => onPanelChange({ tab: 'sources' })}>資料・本文</button>
+          {(!props.keyword || props.projectMatches?.[region.code]) &&
+            <button type="button" className="text-button" onClick={props.onStartComparison}>比較に追加</button>}
+        </div>}
         {label && <p className="ev-status"><i style={{ background: COVERAGE_COLORS[label] }} />{label}</p>}
         {transparency && c && <RecordingRate entry={c} comparison={preview?.comparison} />}
-        <div className="ev-actions">
-          {(c?.level === 0 || flow) && <button className="ev-primary" type="button" onClick={() => onPanelChange({ tab: 'costs' })}>事業コストの流れ <span>›</span></button>}
-          {hasProjects && <button type="button" onClick={() => onPanelChange({ tab: 'projects' })}>事業票を検索</button>}
-          <button type="button" onClick={() => onPanelChange({ tab: 'sources' })}>資料・本文を見る</button>
-          {hasProjects && (!props.keyword || props.projectMatches?.[region.code]) &&
-            <button type="button" className="ev-add-comparison" onClick={props.onStartComparison}>＋ 比較に追加</button>}
-        </div>
       </section>
       {region.code.length === 2 && <WithinPrefecture region={region} coverage={props.coverage} onDrillDown={onDrillDown} />}
       {flow && <section className="budget-card ev-preview">
@@ -255,7 +263,6 @@ export function EvaluationSidebar(props: Props) {
         {!transparency && c?.transparencyYear && <RecordingRate entry={c} comparison={preview.comparison} />}
       </section>}
       <p className="ev-note">自治体の公開資料から確認できた範囲を掲載しています。未収録の事業や、本文を取得できていない資料があります。</p>
-      {region.expenditures.length > 0 && <button className="text-button" type="button" onClick={() => onPanelChange({ tab: 'flow' })}>{region.fiscalYear}年度の収支図を見る →</button>}
     </>}
     {failed && <p className="ev-note" role="alert">事業の要約を読み込めませんでした。
       <button className="text-button" type="button" onClick={() => setFailed(false)}>再試行</button></p>}

@@ -4,7 +4,7 @@
  * 入力: apps/web/public/evaluation-evidence/index.json（資料・テキスト）と evaluations-index.json＋整理済み事業票（構造化）。
  * 出力: apps/web/public/evaluation-coverage.json。評価資料・事業票を更新したら再実行する。
  * evaluation-map.json は地図の件数・代表年度の上位事業・決算額の比較用。
- * evaluation-search/names.json は全国検索用。金額・本文は自治体の個票から読む。
+ * evaluation-search/names.json は全国検索用の事業名と年度別金額。本文は自治体の個票から読む。
  * evaluation-search/areas.json は全国の市区町村表示用。財政指標などは含めない。
  * あわせて evaluation-budget-totals.json（年度別の歳出総額＝決算。事業コストの流れで「全体」として並べる）も作る。
  */
@@ -16,6 +16,7 @@ import type { EvaluationDataset } from '../../web/src/types/evaluation';
 import type { EvidenceIndex } from '../../web/src/types/evaluationEvidence';
 import type { EvaluationIndex } from '../../web/src/lib/evaluationLoader';
 import * as flowLib from '../../web/src/lib/projectCostFlow';
+import * as amountLib from '../../web/src/lib/projectAmounts';
 import * as coverageLib from '../../web/src/lib/evaluationCoverage';
 import type { BudgetTotalsFile, CoverageEntry, EvaluationAreaIndex, EvaluationCoverageFile, EvaluationPreviews } from '../../web/src/lib/evaluationCoverage';
 import { readdir } from 'node:fs/promises';
@@ -23,6 +24,7 @@ import { readdir } from 'node:fs/promises';
 // web 側は CommonJS として読み込まれるため、名前付き export は default 経由になることがある
 const interop = <T,>(m: T) => ((m as { default?: unknown }).default ?? m) as T;
 const { costFlowYears, defaultFlowYear } = interop(flowLib);
+const { indexProjectAmounts } = interop(amountLib);
 // 事業コストの流れ: 予算額の図を優先し、なければ決算額の図（画面の既定と同じ）
 const flowYearsOf = (projects: EvaluationDataset['projects']) => {
   const budget = costFlowYears(projects, 5, 'budget');
@@ -63,6 +65,7 @@ const withTransparency = (entry: CoverageEntry, projects: EvaluationDataset['pro
 const municipalities: EvaluationCoverageFile['municipalities'] = {};
 const previews: EvaluationPreviews = {};
 const names: Record<string, string[]> = {};
+const amounts: Record<string, amountLib.AmountRow[]> = {};
 const addRegion = async (entry: EvidenceIndex['municipalities'][number], code: string, datasetPath?: string) => {
   let level: number;
   let flowYear: number | undefined;
@@ -78,7 +81,10 @@ const addRegion = async (entry: EvidenceIndex['municipalities'][number], code: s
     projects = (await readJson<EvaluationDataset>(join(publicDir, datasetPath))).projects;
     preview.records = projects.length;
     // 同名の別年度分なども残し、自治体の検索結果と事業票の件数をそろえる。
-    if (projects.length) names[code] = projects.map((p) => p.projectName);
+    if (projects.length) {
+      names[code] = projects.map((p) => p.projectName);
+      amounts[code] = indexProjectAmounts(projects);
+    }
     const years = flowYearsOf(projects);
     flowYear = defaultFlowYear(years) ?? undefined;
     const year = years.find((y) => y.fiscalYear === flowYear);
@@ -121,7 +127,7 @@ const out: EvaluationCoverageFile = { schemaVersion: 1, evidenceSnapshotAt: evid
 await writeFile(join(publicDir, 'evaluation-coverage.json'), JSON.stringify(out) + '\n');
 await writeFile(join(publicDir, 'evaluation-map.json'), JSON.stringify(previews) + '\n');
 await mkdir(join(publicDir, 'evaluation-search'), { recursive: true });
-await writeFile(join(publicDir, 'evaluation-search/names.json'), JSON.stringify({ schemaVersion: 1, names }) + '\n');
+await writeFile(join(publicDir, 'evaluation-search/names.json'), JSON.stringify({ schemaVersion: 1, names, amounts }) + '\n');
 await writeFile(join(publicDir, 'evaluation-search/areas.json'), JSON.stringify(areas) + '\n');
 console.log(JSON.stringify(Object.fromEntries(COVERAGE_LEVELS.map((label, i) => [label, counts[i]])), null, 1));
 

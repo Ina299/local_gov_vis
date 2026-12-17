@@ -5,8 +5,11 @@ import dynamic from 'next/dynamic';
 import { Sidebar } from '@/components/Sidebar';
 import { EvaluationSidebar } from '@/components/EvaluationSidebar';
 import { useProjectNameSearch } from '@/components/useProjectNameSearch';
+import { projectSearchView } from '@/lib/projectNameSearch';
+import type { AmountFilter } from '@/lib/projectAmounts';
 import { useProjectComparison } from '@/components/useProjectComparison';
 import { MapDialog } from '@/components/MapDialog';
+import { MapProjectPeriod } from './ProjectAmount';
 import { SankeyModal } from '@/components/SankeyModal';
 import { SearchBox, type SearchEntry } from '@/components/SearchBox';
 import { MetricMenu } from '@/components/MetricMenu';
@@ -26,7 +29,10 @@ import {
 import { dataUrl } from '@/lib/paths';
 import { fetchJson } from '@/lib/fetchJson';
 import { loadEvaluationAreas, loadEvaluationCoverage, matchesAvailability, type CoverageEntry, type MunicipalityFilter } from '@/lib/evaluationCoverage';
-import { legacyMapCode, readMapPanel, writeMapPanel, type MapPanel, readProjectComparison, writeProjectComparison } from '@/lib/mapPanel';
+import {
+  legacyMapCode, readMapPanel, writeMapPanel, type MapPanel, readProjectComparison, writeProjectComparison,
+  readAmountFilter, writeAmountFilter,
+} from '@/lib/mapPanel';
 import { fetchTopoFeatures } from '@/lib/topo';
 import type { RegionScope } from '@/components/Sidebar';
 import type { LocalGovBudget, GeoFeature, MapScale } from '@/types/budget';
@@ -108,7 +114,10 @@ export default function Home({ initialView = 'map', initialMetric = 'expenditure
   const localFilter = view.level === 'municipal' && metricKey === 'evaluationCoverage' ? availability : null;
   const [keyword, setKeyword] = useState('');
   const projectQuery = view.level !== 'municipal' && metricKey === 'evaluationCoverage' ? keyword : '';
-  const { matches: projectMatches, retry: retryProjectSearch } = useProjectNameSearch(projectQuery);
+  const [amountFilter, setAmountFilter] = useState<AmountFilter>({});
+  const { matches: searchHits, retry: retryProjectSearch } = useProjectNameSearch(projectQuery);
+  const { matches: projectMatches, period } = useMemo(() =>
+    projectSearchView(searchHits, view.level === 'nationMuni', amountFilter), [searchHits, view.level, amountFilter]);
   useEffect(() => {
     if (!loadingDrilldown) {
       if (availability && !localFilter) setAvailability(null);
@@ -581,6 +590,7 @@ export default function Home({ initialView = 'map', initialMetric = 'expenditure
     setSelectedCode(null);
     setAvailability(null);
     setKeyword(query);
+    if (query !== projectQuery) setAmountFilter({});
     pushHistory.current = !!query && query !== projectQuery;
     // 全国検索は市区町村を最初に表示。再検索時は利用者が選んだ階層を保つ。
     if (query && !projectQuery && view.level !== 'nationMuni') enterNationMuni();
@@ -679,6 +689,7 @@ export default function Home({ initialView = 'map', initialMetric = 'expenditure
     const filter = drillPref && (available === 'costs' || available === 'projects') ? available : null;
     const nextPanel = muniSel || prefSel ? readMapPanel(params, window.location.hash) : null;
     setKeyword(drillPref ? '' : params.get('project')?.trim().slice(0, 100) ?? '');
+    setAmountFilter(readAmountFilter(params));
     restoreComparison(sel ? null : readProjectComparison(params, level !== 'nation', drillPref));
     pushHistory.current = false;
     cancelViewLoad();
@@ -741,7 +752,10 @@ export default function Home({ initialView = 'map', initialMetric = 'expenditure
       if (view.level === 'nationMuni') params.set('g', 'muni');
       if (view.level === 'municipal') params.set('v', view.prefCode);
       if (localFilter) params.set('available', localFilter);
-      if (projectQuery) params.set('project', projectQuery);
+      if (projectQuery) {
+        params.set('project', projectQuery);
+        writeAmountFilter(params, amountFilter);
+      }
       if (selectedCode) params.set('sel', selectedCode);
       if (panel && selectedCode) writeMapPanel(params, panel);
       if (projectComparison) writeProjectComparison(params, projectComparison);
@@ -769,6 +783,7 @@ export default function Home({ initialView = 'map', initialMetric = 'expenditure
     view,
     localFilter,
     projectQuery,
+    amountFilter,
     projectComparison,
     selectedCode,
     panel,
@@ -819,6 +834,11 @@ export default function Home({ initialView = 'map', initialMetric = 'expenditure
   // 検索結果の選択
   const handleSearchSelect = useCallback(
     (entry: SearchEntry) => {
+      // 検索結果にある同じ階層の団体は、地図の点や一覧と同じ事業票を開く。
+      if (projectQuery && projectMatches?.[entry.code] && (view.level === 'nationMuni') === !!entry.prefCode) {
+        handleSelectCode(entry.code);
+        return;
+      }
       cancelViewLoad();
       setPanel(null);
       if (!entry.prefCode) {
@@ -842,7 +862,7 @@ export default function Home({ initialView = 'map', initialMetric = 'expenditure
         drillDown(entry.prefCode, entry.code);
       }
     },
-    [view, cancelViewLoad, drillDown, focusOn]
+    [view, cancelViewLoad, drillDown, focusOn, projectQuery, projectMatches, handleSelectCode]
   );
 
   const localEvaluation = category === 'evaluation' && view.level === 'municipal';
@@ -983,7 +1003,7 @@ export default function Home({ initialView = 'map', initialMetric = 'expenditure
           onScaleChange={setScale}
           onGranularityChange={setGranularity}
         />
-      ) : <main className={category === 'evaluation' ? 'main evaluation-map' : 'main'}>
+      ) : <main className={category === 'evaluation' ? 'main evaluation-map' : 'main'} data-project-search={projectQuery ? '' : undefined}>
         <div className="map-container">
           <BudgetMap
             viewKey={viewKey}
@@ -1003,11 +1023,12 @@ export default function Home({ initialView = 'map', initialMetric = 'expenditure
             highlighted={category === 'evaluation' ? eligible ?? highlighted : null}
             projectQuery={projectQuery}
             projectMatches={projectMatches ?? undefined}
+            projectPeriod={period}
             onDrillDown={prefOnly ? undefined : drillDown}
             onBack={view.level === 'municipal' ? backToNation : undefined}
             focusTarget={focusTarget}
             borderFeatures={view.level === 'nationMuni' ? national?.features : undefined}
-            onShowFlow={() => openPanel({ tab: 'flow' })}
+            onPanelChange={openPanel}
           />
           <div className="map-options">
             <SearchBox
@@ -1103,13 +1124,28 @@ export default function Home({ initialView = 'map', initialMetric = 'expenditure
             onStartComparison={startComparison}
             picker={projectComparison && eligible ? {
               codes: projectComparison.codes, budgets: budgetsByCode, eligible, notice, onToggle: togglePick,
-              onOpen: () => { pushHistory.current = true; restoreComparison({ ...projectComparison, open: true }); },
+              onOpen: () => {
+                pushHistory.current = true;
+                const fromSearch = projectQuery && projectComparison.query === projectQuery;
+                restoreComparison({
+                  ...projectComparison, open: true,
+                  year: projectComparison.year ?? (fromSearch ? period.year : undefined),
+                  kind: projectComparison.kind ?? (fromSearch ? period.kind : undefined),
+                });
+              },
               onEnd: () => restoreComparison(null),
             } : undefined}
             coverage={coverage}
             available={localFilter}
             keyword={projectQuery}
             projectMatches={projectMatches}
+            period={period}
+            onPeriodChange={(filter) => {
+              setAmountFilter(filter);
+              if (projectComparison && projectComparison.query === projectQuery) {
+                restoreComparison({ ...projectComparison, year: undefined, kind: undefined });
+              }
+            }}
             onSearch={searchProjects}
             onRetrySearch={retryProjectSearch}
             onScope={setGranularity}
@@ -1151,10 +1187,12 @@ export default function Home({ initialView = 'map', initialMetric = 'expenditure
           </MapDialog>
         )}
         {panel && selectedRegion && (
-          <SankeyModal key={selectedRegion.code} budget={selectedRegion} yearlyBudgets={yearlyBudgets}
-            pendingBudget={pendingBudget} retryBudget={pendingBudget ? loadError?.retry : undefined}
-            panel={panel} onPanelChange={openPanel}
-            onClose={() => projectQuery ? handleSelectCode(null) : openPanel(null)} />
+          <MapProjectPeriod.Provider value={projectQuery ? period : undefined}>
+            <SankeyModal key={selectedRegion.code} budget={selectedRegion} yearlyBudgets={yearlyBudgets}
+              pendingBudget={pendingBudget} retryBudget={pendingBudget ? loadError?.retry : undefined}
+              panel={panel} onPanelChange={openPanel}
+              onClose={() => projectQuery ? handleSelectCode(null) : openPanel(null)} />
+          </MapProjectPeriod.Provider>
         )}
       </main>}
     </div>

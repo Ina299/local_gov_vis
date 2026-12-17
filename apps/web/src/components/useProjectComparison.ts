@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { matchesAvailability } from '@/lib/evaluationCoverage';
 import type { ProjectComparison } from '@/lib/mapPanel';
-import type { ProjectMatches } from '@/lib/projectNameSearch';
+import { rankProjects, type ProjectMatches } from '@/lib/projectNameSearch';
 import type { LocalGovBudget } from '@/types/budget';
 
 export function useProjectComparison({ enabled, loading, municipal, budgets, highlighted, keyword, matches }: {
@@ -27,7 +27,7 @@ export function useProjectComparison({ enabled, loading, municipal, budgets, hig
     if (!picking) return null;
     const candidates = Array.from(budgets.values()).filter((b) =>
       keyword ? matches?.[b.code] : matchesAvailability(b.evaluationCoverage, 'projects') && (!highlighted || highlighted.has(b.code)));
-    if (keyword && matches) candidates.sort((a, b) => matches[b.code].count - matches[a.code].count || a.code.localeCompare(b.code));
+    if (keyword && matches) candidates.sort((a, b) => rankProjects(matches, a.code, b.code));
     return new Set(candidates.map((b) => b.code));
   }, [picking, budgets, highlighted, keyword, matches]);
 

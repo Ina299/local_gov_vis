@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { EvaluationAmount, ProjectEvaluation } from '@/types/evaluation';
+import { prepareProjectAmounts } from './projectAmounts';
 import { comparisonAmounts, comparisonProjects, comparisonYears, sharedTopics } from './projectComparison';
 
 function amount(fiscalYear: number | null, amountYen: number | null, kind: EvaluationAmount['kind'] = 'actual') {
@@ -10,7 +11,11 @@ function record(projectName: string, evaluationYear: number, ...amounts: Evaluat
   return { projectName, evaluationYear, amounts } as ProjectEvaluation;
 }
 
-describe('comparing individual project sheets', () => {
+function totals(...ps: ProjectEvaluation[]) {
+  return prepareProjectAmounts(ps)(ps).totals;
+}
+
+describe('comparing project costs and individual sheets', () => {
   const a = record('空家対策', 2025, amount(2024, 0), amount(2023, 5), amount(2024, 70, 'budget'));
   const b = record('空き家対策', 2026, amount(2024, 1), amount(2025, 2), amount(2025, 22));
   const c = record('空家対策', 2024, amount(2023, 3), amount(2024, null), amount(2024, 9, 'personnel'));
@@ -18,18 +23,23 @@ describe('comparing individual project sheets', () => {
   it('uses the national name search without choosing unrelated records for a blank query', () => {
     expect(comparisonProjects([c, a, b], '空き家 対策')).toEqual([b, a, c]);
     expect(comparisonProjects([a, b], '　')).toEqual([]);
-    expect(sharedTopics([[a, record('学校給食費', 2022)], [b, record('学校給食', 2020)], [c]])).toEqual([
-      { topic: '空き家', counts: [1, 1, 1], count: 3 },
-      { topic: '学校給食', counts: [1, 1, 0], count: 2 },
-    ]);
+    const topics = sharedTopics([[a, record('学校給食費', 2022)], [b, record('学校給食', 2020)], [c]]);
+    expect(topics.map(({ topic, count }) => [topic, count])).toEqual([['空き家', 3], ['学校給食', 2]]);
+    expect(topics[0]).toMatchObject({ kind: 'actual', year: 2024, comparable: 2 });
+    expect(topics[0].amounts.map(({ total }) => total?.yen)).toEqual([0, 1, undefined]);
+    expect(topics[1].amounts.map(({ matched }) => matched)).toEqual([true, true, false]);
     expect(sharedTopics([[a], [record('防災', 2022)]])).toEqual([]);
   });
 
   it('counts distinct authorities and prefers the most recent shared actual year', () => {
-    expect(comparisonYears([a, b, c])).toEqual({ options: [2025, 2024, 2023], preferred: 2024 });
-    expect(comparisonYears([undefined, b, c]).preferred).toBe('all');
-    expect(comparisonYears([a, record('町', 2023, amount(2024, 5, 'budget'))]).preferred).toBe(2024);
-    expect(comparisonYears([record('村', 2024, amount(null, 12))])).toEqual({ options: [], preferred: 'all' });
+    expect(comparisonYears([totals(a), totals(b), totals(c)])).toEqual({ options: [2025, 2024, 2023], year: 2024, kind: 'actual' });
+    expect(comparisonYears([[], totals(b), totals(c)]).year).toBe('all');
+    expect(comparisonYears([totals(a), totals(record('町', 2023, amount(2024, 5, 'budget')))]))
+      .toMatchObject({ year: 2024, kind: 'budget' });
+    expect(comparisonYears([totals(record('村', 2024, amount(null, 12)))]))
+      .toEqual({ options: [], year: 'all', kind: 'actual' });
+    expect(comparisonYears([totals(a), totals(b)], 2021, 'budget'))
+      .toEqual({ options: [2025, 2024, 2023, 2021], year: 2021, kind: 'budget' });
   });
 
   it('keeps multiple figures, source years, actual zero and the budget distinct', () => {

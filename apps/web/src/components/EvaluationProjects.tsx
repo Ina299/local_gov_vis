@@ -1,12 +1,16 @@
 'use client';
 
-import { useDeferredValue, useEffect, useMemo, useState } from 'react';
+import { useContext, useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { createEvaluationRequest, loadEvaluationIndex, type EvaluationLoadState } from '@/lib/evaluationLoader';
-import { evaluationYearOptions, filterEvaluations, formatEvaluationTimestamp } from '@/lib/evaluations';
+import { evaluationYearOptions, filterEvaluations, formatEvaluationAmount, formatEvaluationTimestamp } from '@/lib/evaluations';
 import { isPrefectureEvaluationCode } from '@/lib/evaluationEvidenceLoader';
 import { loadProjectSheets, type LoadedProjects } from '@/lib/loadProjectSheets';
 import type { EvaluationPanel } from '@/lib/mapPanel';
-import type { EvaluationDataset } from '@/types/evaluation';
+import { prepareProjectAmounts, totalFor } from '@/lib/projectAmounts';
+import { FLOW_KIND_LABEL } from '@/lib/projectCostFlow';
+import { ProjectBreakdown } from './ProjectBreakdown';
+import { MapProjectPeriod } from './ProjectAmount';
+import type { EvaluationDataset, ProjectEvaluation } from '@/types/evaluation';
 import { CoverageSummary, ProjectCard } from './NormalizedEvaluationDetails';
 import { ProjectCostSankey } from './ProjectCostSankey';
 
@@ -50,9 +54,27 @@ function ProjectSearch({ dataset, code, name, search, active, onPanelChange }: {
   ), [dataset]);
   const evaluationYear = search.evaluationYear && evaluationYears.includes(search.evaluationYear) ? search.evaluationYear : '';
   const fiscalYear = search.fiscalYear && fiscalYears.includes(search.fiscalYear) ? search.fiscalYear : '';
-  const projects = useMemo(() => filterEvaluations(dataset.projects, {
+  const matches = useMemo(() => filterEvaluations(dataset.projects, {
     municipality: code, evaluationYear, fiscalYear, query: term, nameOnly: search.nameOnly,
   }), [dataset, code, evaluationYear, fiscalYear, term, search.nameOnly]);
+
+  const mapPeriod = useContext(MapProjectPeriod);
+  const [chosen, setChosen] = useState<ProjectEvaluation>();
+  const summarize = !!mapPeriod && search.nameOnly;
+  const measure = useMemo(() => summarize ? prepareProjectAmounts(dataset.projects) : null,
+    [dataset, summarize]);
+  const { total, items } = useMemo(() => {
+    if (!mapPeriod || !measure || !term.trim()) return { total: undefined, items: [] };
+    const summary = measure(matches);
+    return { total: totalFor(summary.totals, mapPeriod), items: summary.breakdown(mapPeriod) };
+  }, [mapPeriod, measure, term, matches]);
+  const contributions = useMemo(() => new Map(total ? items.map(({ project, yen }) =>
+    [project, { kind: total.kind, fiscalYear: total.year, amountYen: yen }] as const) : []), [items, total]);
+  const projects = useMemo(() => {
+    if (!items.length) return matches;
+    const selected = chosen && contributions.has(chosen) ? chosen : items[0].project;
+    return [selected, ...Array.from(contributions.keys()).filter((p) => p !== selected), ...matches.filter((p) => !contributions.has(p))];
+  }, [items, contributions, matches, chosen]);
 
   // 地図の再描画と共有 URL の更新は、入力が落ち着いてから一度だけ行う。
   useEffect(() => { setQuery(search.query ?? ''); }, [search.query]);
@@ -92,19 +114,32 @@ function ProjectSearch({ dataset, code, name, search, active, onPanelChange }: {
         目的・成果なども含める
       </button>
     </div>}
+    {mapPeriod?.year && search.nameOnly && term.trim() && <div className="ev-search-total">
+      <span>{mapPeriod.year}年度 {FLOW_KIND_LABEL[mapPeriod.kind]}合計</span>
+      {total?.yen != null ? <>
+        <strong>{formatEvaluationAmount(total.yen)}</strong>
+        <ProjectBreakdown items={items} total={total} onChoose={(project) => {
+          setChosen(project);
+          requestAnimationFrame(() => document.getElementById('evaluation-results-title')?.focus());
+        }} />
+      </> : <strong>金額未確認</strong>}
+      {!!total?.excluded && <small>金額不一致の{total.excluded}事業を除外</small>}
+    </div>}
     <CoverageSummary sources={dataset.sources} />
     <section aria-busy={query !== term} className="evaluation-results" aria-labelledby="evaluation-results-title">
       <div className="evaluation-section-heading">
-        <h3 id="evaluation-results-title">事業の年度別評価</h3>
+        <h3 id="evaluation-results-title" tabIndex={-1}>事業の年度別評価</h3>
         <p role="status">{projects.length.toLocaleString()}件{projects.length > visibleCount && `中 ${visibleCount}件を表示`}</p>
       </div>
-      <p className="evaluation-muted">取得資料から抽出した年度別の記録です。同じ事業・金額の再掲を含むため、単純合算はできません。</p>
+      <p className="evaluation-muted">{items.length
+        ? '合計に使った事業票を先に表示しています。同じ事業の同額の再掲は合計に一度だけ含めています。'
+        : '取得資料から抽出した年度別の記録です。同じ事業・金額の再掲を含むため、単純合算はできません。'}</p>
       {projects.length === 0 ? <div className="evaluation-state">
         <h4>{filtered ? '条件に一致する事業がありません' : '抽出済みの事業がありません'}</h4>
         <p>未取得・取得失敗・未対応の資料は検索結果に含まれません。取得状況と自治体の原資料も確認してください。</p>
         {filtered && <button type="button" className="evaluation-button" onClick={clearSearch}>検索語・年度をリセット</button>}
       </div> : <div className="evaluation-project-list">
-        {projects.slice(0, visibleCount).map((project) => <ProjectCard key={project.id} project={project} />)}
+        {projects.slice(0, visibleCount).map((project) => <ProjectCard key={project.id} project={project} selectedCost={contributions.get(project)} />)}
       </div>}
       {projects.length > visibleCount && <button type="button" className="evaluation-button evaluation-more"
         onClick={() => setVisibleCount((count) => count + PAGE_SIZE)}>

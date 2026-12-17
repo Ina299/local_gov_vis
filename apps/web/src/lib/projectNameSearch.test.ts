@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { prepareNameSearch, type ProjectNameIndex } from './projectNameSearch';
+import { prepareNameSearch, projectSearchView, rankProjects, type ProjectNameIndex } from './projectNameSearch';
 
 describe('national project name search', () => {
   const find = prepareNameSearch({ schemaVersion: 1, names: {
@@ -34,6 +34,42 @@ describe('national project name search', () => {
     expect(variants('ｺﾞﾐ処理(空き家)')['01202'].count).toBe(1);
     expect(variants('ゴミ処理.*')).toEqual({});
     expect(variants('空家[')).toEqual({});
+  });
+
+  it('ranks matching project sums, keeping all prefectures out of the municipal year selection', () => {
+    const find = prepareNameSearch({ schemaVersion: 1,
+      names: {
+        '01': ['空家'], '02': ['空家'], '01100': ['空家対策', '空家対策', '空き家改修', '給食'],
+        '01202': ['空家'], '01203': ['空家'], '01204': ['空家', '空家管理', '空家相談'],
+      },
+      amounts: {
+        '01': [[2026, 'actual', 1000, [0]]], '02': [[2026, 'actual', 500, [0]]],
+        '01100': [[2024, 'actual', 40, [0, 1]], [2024, 'actual', 60, [2]], [2024, 'actual', 999, [3]]],
+        '01202': [], '01203': [[2024, 'actual', 0, [0]]],
+        '01204': [[2024, 'actual', 20, [0]], [2025, 'budget', 80, [1]]],
+      },
+    });
+    const raw = find('空き家');
+    const { matches, period } = projectSearchView(raw, true, {});
+    expect(period).toMatchObject({ year: 2024, kind: 'actual' });
+    expect(period.byKind.actual.get(2024)).toBe(3);
+    expect(matches!['01100'].total).toMatchObject({ yen: 100, title: '空き家改修', projects: 2 });
+    expect(['01202', '01204', '01203', '01100'].sort((a, b) => rankProjects(matches!, a, b)))
+      .toEqual(['01100', '01204', '01203', '01202']);
+    expect(projectSearchView(raw, false, {}).period.year).toBe(2026);
+    const budget = projectSearchView(raw, true, { kind: 'budget' }).matches!;
+    expect(budget['01204'].total?.yen).toBe(80);
+    expect(budget['01100'].total).toBeUndefined();
+    expect(raw['01100'].total).toBeUndefined();
+  });
+
+  it('rejects malformed amounts, unknown kinds and references outside the local name array', () => {
+    for (const row of [[2024, 'actual', 30, [1]], [2024, 'actual', 10, []], [null, 'budget', 5, [0]],
+      [2024, 'other', 3, [0]], [2024, 'budget', -1, [0]], [2024, 'actual', '100', [0]], null]) {
+      expect(() => prepareNameSearch({
+        schemaVersion: 1, names: { '01': ['道路'] }, amounts: { '01': [row] },
+      } as unknown as ProjectNameIndex)).toThrow();
+    }
   });
 
   it('rejects unreadable, empty or malformed releases instead of reporting zero matches', () => {

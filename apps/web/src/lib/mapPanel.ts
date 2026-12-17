@@ -1,5 +1,6 @@
 import type { FlowKind } from './projectCostFlow';
-import type { CoverageEntry } from './evaluationCoverage';
+import type { AmountFilter } from './projectAmounts';
+import type { CoverageEntry, EvaluationPreview } from './evaluationCoverage';
 import { COST_FLOW_ANCHOR } from './evaluationCoverage';
 
 export interface ProjectComparison {
@@ -7,7 +8,23 @@ export interface ProjectComparison {
   open: boolean;
   query: string;
   year?: number | 'all';
+  kind?: FlowKind;
   records: Record<string, string>;
+}
+
+/** 地図の金額条件は、モーダルで選んだ個票や年度とは独立させる。 */
+export function readAmountFilter(params: URLSearchParams): AmountFilter {
+  const kind = params.get('amountKind');
+  const year = params.get('amountYear');
+  return {
+    kind: kind === 'budget' || kind === 'actual' ? kind : undefined,
+    year: year && /^[12]\d{3}$/.test(year) ? Number(year) : undefined,
+  };
+}
+
+export function writeAmountFilter(params: URLSearchParams, filter: AmountFilter) {
+  if (filter.kind) params.set('amountKind', filter.kind);
+  if (filter.year) params.set('amountYear', String(filter.year));
 }
 
 /** 比較中も地図の検索語（project）を保ち、比較画面の条件は別に持つ。 */
@@ -24,10 +41,12 @@ export function readProjectComparison(params: URLSearchParams, municipal: boolea
     if (id && id.length <= 256) records[code] = id;
   }
   const year = params.get('fy') ?? '';
+  const kind = params.get('kind');
   return {
     codes, open: codes.length >= 2 && params.get('panel') === 'compare',
     query: (params.get('theme') ?? params.get('project') ?? '').trim().slice(0, 100),
     year: year === 'all' ? 'all' : /^\d{4}$/.test(year) ? Number(year) : undefined,
+    kind: kind === 'actual' || kind === 'budget' ? kind : undefined,
     records,
   };
 }
@@ -38,6 +57,7 @@ export function writeProjectComparison(params: URLSearchParams, comparison: Proj
   if (open) params.set('panel', 'compare');
   if (query !== (params.get('project') ?? '')) params.set('theme', query);
   if (year) params.set('fy', String(year));
+  if (comparison.kind) params.set('kind', comparison.kind);
   for (const code of codes) if (records[code]) params.set(`sheet.${code}`, records[code]);
 }
 
@@ -50,9 +70,9 @@ export type MapPanel =
 
 export type EvaluationPanel = Exclude<MapPanel, { tab: 'flow' | 'changes' }>;
 
-export function evaluationPanel(coverage?: CoverageEntry): EvaluationPanel {
-  if (coverage?.level === 0) return { tab: 'costs' };
-  if (coverage?.level === 1) return { tab: 'projects' };
+export function evaluationPanel(coverage?: CoverageEntry, preview?: Pick<EvaluationPreview, 'records' | 'flow'> | null): EvaluationPanel {
+  if (coverage?.level === 0 || preview?.flow) return { tab: 'costs' };
+  if (coverage?.level === 1 || preview?.records) return { tab: 'projects' };
   return { tab: 'sources' };
 }
 

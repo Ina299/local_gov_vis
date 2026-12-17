@@ -10,6 +10,7 @@ import {
 import type { LocalGovBudget } from '@/types/budget';
 import type { EvaluationDataset } from '@/types/evaluation';
 import { prepareNameSearch, type ProjectNameIndex } from './projectNameSearch';
+import { indexProjectAmounts, prepareProjectAmounts } from './projectAmounts';
 import { comparisonProjects } from './projectComparison';
 
 /** Exercise the same reader against every checked-in release asset, not only synthetic fixtures. */
@@ -46,6 +47,7 @@ describe('local evaluation asset contract', () => {
     expect(Object.keys(previews)).toHaveLength(entries.length);
     expect(Object.keys(search.names)).toHaveLength(entries.filter((e) => e.primaryEvaluationRecords > 0).length);
     expect(Object.keys(find('給食費 無償化')).length).toBeGreaterThan(1);
+    expect(Object.keys(search.amounts ?? {}).sort()).toEqual(Object.keys(search.names).sort());
     const houses = find('空き家対策');
     expect(houses).toEqual(find('空家対策'));
     for (const entry of entries) {
@@ -58,10 +60,20 @@ describe('local evaluation asset contract', () => {
       if (!preview.records) continue;
       const { projects } = read<EvaluationDataset>(entry.datasetPath!);
       expect(search.names[code], code).toEqual(projects.map((p) => p.projectName));
+      expect(search.amounts?.[code], code).toEqual(indexProjectAmounts(projects));
       const matches = projects.filter((p) => /空き?家対策/.test(p.projectName));
       expect(houses[code]?.count ?? 0, code).toBe(matches.length);
       expect(comparisonProjects(projects, '空き家対策').map((p) => p.id).sort(), code)
         .toEqual(matches.map((p) => p.id).sort());
+      if (matches.length) {
+        const summary = prepareProjectAmounts(projects)(matches);
+        expect(houses[code].totals, code).toEqual(summary.totals);
+        for (const total of summary.totals) {
+          const items = summary.breakdown(total);
+          expect(items, code).toHaveLength(total.projects);
+          expect(items.reduce((sum, item) => sum + item.yen, 0), code).toBe(total.yen ?? 0);
+        }
+      }
       if (preview.comparison) {
         const { recorded, total } = preview.comparison;
         expect(total, code).toBe(totals[code][String(c.transparencyTotalYear)]);

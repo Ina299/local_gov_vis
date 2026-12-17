@@ -21,6 +21,7 @@ import { donutSegmentPath, EXPENDITURE_COLORS, REVENUE_COLORS } from '@/lib/donu
 import { BudgetDonut } from './BudgetDonut';
 import { TimeSeriesChart } from './TimeSeriesChart';
 import { BudgetComparisonModal } from './BudgetComparisonModal';
+import { RegionAction } from './RegionAction';
 
 /** 産業別就業者の構成比ドーナツグラフ＋凡例（全業種リストを上位5＋その他に畳んで表示） */
 function IndustryDonut({ industries: all }: { industries: Array<{ name: string; share: number }> }) {
@@ -544,55 +545,8 @@ export function Sidebar({
         {/* 予算の流れと自治体間比較への主要導線 */}
         {selectedRegion.expenditures.length > 0 && (
           <div className="budget-action-row">
-            <button className="flow-cta" onClick={onShowFlow}>
-              <svg
-                className="flow-cta-icon"
-                width="22"
-                height="22"
-                viewBox="0 0 20 20"
-                fill="none"
-                stroke="currentColor"
-                strokeLinecap="round"
-                aria-hidden="true"
-              >
-                <path d="M3 9 C 10 9, 10 4, 17 4" strokeWidth="2" opacity="0.55" />
-                <path d="M3 10.5 C 10 10.5, 10 10.5, 17 10.5" strokeWidth="3" />
-                <path d="M3 12 C 10 12, 10 16, 17 16" strokeWidth="2" opacity="0.55" />
-              </svg>
-              <span className="flow-cta-text">
-                <span className="flow-cta-title">収支図</span>
-                <span className="flow-cta-sub">お金の流れ</span>
-              </span>
-              <span className="flow-cta-chevron" aria-hidden="true">
-                ›
-              </span>
-            </button>
-            <button
-              className="flow-cta budget-compare-cta"
-              onClick={() => setBudgetComparisonOpen(true)}
-            >
-              <svg
-                className="flow-cta-icon"
-                width="22"
-                height="22"
-                viewBox="0 0 20 20"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                aria-hidden="true"
-              >
-                <path d="M3 5h7M3 9h11M3 13h5" />
-                <path d="M17 5h-4M17 9h-1M17 13h-6" opacity="0.55" />
-              </svg>
-              <span className="flow-cta-text">
-                <span className="flow-cta-title">予算比較</span>
-                <span className="flow-cta-sub">自治体どうし</span>
-              </span>
-              <span className="flow-cta-chevron" aria-hidden="true">
-                ›
-              </span>
-            </button>
+            <RegionAction action="flow" onClick={onShowFlow} />
+            <RegionAction action="comparison" onClick={() => setBudgetComparisonOpen(true)} />
           </div>
         )}
       </div>

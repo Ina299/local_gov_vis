@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { evaluationPanel, legacyMapCode, readMapPanel, writeMapPanel, readProjectComparison, writeProjectComparison, type MapPanel } from './mapPanel';
+import {
+  evaluationPanel, legacyMapCode, readMapPanel, writeMapPanel, readProjectComparison, writeProjectComparison,
+  readAmountFilter, writeAmountFilter, type MapPanel,
+} from './mapPanel';
 import { evaluationEntryHref } from './evaluationCoverage';
 import { evidenceHref } from './evaluationEvidence';
 
@@ -14,6 +17,22 @@ describe('project comparisons on the map', () => {
     expect(readProjectComparison(params, true)?.open).toBe(false);
     params.set('theme', '');
     expect(readProjectComparison(params, true)?.query).toBe('');
+  });
+
+  it('keeps the map amount filter independent of the comparison and the target year of an individual sheet', () => {
+    const params = new URLSearchParams({ project: '空き家対策' });
+    writeAmountFilter(params, { kind: 'budget', year: 2025 });
+    writeProjectComparison(params, {
+      codes: ['01543', '14100'], query: '防災', open: true, kind: 'actual', year: 2024, records: {},
+    });
+    expect(readProjectComparison(params, true)).toMatchObject({ query: '防災', year: 2024, kind: 'actual' });
+    expect(readAmountFilter(params)).toEqual({ year: 2025, kind: 'budget' });
+    expect(readAmountFilter(new URLSearchParams('amountYear=20&amountKind=fullCost'))).toEqual({});
+    const sheet = new URLSearchParams();
+    writeMapPanel(sheet, { tab: 'projects', fiscalYear: '2022' });
+    writeAmountFilter(sheet, { kind: 'actual', year: 2024 });
+    expect(readMapPanel(sheet)).toMatchObject({ tab: 'projects', fiscalYear: '2022' });
+    expect(readAmountFilter(sheet)).toEqual({ kind: 'actual', year: 2024 });
   });
 
   it('rejects invalid, duplicate, mixed, out-of-scope and excessive selections', () => {
@@ -50,6 +69,8 @@ describe('evaluation links on the map', () => {
     expect([0, 1, 2, 3, 4, 5].map((level) => evaluationPanel({ level }).tab))
       .toEqual(['costs', 'projects', 'sources', 'sources', 'sources', 'sources']);
     expect(evaluationPanel()).toEqual({ tab: 'sources' });
+    expect(evaluationPanel(undefined, { records: 3 })).toEqual({ tab: 'projects' });
+    expect(evaluationPanel(undefined, { records: 0 })).toEqual({ tab: 'sources' });
   });
 
   it('round-trips the map panel without dropping the selected municipality or layer', () => {

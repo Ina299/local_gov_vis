@@ -9,6 +9,9 @@ import { loadProjectSheets, type LoadedProjects } from '@/lib/loadProjectSheets'
 import { comparisonAmounts, comparisonProjects, comparisonYears, sharedTopics } from '@/lib/projectComparison';
 import { formatEvaluationAmount, formatEvaluationYear, safeEvaluationUrl } from '@/lib/evaluations';
 import { includesTerms, normalizeSearch, searchSpellings, searchTerms } from '@/lib/projectNameSearch';
+import { prepareProjectAmounts, totalFor, type AmountFilter } from '@/lib/projectAmounts';
+import { FLOW_KIND_LABEL, type FlowKind } from '@/lib/projectCostFlow';
+import { ProjectBreakdown } from './ProjectBreakdown';
 import { MapDialog } from './MapDialog';
 
 type Load = EvaluationLoadState<LoadedProjects>;
@@ -120,6 +123,16 @@ function Ticket({ name, load, choices, selected, onChoose }: {
   </>;
 }
 
+function TicketAmounts({ project }: { project: ProjectEvaluation }) {
+  const years = Array.from(new Set(project.amounts.map((a) => a.fiscalYear))).sort((a, b) => (b ?? 0) - (a ?? 0));
+  const figures = years.flatMap((year) => (['actual', 'budget'] as const).flatMap((kind) =>
+    comparisonAmounts(project, kind, year).map((a, i) => <p key={`${year}-${kind}-${i}`}>
+      <small>{formatEvaluationYear(year)} {kind === 'budget' && project.initialBudget ? '当初予算額' : FLOW_KIND_LABEL[kind]}</small>
+      {formatEvaluationAmount(a.amountYen)}
+    </p>)));
+  return figures.length ? <details><summary>この票の金額</summary>{figures}</details> : null;
+}
+
 function Ratings({ project }: { project: ProjectEvaluation }) {
   return project.ratings.length ? project.ratings.map((r, i) => <div className="ev-compare-rating" key={i}>
     <small>{r.kind === 'external' ? '外部評価' : '自己評価'} ・ {r.label}</small>
@@ -140,6 +153,20 @@ function Sources({ project }: { project: ProjectEvaluation }) {
   </>;
 }
 
+/** 幅の狭い比較列でも丸めずに表示し、数字の途中で折り返さない。 */
+function ComparisonAmount({ yen }: { yen: number }) {
+  const value = formatEvaluationAmount(yen);
+  if (yen < 1e8) return <strong>{value}</strong>;
+  const groups = [1e12, 1e8, 1e4, 1].map((unit, i) => {
+    const n = Math.floor(yen / unit) % 10000;
+    return n ? n + ['兆', '億', '万', ''][i] : '';
+  }).filter(Boolean);
+  return <strong className="ev-large-amount" title={value}>
+    <span>{value}</span>
+    <span>{groups.map((part, i) => <span key={i}>{part}{i === groups.length - 1 && '円'}</span>)}</span>
+  </strong>;
+}
+
 function Missing() {
   return <span className="ev-compare-missing">未取得</span>;
 }
@@ -158,16 +185,30 @@ export function ProjectComparisonView({ selection, budgets, onChange }: Props) {
     return load?.status === 'ready' ? load.value.shard?.dataset.projects ?? [] : [];
   }), [codes, loads]);
   const choices = useMemo(() => groups.map((ps) => comparisonProjects(ps, query)), [groups, query]);
-  const selected = choices.map((ps, i) => ps.find((p) => p.id === records[codes[i]]) ?? ps[0]);
-  const { preferred, options } = comparisonYears(selected);
-  const year = selection.year === 'all' || (selection.year && options.includes(selection.year)) ? selection.year : preferred;
-  const years: (number | null)[] = year === 'all' ? [...options] : [year];
-  if (year === 'all' && selected.some((p) => p?.amounts.some((a) => a.fiscalYear === null))) years.push(null);
-  const search = (text: string) => onChange({ ...selection, query: text.trim(), year: undefined, records: {} });
+  const measure = useMemo(() => groups.map(prepareProjectAmounts), [groups]);
+  const summaries = useMemo(() => choices.map((ps, i) => measure[i](ps)), [choices, measure]);
+  const { options, year, kind } = useMemo(() =>
+    comparisonYears(summaries.map((s) => s.totals), selection.year, selection.kind), [summaries, selection.year, selection.kind]);
+  const rows = useMemo(() => {
+    const kinds: FlowKind[] = kind === 'actual' ? ['actual', 'budget'] : ['budget', 'actual'];
+    const years = year === 'all' ? options : [year];
+    return years.flatMap((fy) => kinds.flatMap((type) => {
+      const filter = { year: fy, kind: type };
+      const cells = summaries.map((s) => ({ total: totalFor(s.totals, filter), items: s.breakdown(filter) }));
+      if (!cells.some((c) => c.total) && (year === 'all' || type !== kind)) return [];
+      const maximum = Math.max(...cells.map((c) => c.total?.yen ?? 0));
+      return [{ ...filter, cells, maximum }];
+    }));
+  }, [summaries, options, year, kind]);
+  const selected = choices.map((ps, i) => ps.find((p) => p.id === records[codes[i]])
+    ?? rows.find((r) => r.cells[i].items.length)?.cells[i].items[0].project ?? ps[0]);
+  const search = (text: string, period: AmountFilter = {}) =>
+    onChange({ ...selection, query: text.trim(), year: period.year, kind: period.kind, records: {} });
+  const choose = (code: string, id: string) => onChange({ ...selection, records: { ...records, [code]: id } });
   const variants = searchSpellings(query);
   const found = selected.filter(Boolean).length;
   const suggest = !loading && found < codes.length;
-  const suggestions = useMemo(() => suggest ? sharedTopics(groups) : [], [groups, suggest]);
+  const suggestions = useMemo(() => suggest ? sharedTopics(groups, measure) : [], [groups, suggest, measure]);
   const unverified = Object.values(loads).some((load) => load.status === 'ready' && load.value.shard?.integrity === 'sha256_unavailable');
   const name = (code: string) => budgets.get(code)?.name ?? code;
 
@@ -209,7 +250,7 @@ export function ProjectComparisonView({ selection, budgets, onChange }: Props) {
         {suggestions.map(({ topic }) => <button type="button" key={topic} onClick={() => search(topic)}>{topic}</button>)}
       </div>}
     </div>
-    <div className="sankey-body ev-compare-body" tabIndex={0} aria-label="事業の比較表">
+    <div key={query} className="sankey-body ev-compare-body" tabIndex={0} aria-label="事業の比較表">
       <table className="ev-compare-table" aria-label="事業費と評価内容" data-size={codes.length}>
         <thead><tr>
           <th scope="col">自治体</th>
@@ -219,39 +260,53 @@ export function ProjectComparisonView({ selection, budgets, onChange }: Props) {
         </tr></thead>
         <tbody>
           {!query ? <>
-            <tr><th scope="row">収録事業票</th>
-              {codes.map((code, i) => <td key={code}>
-                {groups[i].length ? <strong>{groups[i].length.toLocaleString()}件</strong> : '—'}
-              </td>)}
-            </tr>
             <tr><td className="ev-compare-guidance" colSpan={codes.length + 1}>
               {suggestions.length > 0 ? <><strong>共通のテーマから選ぶ</strong>
-                テーマを選ぶと、各団体の該当する事業票を比較できます。</> :
+                同じ年度・区分で金額を確認できた事業の合計です。テーマを選ぶと内訳と事業票を比較できます。</> :
                 '比較したい事業名を入力してください。複数の語はスペースで区切れます。'}
             </td></tr>
-            {suggestions.map(({ topic, counts }) => <tr className="ev-compare-topic" key={topic}>
-              <th scope="row"><button type="button" onClick={() => search(topic)}>{topic} <span aria-hidden="true">›</span></button></th>
-              {codes.map((code, i) => <td key={code}>{counts[i] ? counts[i].toLocaleString() + '件' : '該当なし'}</td>)}
+            {suggestions.map(({ topic, amounts, year: fy, kind: type }) => <tr className="ev-compare-topic" key={topic}>
+              <th scope="row"><button type="button" onClick={() => search(topic, { year: fy, kind: type })}>{topic} <span aria-hidden="true">›</span></button>
+                {fy && <small>{fy}年度 {FLOW_KIND_LABEL[type]}</small>}
+              </th>
+              {codes.map((code, i) => {
+                const { total, matched } = amounts[i];
+                return <td key={code}>{total?.yen != null ? <ComparisonAmount yen={total.yen} /> :
+                  <span className="ev-compare-missing">{matched ? '金額未確認' : '該当なし'}</span>}</td>;
+              })}
             </tr>)}
           </> : <>
-            <tr><th scope="row">事業票</th>{codes.map((code, i) => <td key={code}>
+            {found > 0 && rows.map(({ year: fy, kind: type, cells, maximum }) =>
+              <tr className={`ev-compare-${type}${type === kind ? ' ev-compare-primary' : ''}`} key={`${query}-${type}-${fy}`}>
+                <th scope="row">{FLOW_KIND_LABEL[type]}合計<small>{formatEvaluationYear(fy)}</small></th>
+                {codes.map((code, i) => {
+                  const { total, items } = cells[i];
+                  return <td key={code}>
+                    {total?.yen != null ? <>
+                      <ComparisonAmount yen={total.yen} />
+                      <span className="ev-total-bar" aria-hidden="true">
+                        <i style={{ width: (maximum ? total.yen / maximum * 100 : 0) + '%' }} />
+                      </span>
+                      <ProjectBreakdown items={items} total={total} onChoose={(p) => {
+                        choose(code, p.id);
+                        requestAnimationFrame(() => document.getElementById(`ev-ticket-${code}`)?.focus());
+                      }} />
+                    </> : <span className="ev-compare-missing">{selected[i] ? '金額未確認' : '—'}</span>}
+                    {!!total?.excluded && <small>金額不一致の{total.excluded}事業を除外</small>}
+                  </td>;
+                })}
+              </tr>)}
+            {found > 0 && <tr><td className="ev-compare-guidance" colSpan={codes.length + 1}>
+              {rows.length ? '事業名が一致し、金額を確認できた分だけを合計しました。未確認は0円と区別しています。'
+                : '年度と金額を確認できた事業がありません。'}
+              下の事業票を切り替えても合計は変わりません。
+            </td></tr>}
+            <tr><th scope="row">事業票の詳細</th>{codes.map((code, i) => <td key={code} tabIndex={-1} id={`ev-ticket-${code}`}>
               <Ticket load={loads[code]} name={name(code)} choices={choices[i]} selected={selected[i]}
-                onChoose={(id) => onChange({ ...selection, records: { ...records, [code]: id } })} />
+                onChoose={(id) => choose(code, id)} />
+              {selected[i] && <TicketAmounts project={selected[i]} />}
             </td>)}</tr>
             {found > 0 && <>
-              {(['actual', 'budget'] as const).map((kind) => (years.length ? years : [null]).map((y) => {
-                const amounts = selected.map((p) => p ? comparisonAmounts(p, kind, y) : []);
-                if (years.length > 1 && !amounts.some((a) => a.length)) return null;
-                return <tr className={`ev-compare-${kind}`} key={`${kind}-${y}`}>
-                  <th scope="row">{kind === 'actual' ? '決算額' : '予算額'}{years.length > 0 && <small>{formatEvaluationYear(y)}</small>}</th>
-                  {codes.map((code, i) => <td key={code}>
-                    {amounts[i].length ? amounts[i].map((a, j) => <strong key={j}>
-                      {kind === 'budget' && selected[i]?.initialBudget && <small>当初予算</small>}
-                      {formatEvaluationAmount(a.amountYen)}
-                    </strong>) : selected[i] ? <Missing /> : '—'}
-                  </td>)}
-                </tr>;
-              }))}
               {row('自治体の評価', (p) => <Ratings project={p} />)}
               {row('目的・内容', (p) => p.purpose || p.activities
                 ? <>{p.purpose && <p>{p.purpose}</p>}{p.activities && <p>{p.activities}</p>}</> : <Missing />)}
@@ -265,7 +320,7 @@ export function ProjectComparisonView({ selection, budgets, onChange }: Props) {
           </>}
         </tbody>
       </table>
-      {query && <p className="ev-compare-note">各団体の事業票を1件ずつ表示します。金額の年度と評価年度は別です。事業範囲や評価基準は自治体ごとに異なります。未取得は資料に記載がない場合も含み、0円を意味しません。</p>}
+      {query && <p className="ev-compare-note">同じ事業の同額の再掲は一度だけ計上します。金額の年度と評価年度は別です。事業範囲や収録率、評価基準は自治体ごとに異なります。</p>}
     </div>
   </>;
 }
