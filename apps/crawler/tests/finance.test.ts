@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { addTable, amount, statFiles, type Accounts } from '../src/finance/tables.js';
+import { buildFinance } from '../src/finance/accounts.js';
 import { verifyAccount, verifyFinanceFiles } from '../src/finance/verify.js';
 import type { LocalGovBudget } from '../src/types/budget.js';
 
@@ -52,6 +53,27 @@ test('札幌市の列ずれと二重集計を防ぎ、歳入・目的別・性�
     altered[field]![0].amount += 1000;
     assert.throws(() => verifyAccount(altered));
   }
+});
+
+test('歳出総額が変わらなくても、項の財源と性質の取り違えを検知する', () => {
+  // 表07の「総務管理費」にだけ誤った内訳を入れ、親の総務費を含む他のセルはすべて0とする。
+  const data: Accounts = new Map();
+  for (const table of [2, 4, 6, 7, 8, 9, 10, 11, 12, 13]) {
+    for (let row = 1; row <= 43; row++) data.set(table * 100 + row, Array(60).fill(0));
+  }
+  const build = () => buildFinance(data, 'municipal', 2021, '01100');
+  assert.equal(build().totalExpenditure, 0);
+  data.get(735)![3] = 1;
+  assert.throws(build, /総務管理費の財源内訳/);
+  data.get(735)![3] = 0;
+  data.get(701)![3] = 1;
+  assert.throws(build, /総務管理費の性質別内訳/);
+  data.get(701)![3] = 0;
+  data.get(1338)![2] = 1;
+  assert.throws(build, /表13の財源内訳/);
+
+  const city = budget('01100', 2021);
+  assert.equal(city.expenditures.find((e) => e.name === '総務費')!.generalFunds, 50_616_568_000);
 });
 
 test('2025年度の収支と東京23区の調整交付金を区別する', () => {

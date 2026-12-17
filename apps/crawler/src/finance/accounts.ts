@@ -86,6 +86,9 @@ function check(label: string, expected: number, actual: number) {
 function spending(data: Accounts, pref: boolean, total: number) {
   const rows = pref ? prefRows : muniRows;
   const byNature = NATURES.map(() => 0);
+  // 歳出合計の直後から一般財源等まで。市町村分には都道府県支出金もある。
+  const byFunding = new Array<number>(pref ? 9 : 10).fill(0);
+  const add = (sum: number, yen: number) => sum + yen;
   const expenditures = purposes(pref).map(({ table, name, category, column, parts }) => {
     const [totalRow, generalRow, ...natureRows] = rows[table];
     const columns = column ? [column] : parts!.flatMap(([, ...cols]) => cols);
@@ -93,13 +96,20 @@ function spending(data: Accounts, pref: boolean, total: number) {
       ? cols.reduce((n, c) => n + amount(data, table, row, c) * 1000, 0) : 0;
     const purpose = (label: string, cols: number[], top: boolean, children?: BudgetItem[]) => {
       const entry = item(label, value(totalRow, cols), children, category);
-      if (top) entry.generalFunds = value(generalRow, cols);
+      // 款ごとの合計が合っても、項どうしの誤った振り替えは相殺される。小さい項も個別に照合する。
+      const funding = Array.from({ length: generalRow - totalRow }, (_, i) => value(totalRow + 1 + i, cols));
+      const nature = natureRows.map((row) => value(row, cols));
+      check(label + 'の財源内訳', entry.amount, funding.reduce(add, 0));
+      check(label + 'の性質別内訳', entry.amount, nature.reduce(add, 0));
+      if (top) {
+        entry.generalFunds = funding[funding.length - 1];
+        funding.forEach((yen, i) => { byFunding[i] += yen; });
+        nature.forEach((yen, i) => { byNature[i] += yen; });
+      }
       if (top || entry.amount >= total * 0.01) {
-        const natures = natureRows.map((row, i) => {
-          const yen = value(row, cols);
-          if (top) byNature[i] += yen;
-          return { name: NATURES[i], share: entry.amount > 0 ? Math.round(yen * 100 / entry.amount) : 0 };
-        }).filter((n) => n.share >= 5).sort((a, b) => b.share - a.share).slice(0, 3);
+        const natures = nature.map((yen, i) => ({
+          name: NATURES[i], share: entry.amount > 0 ? Math.round(yen * 100 / entry.amount) : 0,
+        })).filter((n) => n.share >= 5).sort((a, b) => b.share - a.share).slice(0, 3);
         if (natures.length && entry.amount > 0) entry.natures = natures;
       }
       return entry;
@@ -111,8 +121,9 @@ function spending(data: Accounts, pref: boolean, total: number) {
   const natureValue = (row: number) => amount(data, 13, row, 1) * 1000;
   check('目的別歳出', total, sum(expenditures));
   check('表13の歳出合計', total, natureValue(totalRow));
-  check('充当一般財源等', amount(data, 13, totalRow, pref ? 10 : 11) * 1000,
-    expenditures.reduce((s, e) => s + e.generalFunds!, 0));
+  byFunding.forEach((yen, i) => {
+    check(`表13の財源内訳（第${i + 2}列）`, amount(data, 13, totalRow, i + 2) * 1000, yen);
+  });
   // 表07～12を性質ごとに合算し、独立した表13と各項目を突き合わせる。
   const nature = (i: number, children?: BudgetItem[]) => {
     const yen = natureValue(natureRows[i]);
