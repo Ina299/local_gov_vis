@@ -169,15 +169,16 @@ export function BudgetYearChanges({ budget, yearlyBudgets, options, onChange }: 
     {from === undefined && <p role="status">収録は{to}年度のみのため、増減は表示できません。</p>}
     <div className="year-change-scroll">
       <table className="year-change-table">
-        <caption>増減の大きい順。項目名を選ぶと上のグラフに表示します。</caption>
+        <caption>増減の大きい順。行のどこを選んでも、その項目の推移を上のグラフに表示します。</caption>
         <thead><tr>
           <th scope="col">項目</th><th scope="col">推移</th>
           {years.map(y => <th scope="col" key={y} className={y === from ? 'is-from' : y === to ? 'is-to' : 'is-other'}>{y}年度</th>)}
           <th scope="col">増減額</th><th scope="col">増減率</th>
         </tr></thead>
-        <tbody>{rows.map(row => <tr key={row.total ? '' : row.name} className={row === selected ? 'is-selected' : ''}>
+        <tbody>{rows.map(row => <tr key={row.total ? '' : row.name} className={row === selected ? 'is-selected' : ''}
+          onClick={() => focusRow(row)}>
           <th scope="row">
-            <button type="button" aria-pressed={selected === row} onClick={() => focusRow(row)}>{row.name}</button>
+            <button type="button" aria-pressed={selected === row}>{row.name}</button>
           </th>
           <td className="trend-spark-cell"><Sparkline row={row} years={years} unit={unit} /></td>
           {years.map((y, i) => <td key={y} title={exact(row.values[i], unit)}

@@ -2416,8 +2416,9 @@ a.text-button {
 .year-change-table :is(.is-from, .is-to) { background-color: rgb(42 120 214 / 5%); }
 .year-change-table thead :is(.is-from, .is-to) { color: var(--brand-text); font-weight: var(--fw-bold); }
 .year-change-table :is(.is-to, .trend-delta) { font-weight: var(--fw-bold); }
+.year-change-table tbody tr { cursor: pointer; }
 .year-change-table tbody tr.is-selected { background: var(--brand-tint); }
-.year-change-table tbody tr:not(.is-selected):hover { background: var(--surface); }
+.year-change-table tbody tr:not(.is-selected):is(:hover, :focus-within) { background: var(--surface); }
 .year-change-table button {
   min-height: 42px;
   width: 100%;
@@ -2428,7 +2429,7 @@ a.text-button {
   font-weight: var(--fw-medium);
   text-align: left;
 }
-.year-change-table button:hover { text-decoration: underline; }
+.year-change-table tbody tr:is(:hover, :focus-within) button { text-decoration: underline; }
 .year-change-table .is-selected button { font-weight: var(--fw-bold); }
 .trend-spark { width: 90px; height: 28px; display: block; margin: auto; color: #4479af; }
 .is-selected .trend-spark { color: var(--brand-text); }
@@ -2461,7 +2462,6 @@ a.text-button {
     align-items: center;
     padding: 6px;
     gap: 3px 0;
-    position: relative;
   }
   .year-change-table :is(th, td), .year-change-table th:first-child { padding: 0; }
   .year-change-table th:first-child { grid-area: name; white-space: normal; }
@@ -2473,7 +2473,6 @@ a.text-button {
   .year-change-table :is(.trend-rate, th:last-child) { grid-area: percent; }
   .year-change-table thead .is-from::after { content: ' →'; }
   .year-change-table button { min-height: 30px; }
-  .year-change-table button::after { content: ''; position: absolute; inset: 0; }
   .trend-spark { height: 24px; max-width: 100%; }
 }
 @container annual (width < 322px) {
