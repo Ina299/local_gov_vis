@@ -1,5 +1,5 @@
 import type { LocalGovBudget, MapScale } from '@/types/budget';
-import { formatAmount } from './format';
+import { formatAmount, formatCoverageRate } from './format';
 import { comparableRate, coverageLabel } from './evaluationCoverage';
 
 /** 地図で色分けする指標 */
@@ -898,7 +898,7 @@ export function formatMetricValue(value: number, key: MapMetricKey, scale?: MapS
     case 'index':
       return value.toFixed(2);
     case 'ratio':
-      if (key === 'evaluationTransparency' && value > 0 && value < 0.001) return '0.1%未満';
+      if (key === 'evaluationTransparency') return formatCoverageRate(value);
       return `${(value * 100).toFixed(1)}%`;
     case 'density':
       return `${Math.round(value).toLocaleString()}人/km²`;

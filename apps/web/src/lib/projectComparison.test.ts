@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { EvaluationAmount, ProjectEvaluation } from '@/types/evaluation';
 import { prepareProjectAmounts } from './projectAmounts';
-import { comparisonAmounts, comparisonProjects, comparisonYears, sharedTopics } from './projectComparison';
+import { comparisonAmounts, comparisonProjects, comparisonYears, costSegments, sharedTopics } from './projectComparison';
 
 function amount(fiscalYear: number | null, amountYen: number | null, kind: EvaluationAmount['kind'] = 'actual') {
   return { kind, fiscalYear, amountYen } as EvaluationAmount;
@@ -14,6 +14,22 @@ function record(projectName: string, evaluationYear: number, ...amounts: Evaluat
 function totals(...ps: ProjectEvaluation[]) {
   return prepareProjectAmounts(ps)(ps).totals;
 }
+
+describe('事業費の構成', () => {
+  const items = [650, 200, 75, 40, 35].map((yen, i) => ({ yen, project: record('防災' + i, 2026) }));
+  it('上位3事業の金額とその他で全体を表し、個票への参照を保つ', () => {
+    const parts = costSegments(items, 1000);
+    expect(parts.map(s => s.yen)).toEqual([650, 200, 75, 75]);
+    expect(parts[0]).toMatchObject({ project: items[0].project, label: '防災0', share: 0.65 });
+    expect(parts[3]).toEqual({ label: 'その他 2事業', yen: 75, share: .075 });
+    expect(parts.reduce((s, p) => s + p.share, 0)).toBeCloseTo(1);
+  });
+  it('0円だけのときに構成比を作らない', () => {
+    const zero = { ...items[1], yen: 0 };
+    expect(costSegments([zero], 0)).toEqual([]);
+    expect(costSegments([items[0], zero], 650).map(p => p.share)).toEqual([1]);
+  });
+});
 
 describe('comparing project costs and individual sheets', () => {
   const a = record('空家対策', 2025, amount(2024, 0), amount(2023, 5), amount(2024, 70, 'budget'));

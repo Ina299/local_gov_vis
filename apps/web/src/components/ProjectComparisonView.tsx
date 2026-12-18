@@ -6,13 +6,17 @@ import type { ProjectEvaluation } from '@/types/evaluation';
 import type { ProjectComparison } from '@/lib/mapPanel';
 import { createEvaluationRequest, loadEvaluationIndex, type EvaluationLoadState } from '@/lib/evaluationLoader';
 import { loadProjectSheets, type LoadedProjects } from '@/lib/loadProjectSheets';
-import { comparisonAmounts, comparisonProjects, comparisonYears, sharedTopics } from '@/lib/projectComparison';
+import { comparisonAmounts, comparisonProjects, comparisonYears, costSegments, sharedTopics } from '@/lib/projectComparison';
 import { formatEvaluationAmount, formatEvaluationYear, safeEvaluationUrl } from '@/lib/evaluations';
 import { includesTerms, normalizeSearch, searchSpellings, searchTerms } from '@/lib/projectNameSearch';
 import { needsAmountReview } from '@/lib/projectReview';
-import { prepareProjectAmounts, totalFor, type AmountFilter } from '@/lib/projectAmounts';
+import { formatAmount, formatShare } from '@/lib/format';
+import { projectAmountIndex, type ProjectAmountIndex } from '@/lib/projectAmountIndex';
+import { prepareHistory } from '@/lib/projectHistory';
+import { ProjectCostHistory } from './ProjectCostHistory';
+import { prepareProjectAmounts, totalFor, type AmountFilter, type ProjectAmountItem, type ProjectTotal } from '@/lib/projectAmounts';
 import { FLOW_KIND_LABEL, type FlowKind } from '@/lib/projectCostFlow';
-import { formatFigure, populationBasis, projectFigure, type ProjectFigure } from '@/lib/projectUnits';
+import { formatFigure, perPerson, populationBasis, projectFigure, type ProjectFigure } from '@/lib/projectUnits';
 import { ProjectUnitContext, ProjectUnitSwitch } from './ProjectAmount';
 import { ProjectBreakdown } from './ProjectBreakdown';
 import { MapDialog } from './MapDialog';
@@ -115,6 +119,7 @@ function Ticket({ name, load, choices, selected, onChoose }: {
       {selected.extractionStatus === 'partial' && <> <span className="ev-partial">一部抽出</span></>}
     </small>
     {selected.department && <small>{selected.department}</small>}
+    {selected.projectCode && <small>事業番号 {selected.projectCode}</small>}
     {selected.initialBudget && <small>{selected.initialBudget.account}・{selected.initialBudget.category}・{selected.initialBudget.item}</small>}
     {choices.length > PAGE_SIZE ? <TicketFinder name={name} selected={selected} choices={choices} onChoose={onChoose} />
       : choices.length > 1 && <label className="ev-ticket-options">
@@ -165,8 +170,7 @@ function Sources({ project }: { project: ProjectEvaluation }) {
 function ComparisonAmount({ yen, figure, year }: { yen: number; figure: ProjectFigure; year: number }) {
   if (figure.scale === 'perCapita') return <>
     <strong>{formatFigure(figure)}</strong>
-    <small>{formatEvaluationAmount(yen)}{figure.population && <> ÷ <span title={populationBasis(year, figure.population)}>
-      {figure.population.toLocaleString('ja-JP')}人</span></>}</small>
+    <small>{formatEvaluationAmount(yen)}{figure.population && <> <span title={populationBasis(year, figure.population)}>÷ {figure.population.toLocaleString('ja-JP')}人</span></>}</small>
   </>;
   const value = formatEvaluationAmount(yen);
   if (yen < 1e8) return <strong>{value}</strong>;
@@ -178,6 +182,69 @@ function ComparisonAmount({ yen, figure, year }: { yen: number; figure: ProjectF
     <span>{value}</span>
     <span>{groups.map((part, i) => <span key={i}>{part}{i === groups.length - 1 && '円'}</span>)}</span>
   </strong>;
+}
+
+/** 棒全体の長さは同じ年度・区分の最大値に対する比。色は自治体ごとの金額順位。 */
+function Composition({ items, total, figure, maximum, onChoose }: {
+  items: ProjectAmountItem[];
+  total: ProjectTotal;
+  figure: ProjectFigure;
+  maximum: number;
+  onChoose: (project: ProjectEvaluation) => void;
+}) {
+  const [active, setActive] = useState<number>();
+  const parts = costSegments(items, total.yen ?? 0);
+  const value = (yen: number) => figure.scale === 'total' ? formatAmount(yen)
+    : figure.population ? perPerson(yen / figure.population) : '';
+  return <>
+    {!!parts.length && <div className="ev-composition">
+      {figure.value !== null && maximum > 0 && <div className="ev-total-bar" aria-hidden="true">
+        <div style={{ width: 100 * figure.value / maximum + '%' }}>
+          {parts.map(({ share }, i) => <i key={i} data-part={i} style={{
+            width: 100 * share + '%', opacity: active == null || active === i ? 1 : .45,
+          }} />)}
+        </div>
+      </div>}
+      {parts.map(({ project, share, label, yen }, i) => {
+        const detail = <><span className="ev-part-label">{label}</span>
+          <span className="ev-part-value">{value(yen)} <b>{formatShare(share)}</b></span></>;
+        return project ? <button type="button" className="ev-part" data-part={i} key={project.id}
+          title={`${label}　${formatEvaluationAmount(yen)}`} onClick={() => onChoose(project)}
+          onPointerEnter={() => setActive(i)} onPointerLeave={() => setActive(undefined)}
+          onFocus={() => setActive(i)} onBlur={() => setActive(undefined)}>
+          {detail}
+        </button> : <div key="rest" className="ev-part" data-part={i}>{detail}</div>;
+      })}
+    </div>}
+    <ProjectBreakdown items={items} total={total} onChoose={onChoose} />
+  </>;
+}
+
+function HistoryLink({ projects, project, year, index }: {
+  index: ProjectAmountIndex;
+  projects: ProjectEvaluation[];
+  project: ProjectEvaluation;
+  year?: number;
+}) {
+  const [open, setOpen] = useState(false);
+  const forProject = useMemo(() => prepareHistory(projects, index), [projects, index]);
+  const history = forProject(project);
+  if (history.years.length < 2) return null;
+  const title = `${project.municipalityName}　${project.projectName}`;
+  return <>
+    <button className="text-button ev-history-link" type="button" onClick={() => setOpen(true)} aria-haspopup="dialog">
+      年度推移 ›
+    </button>
+    {open && <MapDialog label={title} onClose={() => setOpen(false)}>
+      <div className="modal-head ev-compare-head">
+        <h3>{title}</h3>
+        <button type="button" className="modal-close" aria-label="比較表に戻る" onClick={() => setOpen(false)}>×</button>
+      </div>
+      <div className="sankey-body">
+        <ProjectCostHistory history={history} initialYear={year} defaultOpen />
+      </div>
+    </MapDialog>}
+  </>;
 }
 
 function Missing() {
@@ -200,7 +267,8 @@ export function ProjectComparisonView({ selection, budgets, onChange }: Props) {
     return load?.status === 'ready' ? load.value.shard?.dataset.projects ?? [] : [];
   }), [codes, loads]);
   const choices = useMemo(() => groups.map((ps) => comparisonProjects(ps, query)), [groups, query]);
-  const measure = useMemo(() => groups.map(prepareProjectAmounts), [groups]);
+  const indices = useMemo(() => groups.map(projectAmountIndex), [groups]);
+  const measure = useMemo(() => groups.map((ps, i) => prepareProjectAmounts(ps, indices[i])), [groups, indices]);
   const summaries = useMemo(() => choices.map((ps, i) => measure[i](ps)), [choices, measure]);
   const { options, year, kind } = useMemo(() =>
     comparisonYears(summaries.map((s) => s.totals), selection.year, selection.kind), [summaries, selection.year, selection.kind]);
@@ -262,6 +330,7 @@ export function ProjectComparisonView({ selection, budgets, onChange }: Props) {
       </p>}
       {unverified && <p>このブラウザではSHA-256を検証できません。バイト数・自治体・件数と形式は確認済みです。</p>}
       {query && <p role="status">一致 {found} / {codes.length}団体
+        {found > 0 && rows.length > 0 && <span className="ev-rank-hint">棒の長さは合計額、色は各団体の金額順。割合は検索結果の合計に対する比率です。</span>}
         {variants.length > 0 && `　表記揺れも検索（${variants.join(' ／ ')}）`}
       </p>}
       {query && suggestions.length > 0 && <div className="ev-examples">
@@ -303,15 +372,12 @@ export function ProjectComparisonView({ selection, budgets, onChange }: Props) {
                   const { total, figure, items } = cells[i];
                   return <td key={code}>
                     {total?.yen != null ? <>
-                      <ComparisonAmount yen={total.yen} year={fy} figure={figure} />
-                      {figure.value !== null && <span className="ev-total-bar" aria-hidden="true">
-                        <i style={{ width: (maximum ? figure.value / maximum * 100 : 0) + '%' }} />
-                      </span>}
-                      <ProjectBreakdown items={items} total={total} onChoose={(p) => {
+                      <div className="ev-figure"><ComparisonAmount yen={total.yen} year={fy} figure={figure} /></div>
+                      <Composition items={items} total={total} figure={figure} maximum={maximum} onChoose={(p) => {
                         choose(code, p.id);
                         requestAnimationFrame(() => document.getElementById(`ev-ticket-${code}`)?.focus());
                       }} />
-                    </> : <span className="ev-compare-missing">{selected[i] ? '金額未確認' : '—'}</span>}
+                    </> : <span className="ev-figure ev-compare-missing">{selected[i] ? '金額未確認' : '—'}</span>}
                     {!!total?.review && <small className="ev-review">歳出総額を超える{total.review}事業を除外</small>}
                     {!!total?.excluded && <small>金額不一致の{total.excluded}事業を除外</small>}
                   </td>;
@@ -326,7 +392,10 @@ export function ProjectComparisonView({ selection, budgets, onChange }: Props) {
             <tr><th scope="row">事業票の詳細</th>{codes.map((code, i) => <td key={code} tabIndex={-1} id={`ev-ticket-${code}`}>
               <Ticket load={loads[code]} name={name(code)} choices={choices[i]} selected={selected[i]}
                 onChoose={(id) => choose(code, id)} />
-              {selected[i] && <TicketAmounts project={selected[i]} />}
+              {selected[i] && <>
+                <HistoryLink index={indices[i]} projects={groups[i]} project={selected[i]} year={year === 'all' ? undefined : year} />
+                <TicketAmounts project={selected[i]} />
+              </>}
             </td>)}</tr>
             {found > 0 && <>
               {row('自治体の評価', (p) => <Ratings project={p} />)}

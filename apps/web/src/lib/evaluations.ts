@@ -1,6 +1,7 @@
 import type {
   AcquisitionStatus,
   EvaluationDataset,
+  EvaluationEvidence,
   EvaluationSourceStatus,
   ProjectEvaluation,
 } from '@/types/evaluation';
@@ -106,6 +107,12 @@ export function formatEvaluationTimestamp(value: string | null): string {
 }
 
 /** Treat source links as untrusted data, even when rendered from a local static file. */
+/** 既存のページ指定やビューア固有のフラグメントを保ち、PDFで原典ページが確定した場合だけ移動する。 */
+export function evaluationDocumentUrl({ sourceUrl, format, page }: EvaluationEvidence) {
+  return format === 'pdf' && page != null && Number.isSafeInteger(page) && page > 0 && !sourceUrl.includes('#')
+    ? sourceUrl + '#page=' + page : sourceUrl;
+}
+
 export function safeEvaluationUrl(value: string): string | null {
   try {
     const url = new URL(value);

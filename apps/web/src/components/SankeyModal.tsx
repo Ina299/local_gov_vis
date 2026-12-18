@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { MapProjectPeriod } from './ProjectAmount';
 import type { LocalGovBudget } from '@/types/budget';
 import { formatAmount } from '@/lib/format';
 import dynamic from 'next/dynamic';
@@ -32,6 +33,7 @@ interface SankeyModalProps {
   panel: MapPanel;
   initialTrend: TrendOptions;
   fromFiscalMap: boolean;
+  transparency: boolean;
   onPanelChange: (panel: MapPanel) => void;
   budget: LocalGovBudget;
   yearlyBudgets: LocalGovBudget[];
@@ -41,7 +43,7 @@ interface SankeyModalProps {
 
 /** 歳入内訳 → 財源区分（一般・特定） → 歳出（款） → 歳出（項）の資金フロー図 */
 export function SankeyModal({
-  budget, yearlyBudgets, pendingBudget, retryBudget, panel, initialTrend, fromFiscalMap, onPanelChange, onClose,
+  budget, yearlyBudgets, pendingBudget, retryBudget, panel, initialTrend, fromFiscalMap, transparency, onPanelChange, onClose,
 }: SankeyModalProps) {
 
   const flowBudget = panel.tab === 'flow' && !pendingBudget ? budget : null;
@@ -166,6 +168,10 @@ export function SankeyModal({
   useEffect(() => {
     if (panel.tab === 'changes') lastChanges.current = panel;
   }, [panel]);
+  const mapPeriod = useContext(MapProjectPeriod);
+  const first = evaluationPanel(budget.evaluationCoverage, undefined, transparency);
+  const firstCosts = first.tab !== 'costs' ? undefined : mapPeriod?.year
+    ? { tab: 'costs' as const, kind: mapPeriod.kind, fiscalYear: mapPeriod.year } : first;
   const evaluation = isEvaluation ? panel as EvaluationPanel : lastEvaluation.current;
   useEffect(() => {
     if (evaluation) lastEvaluation.current = evaluation;
@@ -180,10 +186,9 @@ export function SankeyModal({
       onPanelChange(next === 'changes' ? lastChanges.current : { tab: 'flow' });
       return;
     }
-    const first = evaluationPanel(budget.evaluationCoverage);
     onPanelChange(evaluation ?? (fromFiscalMap && first.tab === 'costs'
       ? { tab: 'costs', kind: 'actual', fiscalYear: lastChanges.current.to ?? budget.fiscalYear }
-      : first));
+      : firstCosts ?? first));
   };
 
   return (
@@ -209,7 +214,7 @@ export function SankeyModal({
       </div>
       {evaluation && <div className="evaluation-reader" role="tabpanel" aria-labelledby="map-tab-evaluation" hidden={!isEvaluation}>
         <EvaluationBrowser visible={isEvaluation} code={budget.code} name={budget.name} coverage={budget.evaluationCoverage}
-          panel={evaluation} onPanelChange={onPanelChange} />
+          panel={evaluation} firstCosts={firstCosts} onPanelChange={onPanelChange} />
       </div>}
       {!isEvaluation && <div key={tab} className="sankey-body" role="tabpanel" aria-labelledby={`map-tab-${tab}`}>
       {pendingBudget ? retryBudget ? (

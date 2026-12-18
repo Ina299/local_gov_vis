@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { EvaluationEvidence, ProjectEvaluation } from '@/types/evaluation';
+import { prepareProjectAmounts } from './projectAmounts';
 import { budgetContext, costFlowLayout, costFlowYears, defaultFlowKind, defaultFlowYear, departmentGroup, FLOW, flowRecords } from './projectCostFlow';
 
 const ev: EvaluationEvidence = { sourceUrl: 'https://example.lg.jp/a.pdf', sourcePageUrl: 'https://example.lg.jp/a.pdf', format: 'pdf', fetchedAt: '2026-10-01T00:00:00Z',
@@ -69,6 +70,41 @@ describe('project cost flow', () => {
     const [year] = costFlowYears(projects, 1);
     expect(year.projects[0].recordIds).toEqual([reprint.id, selected.id]);
     expect(flowRecords(projects, year.projects[0], 2019)).toEqual({ records: [selected, reprint], related: [older] });
+    const differentCode = { ...older, projectCode: '202', id: 'another' };
+    expect(flowRecords([...projects, differentCode], year.projects[0], 2019).related).toEqual([older]);
+  });
+
+  it('keeps separate project numbers in a cycle, but counts a renamed department reprint only once', () => {
+    const a = { ...record('処理', '衛生課', [['actual', 2025, 100]]), projectCode: '84' };
+    const b = { ...record('処理', '衛生課', [['actual', 2025, 80]]), projectCode: '85' };
+    const c = { ...record('処理', '旧所管', [['actual', 2025, 100]]), evaluationYear: 2025 };
+    const d = record('講師', null, [['actual', 2025, 0], ['actual', 2025, 200]]);
+    const projects = [a, b, c, d];
+    const [year] = costFlowYears(projects, 1);
+    const summary = prepareProjectAmounts(projects)(projects);
+    expect(year.total).toBe(180);
+    expect(summary.totals[0].yen).toBe(year.total);
+    expect(year.ambiguous).toBe(1);
+    expect(year.projects.map(p => p.name)).toEqual(['処理（84）', '処理（85）']);
+    expect(year.projects.map(p => p.key)).toEqual(Array.from(new Set(year.projects.map(p => p.key))));
+    expect(summary.breakdown({ year: 2025, kind: 'actual' }).map(p => p.label)).toEqual(['処理（84）', '処理（85）']);
+    expect(flowRecords(projects, year.projects[0], 2025)).toEqual({ records: [a, c], related: [] });
+    expect(flowRecords(projects, year.projects[1], 2025)).toEqual({ records: [b], related: [] });
+  });
+
+  it('connects the total directly to ranked projects when half the amount has no department', () => {
+    const projects = [record('A', null, [['actual', 2025, 100]]),
+      record('B', '教育部', [['actual', 2025, 55]]), record('C', '子ども課', [['actual', 2025, 45]])];
+    const [year] = costFlowYears(projects, 1);
+    const { nodes, ribbons, direct } = costFlowLayout(year, 1, 1);
+    expect(direct).toBe(true);
+    expect(nodes.map(n => [n.column, n.amount])).toEqual([[0, 200], [2, 100], [2, 100]]);
+    expect(nodes[2].members?.map(p => p.name)).toEqual(['B', 'C']);
+    expect(ribbons.map(r => r.from)).toEqual(['root', 'root']);
+    expect(ribbons.reduce((sum, r) => sum + r.h, 0)).toBeCloseTo(nodes[0].h);
+    expect(costFlowLayout(year, 1, 1, '款').direct).toBe(false);
+    const known = costFlowYears([...projects, record('D', '総務課', [['actual', 2025, 1]])], 1);
+    expect(costFlowLayout(known[0]).direct).toBe(false);
   });
 
   it('uses the budget account and item for same-named initial budget rows', () => {
@@ -114,6 +150,27 @@ describe('project cost flow', () => {
     }
     expect(nodes.filter((n) => n.column === 2).flatMap((n) => n.members ?? [n.project!])
       .map((p) => p.key).sort()).toEqual(year.projects.map((p) => p.key).sort());
+  });
+
+  it('スマホの図で集約した部局も一覧で選べて、タップ領域は重ならない', () => {
+    const projects = Array.from({ length: 32 }, (_, i) =>
+      record(`項目${i}`, `第${i % 12}部`, [['actual', 2025, i === 0 ? 1e9 : 500 - i]]));
+    const [year] = costFlowYears(projects);
+    const { filters, nodes, row } = costFlowLayout(year, 5, 8, '部局', true);
+    expect(row).toBeGreaterThanOrEqual(44);
+    expect(filters).toHaveLength(12);
+    expect(filters.reduce((sum, g) => sum + g.amount, 0)).toBe(year.total);
+    expect(nodes.filter(n => n.column === 1)).toHaveLength(6);
+    expect(nodes.filter(n => n.project)).toHaveLength(8);
+    for (const column of [1, 2]) {
+      let bottom = 0;
+      for (const n of nodes.filter(node => node.column === column)) {
+        const center = n.y + n.h / 2;
+        const half = Math.max(row, n.h) / 2;
+        expect(center - half).toBeGreaterThanOrEqual(bottom - 1e-6);
+        bottom = center + half;
+      }
+    }
   });
 
   it('keeps every amount: root equals departments equals the right column, and ribbons conserve flow', () => {

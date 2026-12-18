@@ -2,7 +2,7 @@
 
 import { useContext, useState } from 'react';
 import type { ProjectEvaluation } from '@/types/evaluation';
-import type { ProjectTotal } from '@/lib/projectAmounts';
+import type { ProjectAmountItem, ProjectTotal } from '@/lib/projectAmounts';
 import { FLOW_KIND_LABEL } from '@/lib/projectCostFlow';
 import { formatEvaluationAmount } from '@/lib/evaluations';
 import { formatFigure, populationBasis, projectFigure } from '@/lib/projectUnits';
@@ -13,7 +13,7 @@ const PAGE_SIZE = 20;
 
 /** 内訳は開いた時にだけ描画し、事業数が多くても比較表の行を引き伸ばさない。 */
 export function ProjectBreakdown({ items, total, onChoose }: {
-  items: { project: ProjectEvaluation; yen: number }[];
+  items: ProjectAmountItem[];
   total: ProjectTotal;
   onChoose: (project: ProjectEvaluation) => void;
 }) {
@@ -41,9 +41,9 @@ export function ProjectBreakdown({ items, total, onChoose }: {
         <p>事業を選ぶと、金額の出典となった事業票を表示します。</p>
       </div>
       <div className="sankey-body ev-ticket-list ev-breakdown-list">
-        {items.slice(0, limit).map(({ project, yen }) =>
+        {items.slice(0, limit).map(({ project, yen, label }) =>
           <button key={project.id} type="button" className="ev-row" onClick={() => { close(); onChoose(project); }}>
-            <span><strong>{project.projectName}</strong>{project.department && <small>{project.department}</small>}</span>
+            <span><strong>{label ?? project.projectName}</strong>{project.department && <small>{project.department}</small>}</span>
             <b>{figure.population && <small>{formatFigure(projectFigure({ year: total.year, yen }, code, unit))}</small>}
               {formatEvaluationAmount(yen)} ›</b>
           </button>)}

@@ -4,14 +4,17 @@ import { describe, expect, it } from 'vitest';
 import { parseEvaluationIndex, validateEvaluationShard } from './evaluationLoader';
 import { costFlowYears, defaultFlowYear } from './projectCostFlow';
 import {
-  evaluationAreas, municipalityCounts, type BudgetTotalsFile, type EvaluationAreaIndex,
+  evaluationAreas, municipalityCounts, previewFlow, type BudgetTotalsFile, type EvaluationAreaIndex,
   type EvaluationCoverageFile, type EvaluationPreviews,
 } from './evaluationCoverage';
 import type { LocalGovBudget } from '@/types/budget';
 import type { EvaluationDataset } from '@/types/evaluation';
 import { prepareNameSearch, type ProjectNameIndex } from './projectNameSearch';
-import { indexProjectAmounts, prepareProjectAmounts } from './projectAmounts';
+import { prepareProjectAmounts, projectTotals } from './projectAmounts';
+import { projectAmountIndex } from './projectAmountIndex';
 import { parsePopulations } from './projectUnits';
+import { formatCoverageRate } from './format';
+import { formatMetricValue } from './metrics';
 import { comparisonProjects } from './projectComparison';
 
 /** Exercise the same reader against every checked-in release asset, not only synthetic fixtures. */
@@ -70,7 +73,14 @@ describe('local evaluation asset contract', () => {
       if (!preview.records) continue;
       const { projects } = read<EvaluationDataset>(entry.datasetPath!);
       expect(search.names[code], code).toEqual(projects.map((p) => p.projectName));
-      expect(search.amounts?.[code], code).toEqual(indexProjectAmounts(projects));
+      const index = projectAmountIndex(projects);
+      expect(search.amounts?.[code], code).toEqual(index.rows);
+      const all = projectTotals(index.rows, search.names[code], code);
+      const flows = (['actual', 'budget'] as const).flatMap(kind => costFlowYears(projects, 1, kind, totals, index));
+      for (const t of all) {
+        const year = flows.find(y => y.kind === t.kind && y.fiscalYear === t.year);
+        expect(year?.total ?? 0, `${code} ${t.year} ${t.kind}`).toBe(t.yen ?? 0);
+      }
       const matches = projects.filter((p) => /空き?家対策/.test(p.projectName));
       expect(houses[code]?.count ?? 0, code).toBe(matches.length);
       expect(comparisonProjects(projects, '空き家対策').map((p) => p.id).sort(), code)
@@ -87,14 +97,18 @@ describe('local evaluation asset contract', () => {
       if (preview.comparison) {
         const { recorded, total } = preview.comparison;
         expect(total, code).toBe(totals[code][String(c.transparencyTotalYear)]);
-        const actual = costFlowYears(projects, 1, 'actual').find((y) => y.fiscalYear === c.transparencyYear);
+        const actual = flows.find(y => y.kind === 'actual' && y.fiscalYear === c.transparencyYear);
+        const linked = previewFlow(preview, c, true);
+        expect(linked, code).toMatchObject({ kind: 'actual', fiscalYear: c.transparencyYear, total: recorded,
+          count: actual?.projects.length, top: actual?.projects.slice(0, 5).map(p => ({ name: p.name, amount: p.amount, id: p.recordIds[0] })) });
         expect(recorded, code).toBe(actual?.total);
         expect(recorded / total, code).toBeCloseTo(c.transparency!, 6);
+        expect(formatCoverageRate(recorded / total), code).toBe(formatMetricValue(c.transparency!, 'evaluationTransparency'));
       }
       if (!preview.flow) continue;
       const flow = preview.flow;
       expect(flow.fiscalYear, code).toBe(coverage[code].flowYear);
-      const years = costFlowYears(projects, 5, flow.kind);
+      const years = flows.filter(y => y.kind === flow.kind && y.projects.length >= 5);
       const year = years.find((item) => item.fiscalYear === defaultFlowYear(years))!;
       expect(flow.fiscalYear, code).toBe(year.fiscalYear);
       expect(flow.total, code).toBe(year.total);

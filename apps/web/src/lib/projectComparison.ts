@@ -1,13 +1,13 @@
 import type { ProjectEvaluation } from '@/types/evaluation';
 import { EMPTY_EVALUATION_FILTERS, filterEvaluations } from './evaluations';
-import { amountOptions, prepareProjectAmounts, totalFor, type ProjectTotal } from './projectAmounts';
+import { amountOptions, prepareProjectAmounts, totalFor, type ProjectAmountItem, type ProjectTotal } from './projectAmounts';
 import type { FlowKind } from './projectCostFlow';
 import { includesTerms, normalizeSearch, searchTerms } from './projectNameSearch';
 
 const topics = ['空き家', '学校給食', '子育て', '移住', '防災', '子ども', '障害', '高齢者', 'ごみ', '観光', '保育', '図書館', '公園', '道路', '健診', '交通', '教育', '農業', '福祉'];
 
 /** 同じ年度・区分の金額を比較できる自治体が多いテーマを優先する。 */
-export function sharedTopics(groups: ProjectEvaluation[][], measure = groups.map(prepareProjectAmounts)) {
+export function sharedTopics(groups: ProjectEvaluation[][], measure = groups.map(ps => prepareProjectAmounts(ps))) {
   const names = groups.map((group) => group.map((p) => normalizeSearch(p.projectName)));
   return topics.flatMap((topic) => {
     const terms = searchTerms(topic);
@@ -38,6 +38,24 @@ export function comparisonProjects(projects: ProjectEvaluation[], query: string)
 
 export function comparisonAmounts(project: ProjectEvaluation, kind: FlowKind, year: number | null) {
   return project.amounts.filter((a) => a.kind === kind && a.fiscalYear === year && a.amountYen !== null);
+}
+
+export interface CostSegment {
+  label: string;
+  yen: number;
+  share: number;
+  project?: ProjectEvaluation;
+}
+
+/** 内訳と同じ金額順。表示単位で丸めた値から構成比を逆算しない。 */
+export function costSegments(items: ProjectAmountItem[], total: number): CostSegment[] {
+  if (total <= 0) return [];
+  const major = items.slice(0, 3).filter(item => item.yen > 0);
+  const parts: CostSegment[] = major.map(({ project, yen, label }) =>
+    ({ project, label: label ?? project.projectName, yen, share: yen / total }));
+  const rest = total - parts.reduce((sum, part) => sum + part.yen, 0);
+  if (rest > 0) parts.push({ label: `その他 ${items.length - major.length}事業`, yen: rest, share: rest / total });
+  return parts;
 }
 
 /** 明示された金額年度は金額が未確認でも保つ。共通年度がなければ年度ごとに分けて表示する。 */

@@ -155,7 +155,7 @@ export interface EvaluationPreview {
   otherTexts: number;
   pages: number;
   records: number;
-  comparison?: { recorded: number; total: number };
+  comparison?: { recorded: number; total: number; flow?: EvaluationPreview['flow'] };
   flow?: {
     kind: FlowKind;
     fiscalYear: number;
@@ -164,6 +164,13 @@ export interface EvaluationPreview {
     initial: boolean;
     top: Array<{ name: string; amount: number; id: string }>;
   };
+}
+
+/** 収録率から開くときは、同じ分子を構成する事業のみを案内する。 */
+export function previewFlow(preview: EvaluationPreview | null | undefined, coverage: CoverageEntry | undefined, transparency: boolean) {
+  if (!transparency || !coverage?.transparencyYear) return preview?.flow;
+  const flow = preview?.comparison?.flow ?? preview?.flow;
+  return flow?.kind === 'actual' && flow.fiscalYear === coverage.transparencyYear ? flow : undefined;
 }
 
 export type EvaluationPreviews = Record<string, EvaluationPreview>;

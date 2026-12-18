@@ -1,3 +1,12 @@
+const percentage = new Intl.NumberFormat('ja-JP', { style: 'percent', maximumFractionDigits: 1 });
+export const formatShare = (ratio: number) => ratio > 0 && ratio < 0.001 ? '0.1%未満' : percentage.format(ratio);
+
+/** 地図の索引に格納する精度でそろえ、収録率の小数第1位は0でも省略しない。 */
+export function formatCoverageRate(ratio: number): string {
+  const rounded = Math.round(ratio * 1e6) / 1e6;
+  return ratio > 0 && rounded < 0.001 ? '0.1%未満' : `${(rounded * 100).toFixed(1)}%`;
+}
+
 /** 金額（円）を兆/億/万円表記に変換 */
 export function formatAmount(amount: number): string {
   if (amount >= 1_000_000_000_000) {

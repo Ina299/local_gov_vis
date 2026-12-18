@@ -218,27 +218,30 @@ interface BrowserProps {
   code: string;
   name: string;
   coverage?: CoverageEntry;
+  firstCosts?: Extract<EvaluationPanel, { tab: 'costs' }>;
   panel: EvaluationPanel;
   onPanelChange: (panel: EvaluationPanel) => void;
 }
 
 /** Only fetch the selected region, and only mount each reader on first use. */
-export function EvaluationBrowser({ code, name, coverage, panel, onPanelChange, visible }: BrowserProps) {
+export function EvaluationBrowser({ code, name, coverage, panel, firstCosts, onPanelChange, visible }: BrowserProps) {
   // 各タブは初回だけ読み込み、閉じるまで絞り込み・選択・スクロール位置を保持する。
   type Visits = { [K in EvaluationPanel['tab']]?: Extract<EvaluationPanel, { tab: K }> };
   const [visits, setVisits] = useState<Visits>({});
   useEffect(() => { setVisits((prev) => ({ ...prev, [panel.tab]: panel })); }, [panel]);
   const evaluationCode = code.length === 2 ? `${code}000` : code;
   const sources = panel.tab === 'sources' ? panel : visits.sources;
-  const costs = panel.tab === 'costs' ? panel : visits.costs;
+  const requested = panel.tab === 'costs' ? panel : visits.costs;
+  // URLで個票や年度を明示したときは、地図の既定値で上書きしない。
+  const costs = requested && !requested.kind && !requested.fiscalYear && !requested.recordId ? firstCosts ?? requested : requested;
   const search = panel.tab === 'projects' ? panel : visits.projects;
-  const hasCosts = coverage?.level === 0 || !!costs;
+  const hasCosts = coverage?.level === 0 || !!costs || !!firstCosts;
   const hasProjects = hasCosts || coverage?.level === 1 || !!search || !coverage;
 
   return <>
     <nav className="evaluation-nav" aria-label="事務事業評価の表示">
       {hasCosts && <button type="button" aria-pressed={panel.tab === 'costs'}
-        onClick={() => onPanelChange(costs ?? { tab: 'costs' })}>事業コスト</button>}
+        onClick={() => onPanelChange(costs ?? firstCosts ?? { tab: 'costs' })}>事業コスト</button>}
       {hasProjects && <button type="button" aria-pressed={panel.tab === 'projects'}
         onClick={() => onPanelChange(search ?? { tab: 'projects' })}>事業票を検索</button>}
       <button type="button" aria-pressed={panel.tab === 'sources'}

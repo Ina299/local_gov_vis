@@ -7,12 +7,14 @@ import { formatAmount } from '@/lib/format';
 import { formatMetricValue } from '@/lib/metrics';
 import { EVIDENCE_LABELS } from '@/lib/evaluationEvidence';
 import {
-  COVERAGE_COLORS, COVERAGE_LEVELS, coverageLabel, loadEvaluationPreviews,
+  COVERAGE_COLORS, COVERAGE_LEVELS, coverageLabel, loadEvaluationPreviews, previewFlow,
   RATE_BANDS, isReferenceRate, rateBand, municipalityCounts, matchesAvailability,
   type CoverageEntry, type EvaluationPreviews, type MunicipalityFilter,
 } from '@/lib/evaluationCoverage';
 import { evaluationPanel, type MapPanel } from '@/lib/mapPanel';
 import { RegionAction } from './RegionAction';
+import { ProjectAmount } from './ProjectAmount';
+import { FLOW_KIND_LABEL } from '@/lib/projectCostFlow';
 import { ProjectMapSearch, type ProjectSearchProps } from './ProjectMapSearch';
 import { ProjectComparisonPicker, type ComparisonPickerProps } from './ProjectComparisonPicker';
 
@@ -33,9 +35,10 @@ interface Props extends ProjectSearchProps {
   onPanelChange: (panel: MapPanel) => void;
 }
 
-function RecordingRate({ entry, comparison }: {
+function RecordingRate({ entry, comparison, onOpen }: {
   entry: CoverageEntry;
   comparison?: EvaluationPreviews[string]['comparison'];
+  onOpen?: (panel: MapPanel) => void;
 }) {
   const band = RATE_BANDS[rateBand(entry)];
   const reference = isReferenceRate(entry);
@@ -51,10 +54,15 @@ function RecordingRate({ entry, comparison }: {
         {reference && <span className="ev-reference">参考値・年度違い</span>}
       </strong>
       <dl className="ev-rate-amounts">
-        <div><dt>{entry.transparencyYear}年度 事業別決算額</dt><dd>{comparison ? formatAmount(comparison.recorded) : '—'}</dd></div>
+        <div><dt>{entry.transparencyYear}年度 事業別決算額</dt><dd>{comparison && onOpen
+          ? <button type="button" className="ev-rate-link" aria-haspopup="dialog"
+            aria-label={`${entry.transparencyYear}年度の決算額 ${formatAmount(comparison.recorded)}の内訳`}
+            onClick={() => onOpen(evaluationPanel(entry, null, true))}>{formatAmount(comparison.recorded)} ›</button>
+          : comparison ? formatAmount(comparison.recorded) : '—'}</dd></div>
         <div><dt>{entry.transparencyTotalYear}年度 歳出総額</dt><dd>{comparison ? formatAmount(comparison.total) : '—'}</dd></div>
       </dl>
-      {reference && <p>同年度の歳出総額を収録できていないため、過去の歳出総額を使っています。順位には含めません。</p>}
+      <p>{reference ? '同年度の歳出総額を収録できていないため、過去の歳出総額を使っています。順位には含めません。'
+        : '同年度の歳出総額と比べられるうち、収録率が最も高い年度を表示しています。'}</p>
     </> : <>
       <strong className="ev-rate-unavailable"><i style={{ background: band.color }} />{band.label}</strong>
       <p>{reason}</p>
@@ -202,8 +210,9 @@ export function EvaluationSidebar(props: Props) {
   const c = region?.evaluationCoverage;
   const label = coverageLabel(c);
   const preview = region && previews?.[region.code];
-  const flow = preview?.flow;
-  const detail = evaluationPanel(c, preview);
+  const hit = props.keyword && region && props.projectMatches?.[region.code];
+  const flow = !props.keyword && previewFlow(preview, c, transparency);
+  const detail = hit ? { tab: 'projects', query: props.keyword, nameOnly: true } as const : evaluationPanel(c, preview, transparency);
   return <aside key={region?.code ?? scope.prefName ?? scope.kind} className="sidebar ev-sidebar" aria-label="事務事業評価">
     {props.coverageError && <p className="ev-note" role="alert">
       地図の収録状況を読み込めませんでした。<button type="button" className="text-button" onClick={props.onRetryCoverage}>再試行</button>
@@ -230,7 +239,7 @@ export function EvaluationSidebar(props: Props) {
             onClick={() => onPanelChange(detail)} />
         </div>
         {detail.tab !== 'sources' && <div className="card-head-actions ev-shortcuts">
-          {detail.tab === 'costs' && <button type="button" className="text-button" aria-haspopup="dialog"
+          {(detail.tab === 'costs' || hit) && <button type="button" className="text-button" aria-haspopup="dialog"
             onClick={() => onPanelChange({ tab: 'projects' })}>事業票を検索</button>}
           <button type="button" className="text-button" aria-haspopup="dialog"
             onClick={() => onPanelChange({ tab: 'sources' })}>資料・本文</button>
@@ -241,11 +250,18 @@ export function EvaluationSidebar(props: Props) {
         {transparency && c && <RecordingRate entry={c} comparison={preview?.comparison} />}
       </section>
       {region.code.length === 2 && <WithinPrefecture region={region} coverage={props.coverage} onDrillDown={onDrillDown} />}
+      {hit && <section className="budget-card ev-preview">
+        <h3>「{props.keyword}」{props.period.year && `　${props.period.year}年度 ${FLOW_KIND_LABEL[props.period.kind]}`}</h3>
+        <button type="button" className="ev-row ev-money-row" onClick={() => onPanelChange(detail)}>
+          <span>内訳を見る</span>
+          <ProjectAmount match={hit} period={props.period} maximum={hit.figure?.value ?? 0} />
+        </button>
+      </section>}
       {flow && <section className="budget-card ev-preview">
         <div className="ev-preview-head"><h3>{flow.fiscalYear}年度の{flow.initial ? '当初予算' : flow.kind === 'actual' ? '決算額' : '予算額'}</h3>
           <span>収録 {flow.count.toLocaleString()}事業</span></div>
         <strong className="ev-preview-total">{formatAmount(flow.total)}</strong>
-        <p>収録した事業の合計です。金額の大きい事業から5件を表示します。</p>
+        <p>収録した事業の合計です。{flow.count > 5 && '金額の大きい事業から5件を表示します。'}</p>
         {flow.top.map((item) => <button key={item.id} type="button" className="ev-row ev-project"
           onClick={() => onPanelChange({ tab: 'costs', kind: flow.kind, fiscalYear: flow.fiscalYear, recordId: item.id })}
           title={item.name}>
@@ -260,7 +276,7 @@ export function EvaluationSidebar(props: Props) {
         {preview.otherTexts > 0 && <p>その他の公式テキスト <b>{preview.otherTexts.toLocaleString()}件</b></p>}
         {preview.pages > 0 && <p>評価の案内・索引 <b>{preview.pages.toLocaleString()}件</b></p>}
         <p>{EVIDENCE_LABELS[preview.status]}</p>
-        {!transparency && c?.transparencyYear && <RecordingRate entry={c} comparison={preview.comparison} />}
+        {!transparency && c?.transparencyYear && <RecordingRate entry={c} comparison={preview.comparison} onOpen={onPanelChange} />}
       </section>}
       <p className="ev-note">自治体の公開資料から確認できた範囲を掲載しています。未収録の事業や、本文を取得できていない資料があります。</p>
     </>}

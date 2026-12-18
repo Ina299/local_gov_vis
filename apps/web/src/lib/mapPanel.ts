@@ -72,7 +72,11 @@ export type MapPanel =
 
 export type EvaluationPanel = Exclude<MapPanel, { tab: 'flow' | 'changes' }>;
 
-export function evaluationPanel(coverage?: CoverageEntry, preview?: Pick<EvaluationPreview, 'records' | 'flow'> | null): EvaluationPanel {
+export type CostPanel = Extract<EvaluationPanel, { tab: 'costs' }>;
+
+export function evaluationPanel(coverage?: CoverageEntry, preview?: Pick<EvaluationPreview, 'records' | 'flow'> | null,
+  transparency = false): EvaluationPanel {
+  if (transparency && coverage?.transparencyYear) return { tab: 'costs', kind: 'actual', fiscalYear: coverage.transparencyYear };
   if (coverage?.level === 0 || preview?.flow) return { tab: 'costs' };
   if (coverage?.level === 1 || preview?.records) return { tab: 'projects' };
   return { tab: 'sources' };

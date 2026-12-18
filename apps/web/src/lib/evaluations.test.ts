@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { EvaluationDataset, EvaluationEvidence, EvaluationSourceStatus, ProjectEvaluation } from '@/types/evaluation';
 import {
   EMPTY_EVALUATION_FILTERS,
+  evaluationDocumentUrl,
   evaluationMunicipalities,
   evaluationYearOptions,
   filterEvaluations,
@@ -116,6 +117,14 @@ describe('evaluation filtering', () => {
 });
 
 describe('evaluation formatting and links', () => {
+  it('原典のページを確認できたPDFは該当ページを開き、既存のリンク指定を保持する', () => {
+    const e = { ...evidence, page: 6 };
+    expect(evaluationDocumentUrl(e)).toBe(e.sourceUrl + '#page=6');
+    expect(evaluationDocumentUrl({ ...e, page: null })).toBe(e.sourceUrl);
+    expect(evaluationDocumentUrl({ ...e, format: 'html' })).toBe(e.sourceUrl);
+    const linked = { ...e, sourceUrl: e.sourceUrl + '#section' };
+    expect(evaluationDocumentUrl(linked)).toBe(linked.sourceUrl);
+  });
   it('distinguishes a real zero from missing money', () => {
     expect(formatEvaluationAmount(0)).toBe('0円');
     expect(formatEvaluationAmount(null)).toBe('金額未取得');

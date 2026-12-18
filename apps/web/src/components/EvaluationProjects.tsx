@@ -14,6 +14,9 @@ import { MapProjectPeriod, ProjectUnitContext } from './ProjectAmount';
 import type { EvaluationDataset, ProjectEvaluation } from '@/types/evaluation';
 import { CoverageSummary, ProjectCard } from './NormalizedEvaluationDetails';
 import { ProjectCostSankey } from './ProjectCostSankey';
+import { projectAmountIndex } from '@/lib/projectAmountIndex';
+import { prepareHistory } from '@/lib/projectHistory';
+import { ProjectCostHistory } from './ProjectCostHistory';
 
 const PAGE_SIZE = 20;
 
@@ -59,11 +62,13 @@ function ProjectSearch({ dataset, code, name, search, active, onPanelChange }: {
     municipality: code, evaluationYear, fiscalYear, query: term, nameOnly: search.nameOnly,
   }), [dataset, code, evaluationYear, fiscalYear, term, search.nameOnly]);
 
+  const index = useMemo(() => projectAmountIndex(dataset.projects), [dataset.projects]);
+  const historyFor = useMemo(() => prepareHistory(dataset.projects, index), [dataset.projects, index]);
   const mapPeriod = useContext(MapProjectPeriod);
   const [chosen, setChosen] = useState<ProjectEvaluation>();
   const summarize = !!mapPeriod && search.nameOnly;
-  const measure = useMemo(() => summarize ? prepareProjectAmounts(dataset.projects) : null,
-    [dataset, summarize]);
+  const measure = useMemo(() => summarize ? prepareProjectAmounts(dataset.projects, index) : null,
+    [dataset.projects, index, summarize]);
   const { total, items } = useMemo(() => {
     if (!mapPeriod || !measure || !term.trim()) return { total: undefined, items: [] };
     const summary = measure(matches);
@@ -145,7 +150,10 @@ function ProjectSearch({ dataset, code, name, search, active, onPanelChange }: {
         <p>未取得・取得失敗・未対応の資料は検索結果に含まれません。取得状況と自治体の原資料も確認してください。</p>
         {filtered && <button type="button" className="evaluation-button" onClick={clearSearch}>検索語・年度をリセット</button>}
       </div> : <div className="evaluation-project-list">
-        {projects.slice(0, visibleCount).map((project) => <ProjectCard key={project.id} project={project} selectedCost={contributions.get(project)} />)}
+        {projects.slice(0, visibleCount).map(project =>
+          <ProjectCard key={project.id} project={project} selectedCost={contributions.get(project)}>
+            <ProjectCostHistory history={historyFor(project)} initialYear={mapPeriod?.year} />
+          </ProjectCard>)}
       </div>}
       {projects.length > visibleCount && <button type="button" className="evaluation-button evaluation-more"
         onClick={() => setVisibleCount((count) => count + PAGE_SIZE)}>

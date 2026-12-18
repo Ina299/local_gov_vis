@@ -3,14 +3,14 @@
 
   PYTHONUTF8=1 python tools/build_prefecture_evidence.py --discovery data/evaluations/prefecture-discovery-r1.json [--discovery ...-r2.json] \
       --collection I:/local_gov_crawler_sources/prefecture-r1 [--collection ...] --pdftotext tools/poppler-24.08.0/Library/bin/pdftotext.exe \
-      [--layout-codes 10000,11000]
+      [--layout-codes 10000,11000,23000]
 
 Writes apps/web/public/evaluation-evidence-prefectures/index.json (scope 47), prefectures/{PP000}.json (shards) and
 documents/{id}[-{part}].json (text), apart from the municipal evaluation-evidence/ tree. The shard/text schema is the municipal one, so the same web loader validates it.
 Every link comes from the discovery record (printed on an official prefecture page); bytes are re-hashed before use,
 text is extracted only from those bytes, years are never inferred, and nothing is fetched.
 --layout-codes: PDFs of these prefectures are extracted with `pdftotext -layout` (columns kept on one line by page position),
-for tables whose rows the plain reading order scrambles (埼玉・群馬).
+for tables whose rows the plain reading order scrambles (群馬・埼玉・愛知). A discovery link can also opt in with layout=true.
 """
 import argparse,hashlib,io,json,pathlib,re,sys,urllib.parse
 sys.path.insert(0,str(pathlib.Path(__file__).resolve().parent))
@@ -94,7 +94,7 @@ def build(root,discovery,collections,pdftotext,layout_codes=frozenset()):
    sid=source_id(code,url);hit=collected.get(url)
    harvested=link['_round']!='prefecture-r1'
    review={'method':'official_body_review','checkedAt':link['_checkedAt'],'publisher':name,'evidenceUrl':evidence_url,'originEvidenceUrl':None,
-    'notes':'保存済みの公式ページの本文リンクから機械的に収集（2026年10月）。リンク先の内容・資料区分は未確認。' if harvested else '都道府県の公式ページに掲載されたリンクを探索で確認（2026年10月）。資料区分は探索時の判断で、本文とは未照合。',
+    'notes':link.get('reviewNotes') or ('保存済みの公式ページの本文リンクから機械的に収集（2026年10月）。リンク先の内容・資料区分は未確認。' if harvested else '都道府県の公式ページに掲載されたリンクを探索で確認（2026年10月）。資料区分は探索時の判断で、本文とは未照合。'),
     'yearNotes':link.get('yearNotes') or '未確認','rawArchiveState':'not_downloaded'}
    acquisition={'state':'discovered','inputStatus':'discovered','method':'network','containerSha256':None,'memberPath':None,'memberIndex':None,'fetchedAt':None,'httpStatus':None,'sourceSha256':None}
    text={'status':'not_acquired','label':'unstructured_source_text','preview':None,'assetPath':None,'assetBytes':0,'assetSha256':None,'characters':0,'exportedCharacters':0,'truncated':False,'textSha256':None,'inputTextSha256':None,'extractionMethod':None}
@@ -104,7 +104,7 @@ def build(root,discovery,collections,pdftotext,layout_codes=frozenset()):
     acquisition.update(state='acquired',inputStatus='fetched',fetchedAt=e.get('fetchedAt') or e['attemptedAt'],httpStatus=e.get('httpStatus') or 200,sourceSha256=e['sha256'])
     review['rawArchiveState']='collected'
     ctype=(e.get('contentType') or '').lower()
-    if raw[:5]==b'%PDF-':full,method=(pdf_text(raw,pdftotext,layout=True),LAYOUT_METHOD) if code in layout_codes else (pdf_text(raw,pdftotext),PDF_METHOD)
+    if raw[:5]==b'%PDF-':full,method=(pdf_text(raw,pdftotext,layout=True),LAYOUT_METHOD) if code in layout_codes or link.get('layout') is True else (pdf_text(raw,pdftotext),PDF_METHOD)
     elif raw[:4]==b'PK\x03\x04' and fmt in ('xlsx','xlsm') or raw[:8]==bytes.fromhex('d0cf11e0a1b11ae1') and fmt=='xls':full,method=sheet_text(raw),XLSX_METHOD
     elif fmt in ('html','htm') or 'html' in ctype:full,method=html_text(raw,url,e.get('contentType')),HTML_METHOD
     else:full,method=None,None

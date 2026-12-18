@@ -1,0 +1,502 @@
+{
+ "schemaVersion": 1,
+ "round": "prefecture-r3",
+ "mergedAt": "2026-12-18T19:21:26.030Z",
+ "prefectures": [
+  {
+   "amountsCheckedDocument": "https://www.pref.miyagi.jp/documents/22609/jisshikeikaku2r7.pdf",
+   "amountsVisible": true,
+   "documents": [
+    {
+     "evaluationType": "policy_evaluation",
+     "evidenceUrl": "https://www.pref.miyagi.jp/soshiki/seisaku/vision-actionplan.html",
+     "format": "pdf",
+     "layout": true,
+     "reviewNotes": "宮城県の政策評価基本票を補足する資料。実施計画の事業名と担当課室を照合。事業費の金額は評価の決算額に使用しない。",
+     "title": "新・宮城の将来ビジョン実施計画（中期）（PDF：3,488KB）",
+     "url": "https://www.pref.miyagi.jp/documents/22609/jisshikeikaku2r7.pdf",
+     "yearNotes": "2025（令和7）年度からの実施計画（中期）。2025年2月策定版の担当課室を参照。"
+    }
+   ],
+   "landingPages": [
+    {
+     "evaluationType": "policy_evaluation",
+     "evidenceUrl": "https://www.pref.miyagi.jp/soshiki/seisaku/vision-actionplan.html",
+     "format": "html",
+     "reviewNotes": "宮城県の政策評価基本票を補足する資料。実施計画の事業名と担当課室を照合。事業費の金額は評価の決算額に使用しない。",
+     "title": "新・宮城の将来ビジョン実施計画",
+     "url": "https://www.pref.miyagi.jp/soshiki/seisaku/vision-actionplan.html",
+     "yearNotes": "2025（令和7）年度からの実施計画（中期）。2025年2月策定版の担当課室を参照。"
+    }
+   ],
+   "notFound": false,
+   "notes": "宮城県の政策評価基本票を補足する資料。実施計画の事業名と担当課室を照合。事業費の金額は評価の決算額に使用しない。",
+   "prefectureCode": "04",
+   "prefectureName": "宮城県"
+  },
+  {
+   "amountsCheckedDocument": "https://www.pref.aichi.jp/uploaded/attachment/637017.pdf",
+   "amountsVisible": true,
+   "documents": [
+    {
+     "evaluationType": "business_project_evaluation",
+     "evidenceUrl": "https://www.pref.aichi.jp/soshiki/somubu-somu/2026hyouka.html",
+     "format": "pdf",
+     "reviewNotes": "愛知県が公表した管理事業評価の結果ページと掲載PDFを確認。",
+     "title": "管理事業評価結果一覧 [PDFファイル／966KB]",
+     "url": "https://www.pref.aichi.jp/uploaded/attachment/637489.pdf",
+     "yearNotes": "2026年度の管理事業評価。"
+    },
+    {
+     "evaluationType": "business_project_evaluation",
+     "evidenceUrl": "https://www.pref.aichi.jp/soshiki/somubu-somu/2026hyouka.html",
+     "format": "pdf",
+     "reviewNotes": "愛知県が公表した管理事業評価の結果ページと掲載PDFを確認。",
+     "title": "管理事業評価調書の見方 [PDFファイル／218KB]",
+     "url": "https://www.pref.aichi.jp/uploaded/attachment/637015.pdf",
+     "yearNotes": "2026年度の管理事業評価。"
+    },
+    {
+     "evaluationType": "business_project_evaluation",
+     "evidenceUrl": "https://www.pref.aichi.jp/soshiki/somubu-somu/2026hyouka.html",
+     "format": "pdf",
+     "reviewNotes": "愛知県の管理事業評価結果の公表ページから部局別調書を取得。事業コードと経費表の値をPDFの行・列位置と照合。",
+     "title": "政策企画局",
+     "url": "https://www.pref.aichi.jp/uploaded/attachment/637017.pdf",
+     "yearNotes": "2026年度の管理事業評価。経費表の事業費(b)は2026・2025年度当初予算、2025・2024年度決算。"
+    },
+    {
+     "evaluationType": "business_project_evaluation",
+     "evidenceUrl": "https://www.pref.aichi.jp/soshiki/somubu-somu/2026hyouka.html",
+     "format": "pdf",
+     "reviewNotes": "愛知県の管理事業評価結果の公表ページから部局別調書を取得。事業コードと経費表の値をPDFの行・列位置と照合。",
+     "title": "総務局",
+     "url": "https://www.pref.aichi.jp/uploaded/attachment/637490.pdf",
+     "yearNotes": "2026年度の管理事業評価。経費表の事業費(b)は2026・2025年度当初予算、2025・2024年度決算。"
+    },
+    {
+     "evaluationType": "business_project_evaluation",
+     "evidenceUrl": "https://www.pref.aichi.jp/soshiki/somubu-somu/2026hyouka.html",
+     "format": "pdf",
+     "reviewNotes": "愛知県の管理事業評価結果の公表ページから部局別調書を取得。事業コードと経費表の値をPDFの行・列位置と照合。",
+     "title": "人事局",
+     "url": "https://www.pref.aichi.jp/uploaded/attachment/637491.pdf",
+     "yearNotes": "2026年度の管理事業評価。経費表の事業費(b)は2026・2025年度当初予算、2025・2024年度決算。"
+    },
+    {
+     "evaluationType": "business_project_evaluation",
+     "evidenceUrl": "https://www.pref.aichi.jp/soshiki/somubu-somu/2026hyouka.html",
+     "format": "pdf",
+     "reviewNotes": "愛知県の管理事業評価結果の公表ページから部局別調書を取得。事業コードと経費表の値をPDFの行・列位置と照合。",
+     "title": "防災安全局",
+     "url": "https://www.pref.aichi.jp/uploaded/attachment/637492.pdf",
+     "yearNotes": "2026年度の管理事業評価。経費表の事業費(b)は2026・2025年度当初予算、2025・2024年度決算。"
+    },
+    {
+     "evaluationType": "business_project_evaluation",
+     "evidenceUrl": "https://www.pref.aichi.jp/soshiki/somubu-somu/2026hyouka.html",
+     "format": "pdf",
+     "reviewNotes": "愛知県の管理事業評価結果の公表ページから部局別調書を取得。事業コードと経費表の値をPDFの行・列位置と照合。",
+     "title": "県民文化局",
+     "url": "https://www.pref.aichi.jp/uploaded/attachment/637493.pdf",
+     "yearNotes": "2026年度の管理事業評価。経費表の事業費(b)は2026・2025年度当初予算、2025・2024年度決算。"
+    },
+    {
+     "evaluationType": "business_project_evaluation",
+     "evidenceUrl": "https://www.pref.aichi.jp/soshiki/somubu-somu/2026hyouka.html",
+     "format": "pdf",
+     "reviewNotes": "愛知県の管理事業評価結果の公表ページから部局別調書を取得。事業コードと経費表の値をPDFの行・列位置と照合。",
+     "title": "環境局",
+     "url": "https://www.pref.aichi.jp/uploaded/attachment/637494.pdf",
+     "yearNotes": "2026年度の管理事業評価。経費表の事業費(b)は2026・2025年度当初予算、2025・2024年度決算。"
+    },
+    {
+     "evaluationType": "business_project_evaluation",
+     "evidenceUrl": "https://www.pref.aichi.jp/soshiki/somubu-somu/2026hyouka.html",
+     "format": "pdf",
+     "reviewNotes": "愛知県の管理事業評価結果の公表ページから部局別調書を取得。事業コードと経費表の値をPDFの行・列位置と照合。",
+     "title": "福祉局",
+     "url": "https://www.pref.aichi.jp/uploaded/attachment/637495.pdf",
+     "yearNotes": "2026年度の管理事業評価。経費表の事業費(b)は2026・2025年度当初予算、2025・2024年度決算。"
+    },
+    {
+     "evaluationType": "business_project_evaluation",
+     "evidenceUrl": "https://www.pref.aichi.jp/soshiki/somubu-somu/2026hyouka.html",
+     "format": "pdf",
+     "reviewNotes": "愛知県の管理事業評価結果の公表ページから部局別調書を取得。事業コードと経費表の値をPDFの行・列位置と照合。",
+     "title": "保健医療局",
+     "url": "https://www.pref.aichi.jp/uploaded/attachment/637496.pdf",
+     "yearNotes": "2026年度の管理事業評価。経費表の事業費(b)は2026・2025年度当初予算、2025・2024年度決算。"
+    },
+    {
+     "evaluationType": "business_project_evaluation",
+     "evidenceUrl": "https://www.pref.aichi.jp/soshiki/somubu-somu/2026hyouka.html",
+     "format": "pdf",
+     "reviewNotes": "愛知県の管理事業評価結果の公表ページから部局別調書を取得。事業コードと経費表の値をPDFの行・列位置と照合。",
+     "title": "経済産業局",
+     "url": "https://www.pref.aichi.jp/uploaded/attachment/637504.pdf",
+     "yearNotes": "2026年度の管理事業評価。経費表の事業費(b)は2026・2025年度当初予算、2025・2024年度決算。"
+    },
+    {
+     "evaluationType": "business_project_evaluation",
+     "evidenceUrl": "https://www.pref.aichi.jp/soshiki/somubu-somu/2026hyouka.html",
+     "format": "pdf",
+     "reviewNotes": "愛知県の管理事業評価結果の公表ページから部局別調書を取得。事業コードと経費表の値をPDFの行・列位置と照合。",
+     "title": "労働局",
+     "url": "https://www.pref.aichi.jp/uploaded/attachment/637497.pdf",
+     "yearNotes": "2026年度の管理事業評価。経費表の事業費(b)は2026・2025年度当初予算、2025・2024年度決算。"
+    },
+    {
+     "evaluationType": "business_project_evaluation",
+     "evidenceUrl": "https://www.pref.aichi.jp/soshiki/somubu-somu/2026hyouka.html",
+     "format": "pdf",
+     "reviewNotes": "愛知県の管理事業評価結果の公表ページから部局別調書を取得。事業コードと経費表の値をPDFの行・列位置と照合。",
+     "title": "観光コンベンション局",
+     "url": "https://www.pref.aichi.jp/uploaded/attachment/637498.pdf",
+     "yearNotes": "2026年度の管理事業評価。経費表の事業費(b)は2026・2025年度当初予算、2025・2024年度決算。"
+    },
+    {
+     "evaluationType": "business_project_evaluation",
+     "evidenceUrl": "https://www.pref.aichi.jp/soshiki/somubu-somu/2026hyouka.html",
+     "format": "pdf",
+     "reviewNotes": "愛知県の管理事業評価結果の公表ページから部局別調書を取得。事業コードと経費表の値をPDFの行・列位置と照合。",
+     "title": "農業水産局",
+     "url": "https://www.pref.aichi.jp/uploaded/attachment/637499.pdf",
+     "yearNotes": "2026年度の管理事業評価。経費表の事業費(b)は2026・2025年度当初予算、2025・2024年度決算。"
+    },
+    {
+     "evaluationType": "business_project_evaluation",
+     "evidenceUrl": "https://www.pref.aichi.jp/soshiki/somubu-somu/2026hyouka.html",
+     "format": "pdf",
+     "reviewNotes": "愛知県の管理事業評価結果の公表ページから部局別調書を取得。事業コードと経費表の値をPDFの行・列位置と照合。",
+     "title": "農林基盤局",
+     "url": "https://www.pref.aichi.jp/uploaded/attachment/637500.pdf",
+     "yearNotes": "2026年度の管理事業評価。経費表の事業費(b)は2026・2025年度当初予算、2025・2024年度決算。"
+    },
+    {
+     "evaluationType": "business_project_evaluation",
+     "evidenceUrl": "https://www.pref.aichi.jp/soshiki/somubu-somu/2026hyouka.html",
+     "format": "pdf",
+     "reviewNotes": "愛知県の管理事業評価結果の公表ページから部局別調書を取得。事業コードと経費表の値をPDFの行・列位置と照合。",
+     "title": "建設局",
+     "url": "https://www.pref.aichi.jp/uploaded/attachment/637067.pdf",
+     "yearNotes": "2026年度の管理事業評価。経費表の事業費(b)は2026・2025年度当初予算、2025・2024年度決算。"
+    },
+    {
+     "evaluationType": "business_project_evaluation",
+     "evidenceUrl": "https://www.pref.aichi.jp/soshiki/somubu-somu/2026hyouka.html",
+     "format": "pdf",
+     "reviewNotes": "愛知県の管理事業評価結果の公表ページから部局別調書を取得。事業コードと経費表の値をPDFの行・列位置と照合。",
+     "title": "都市・交通局",
+     "url": "https://www.pref.aichi.jp/uploaded/attachment/637501.pdf",
+     "yearNotes": "2026年度の管理事業評価。経費表の事業費(b)は2026・2025年度当初予算、2025・2024年度決算。"
+    },
+    {
+     "evaluationType": "business_project_evaluation",
+     "evidenceUrl": "https://www.pref.aichi.jp/soshiki/somubu-somu/2026hyouka.html",
+     "format": "pdf",
+     "reviewNotes": "愛知県の管理事業評価結果の公表ページから部局別調書を取得。事業コードと経費表の値をPDFの行・列位置と照合。",
+     "title": "建築局",
+     "url": "https://www.pref.aichi.jp/uploaded/attachment/637502.pdf",
+     "yearNotes": "2026年度の管理事業評価。経費表の事業費(b)は2026・2025年度当初予算、2025・2024年度決算。"
+    },
+    {
+     "evaluationType": "business_project_evaluation",
+     "evidenceUrl": "https://www.pref.aichi.jp/soshiki/somubu-somu/2026hyouka.html",
+     "format": "pdf",
+     "reviewNotes": "愛知県の管理事業評価結果の公表ページから部局別調書を取得。事業コードと経費表の値をPDFの行・列位置と照合。",
+     "title": "スポーツ局",
+     "url": "https://www.pref.aichi.jp/uploaded/attachment/637507.pdf",
+     "yearNotes": "2026年度の管理事業評価。経費表の事業費(b)は2026・2025年度当初予算、2025・2024年度決算。"
+    },
+    {
+     "evaluationType": "business_project_evaluation",
+     "evidenceUrl": "https://www.pref.aichi.jp/soshiki/somubu-somu/2026hyouka.html",
+     "format": "pdf",
+     "reviewNotes": "愛知県の管理事業評価結果の公表ページから部局別調書を取得。事業コードと経費表の値をPDFの行・列位置と照合。",
+     "title": "会計局",
+     "url": "https://www.pref.aichi.jp/uploaded/attachment/637509.pdf",
+     "yearNotes": "2026年度の管理事業評価。経費表の事業費(b)は2026・2025年度当初予算、2025・2024年度決算。"
+    },
+    {
+     "evaluationType": "business_project_evaluation",
+     "evidenceUrl": "https://www.pref.aichi.jp/soshiki/somubu-somu/2026hyouka.html",
+     "format": "pdf",
+     "reviewNotes": "愛知県の管理事業評価結果の公表ページから部局別調書を取得。事業コードと経費表の値をPDFの行・列位置と照合。",
+     "title": "企業庁",
+     "url": "https://www.pref.aichi.jp/uploaded/attachment/637511.pdf",
+     "yearNotes": "2026年度の管理事業評価。経費表の事業費(b)は2026・2025年度当初予算、2025・2024年度決算。"
+    },
+    {
+     "evaluationType": "business_project_evaluation",
+     "evidenceUrl": "https://www.pref.aichi.jp/soshiki/somubu-somu/2026hyouka.html",
+     "format": "pdf",
+     "reviewNotes": "愛知県の管理事業評価結果の公表ページから部局別調書を取得。事業コードと経費表の値をPDFの行・列位置と照合。",
+     "title": "病院事業庁",
+     "url": "https://www.pref.aichi.jp/uploaded/attachment/637512.pdf",
+     "yearNotes": "2026年度の管理事業評価。経費表の事業費(b)は2026・2025年度当初予算、2025・2024年度決算。"
+    },
+    {
+     "evaluationType": "business_project_evaluation",
+     "evidenceUrl": "https://www.pref.aichi.jp/soshiki/somubu-somu/2026hyouka.html",
+     "format": "pdf",
+     "reviewNotes": "愛知県の管理事業評価結果の公表ページから部局別調書を取得。事業コードと経費表の値をPDFの行・列位置と照合。",
+     "title": "教育委員会事務局",
+     "url": "https://www.pref.aichi.jp/uploaded/attachment/637513.pdf",
+     "yearNotes": "2026年度の管理事業評価。経費表の事業費(b)は2026・2025年度当初予算、2025・2024年度決算。"
+    },
+    {
+     "evaluationType": "business_project_evaluation",
+     "evidenceUrl": "https://www.pref.aichi.jp/soshiki/somubu-somu/2026hyouka.html",
+     "format": "pdf",
+     "reviewNotes": "愛知県の管理事業評価結果の公表ページから部局別調書を取得。事業コードと経費表の値をPDFの行・列位置と照合。",
+     "title": "警察本部",
+     "url": "https://www.pref.aichi.jp/uploaded/attachment/637308.pdf",
+     "yearNotes": "2026年度の管理事業評価。経費表の事業費(b)は2026・2025年度当初予算、2025・2024年度決算。"
+    },
+    {
+     "evaluationType": "business_project_evaluation",
+     "evidenceUrl": "https://www.pref.aichi.jp/soshiki/somubu-somu/2026hyouka.html",
+     "format": "pdf",
+     "reviewNotes": "愛知県の管理事業評価結果の公表ページから部局別調書を取得。事業コードと経費表の値をPDFの行・列位置と照合。",
+     "title": "選挙管理委員会事務局",
+     "url": "https://www.pref.aichi.jp/uploaded/attachment/637514.pdf",
+     "yearNotes": "2026年度の管理事業評価。経費表の事業費(b)は2026・2025年度当初予算、2025・2024年度決算。"
+    },
+    {
+     "evaluationType": "business_project_evaluation",
+     "evidenceUrl": "https://www.pref.aichi.jp/soshiki/somubu-somu/2026hyouka.html",
+     "format": "pdf",
+     "reviewNotes": "愛知県の管理事業評価結果の公表ページから部局別調書を取得。事業コードと経費表の値をPDFの行・列位置と照合。",
+     "title": "監査委員事務局",
+     "url": "https://www.pref.aichi.jp/uploaded/attachment/637047.pdf",
+     "yearNotes": "2026年度の管理事業評価。経費表の事業費(b)は2026・2025年度当初予算、2025・2024年度決算。"
+    },
+    {
+     "evaluationType": "business_project_evaluation",
+     "evidenceUrl": "https://www.pref.aichi.jp/soshiki/somubu-somu/2026hyouka.html",
+     "format": "pdf",
+     "reviewNotes": "愛知県の管理事業評価結果の公表ページから部局別調書を取得。事業コードと経費表の値をPDFの行・列位置と照合。",
+     "title": "人事委員会事務局",
+     "url": "https://www.pref.aichi.jp/uploaded/attachment/637073.pdf",
+     "yearNotes": "2026年度の管理事業評価。経費表の事業費(b)は2026・2025年度当初予算、2025・2024年度決算。"
+    },
+    {
+     "evaluationType": "business_project_evaluation",
+     "evidenceUrl": "https://www.pref.aichi.jp/soshiki/somubu-somu/2026hyouka.html",
+     "format": "pdf",
+     "reviewNotes": "愛知県の管理事業評価結果の公表ページから部局別調書を取得。事業コードと経費表の値をPDFの行・列位置と照合。",
+     "title": "労働委員会事務局",
+     "url": "https://www.pref.aichi.jp/uploaded/attachment/637079.pdf",
+     "yearNotes": "2026年度の管理事業評価。経費表の事業費(b)は2026・2025年度当初予算、2025・2024年度決算。"
+    },
+    {
+     "evaluationType": "business_project_evaluation",
+     "evidenceUrl": "https://www.pref.aichi.jp/soshiki/somubu-somu/2026hyouka.html",
+     "format": "pdf",
+     "reviewNotes": "愛知県の管理事業評価結果の公表ページから部局別調書を取得。事業コードと経費表の値をPDFの行・列位置と照合。",
+     "title": "収用委員会事務局",
+     "url": "https://www.pref.aichi.jp/uploaded/attachment/637083.pdf",
+     "yearNotes": "2026年度の管理事業評価。経費表の事業費(b)は2026・2025年度当初予算、2025・2024年度決算。"
+    },
+    {
+     "evaluationType": "business_project_evaluation",
+     "evidenceUrl": "https://www.pref.aichi.jp/soshiki/somubu-somu/2024hyouka.html",
+     "format": "pdf",
+     "reviewNotes": "愛知県の管理事業評価結果の公表ページから部局別調書を取得。事業コードと経費表の値をPDFの行・列位置と照合。",
+     "title": "福祉局",
+     "url": "https://www.pref.aichi.jp/uploaded/attachment/541243.pdf",
+     "yearNotes": "2024年度の管理事業評価。経費表の事業費(b)は2024・2023年度当初予算、2023・2022年度決算。"
+    },
+    {
+     "evaluationType": "business_project_evaluation",
+     "evidenceUrl": "https://www.pref.aichi.jp/soshiki/somubu-somu/2024hyouka.html",
+     "format": "pdf",
+     "reviewNotes": "愛知県の管理事業評価結果の公表ページから部局別調書を取得。事業コードと経費表の値をPDFの行・列位置と照合。",
+     "title": "保健医療局",
+     "url": "https://www.pref.aichi.jp/uploaded/attachment/537530.pdf",
+     "yearNotes": "2024年度の管理事業評価。経費表の事業費(b)は2024・2023年度当初予算、2023・2022年度決算。"
+    },
+    {
+     "evaluationType": "business_project_evaluation",
+     "evidenceUrl": "https://www.pref.aichi.jp/soshiki/somubu-somu/2024hyouka.html",
+     "format": "pdf",
+     "reviewNotes": "愛知県の管理事業評価結果の公表ページから部局別調書を取得。事業コードと経費表の値をPDFの行・列位置と照合。",
+     "title": "経済産業局",
+     "url": "https://www.pref.aichi.jp/uploaded/attachment/537429.pdf",
+     "yearNotes": "2024年度の管理事業評価。経費表の事業費(b)は2024・2023年度当初予算、2023・2022年度決算。"
+    },
+    {
+     "evaluationType": "business_project_evaluation",
+     "evidenceUrl": "https://www.pref.aichi.jp/soshiki/somubu-somu/2024hyouka.html",
+     "format": "pdf",
+     "reviewNotes": "愛知県の管理事業評価結果の公表ページから部局別調書を取得。事業コードと経費表の値をPDFの行・列位置と照合。",
+     "title": "労働局",
+     "url": "https://www.pref.aichi.jp/uploaded/attachment/537430.pdf",
+     "yearNotes": "2024年度の管理事業評価。経費表の事業費(b)は2024・2023年度当初予算、2023・2022年度決算。"
+    },
+    {
+     "evaluationType": "business_project_evaluation",
+     "evidenceUrl": "https://www.pref.aichi.jp/soshiki/somubu-somu/2024hyouka.html",
+     "format": "pdf",
+     "reviewNotes": "愛知県の管理事業評価結果の公表ページから部局別調書を取得。事業コードと経費表の値をPDFの行・列位置と照合。",
+     "title": "観光コンベンション局",
+     "url": "https://www.pref.aichi.jp/uploaded/attachment/537431.pdf",
+     "yearNotes": "2024年度の管理事業評価。経費表の事業費(b)は2024・2023年度当初予算、2023・2022年度決算。"
+    },
+    {
+     "evaluationType": "business_project_evaluation",
+     "evidenceUrl": "https://www.pref.aichi.jp/soshiki/somubu-somu/2024hyouka.html",
+     "format": "pdf",
+     "reviewNotes": "愛知県の管理事業評価結果の公表ページから部局別調書を取得。事業コードと経費表の値をPDFの行・列位置と照合。",
+     "title": "農業水産局",
+     "url": "https://www.pref.aichi.jp/uploaded/attachment/537433.pdf",
+     "yearNotes": "2024年度の管理事業評価。経費表の事業費(b)は2024・2023年度当初予算、2023・2022年度決算。"
+    },
+    {
+     "evaluationType": "business_project_evaluation",
+     "evidenceUrl": "https://www.pref.aichi.jp/soshiki/somubu-somu/2024hyouka.html",
+     "format": "pdf",
+     "reviewNotes": "愛知県の管理事業評価結果の公表ページから部局別調書を取得。事業コードと経費表の値をPDFの行・列位置と照合。",
+     "title": "農林基盤局",
+     "url": "https://www.pref.aichi.jp/uploaded/attachment/537531.pdf",
+     "yearNotes": "2024年度の管理事業評価。経費表の事業費(b)は2024・2023年度当初予算、2023・2022年度決算。"
+    },
+    {
+     "evaluationType": "business_project_evaluation",
+     "evidenceUrl": "https://www.pref.aichi.jp/soshiki/somubu-somu/2024hyouka.html",
+     "format": "pdf",
+     "reviewNotes": "愛知県の管理事業評価結果の公表ページから部局別調書を取得。事業コードと経費表の値をPDFの行・列位置と照合。",
+     "title": "建設局",
+     "url": "https://www.pref.aichi.jp/uploaded/attachment/537435.pdf",
+     "yearNotes": "2024年度の管理事業評価。経費表の事業費(b)は2024・2023年度当初予算、2023・2022年度決算。"
+    },
+    {
+     "evaluationType": "business_project_evaluation",
+     "evidenceUrl": "https://www.pref.aichi.jp/soshiki/somubu-somu/2024hyouka.html",
+     "format": "pdf",
+     "reviewNotes": "愛知県の管理事業評価結果の公表ページから部局別調書を取得。事業コードと経費表の値をPDFの行・列位置と照合。",
+     "title": "都市・交通局",
+     "url": "https://www.pref.aichi.jp/uploaded/attachment/537436.pdf",
+     "yearNotes": "2024年度の管理事業評価。経費表の事業費(b)は2024・2023年度当初予算、2023・2022年度決算。"
+    },
+    {
+     "evaluationType": "business_project_evaluation",
+     "evidenceUrl": "https://www.pref.aichi.jp/soshiki/somubu-somu/2024hyouka.html",
+     "format": "pdf",
+     "reviewNotes": "愛知県の管理事業評価結果の公表ページから部局別調書を取得。事業コードと経費表の値をPDFの行・列位置と照合。",
+     "title": "建築局",
+     "url": "https://www.pref.aichi.jp/uploaded/attachment/537437.pdf",
+     "yearNotes": "2024年度の管理事業評価。経費表の事業費(b)は2024・2023年度当初予算、2023・2022年度決算。"
+    },
+    {
+     "evaluationType": "business_project_evaluation",
+     "evidenceUrl": "https://www.pref.aichi.jp/soshiki/somubu-somu/2024hyouka.html",
+     "format": "pdf",
+     "reviewNotes": "愛知県の管理事業評価結果の公表ページから部局別調書を取得。事業コードと経費表の値をPDFの行・列位置と照合。",
+     "title": "スポーツ局",
+     "url": "https://www.pref.aichi.jp/uploaded/attachment/537438.pdf",
+     "yearNotes": "2024年度の管理事業評価。経費表の事業費(b)は2024・2023年度当初予算、2023・2022年度決算。"
+    },
+    {
+     "evaluationType": "business_project_evaluation",
+     "evidenceUrl": "https://www.pref.aichi.jp/soshiki/somubu-somu/2024hyouka.html",
+     "format": "pdf",
+     "reviewNotes": "愛知県の管理事業評価結果の公表ページから部局別調書を取得。事業コードと経費表の値をPDFの行・列位置と照合。",
+     "title": "会計局",
+     "url": "https://www.pref.aichi.jp/uploaded/attachment/537439.pdf",
+     "yearNotes": "2024年度の管理事業評価。経費表の事業費(b)は2024・2023年度当初予算、2023・2022年度決算。"
+    },
+    {
+     "evaluationType": "business_project_evaluation",
+     "evidenceUrl": "https://www.pref.aichi.jp/soshiki/somubu-somu/2024hyouka.html",
+     "format": "pdf",
+     "reviewNotes": "愛知県の管理事業評価結果の公表ページから部局別調書を取得。事業コードと経費表の値をPDFの行・列位置と照合。",
+     "title": "企業庁",
+     "url": "https://www.pref.aichi.jp/uploaded/attachment/537440.pdf",
+     "yearNotes": "2024年度の管理事業評価。経費表の事業費(b)は2024・2023年度当初予算、2023・2022年度決算。"
+    },
+    {
+     "evaluationType": "business_project_evaluation",
+     "evidenceUrl": "https://www.pref.aichi.jp/soshiki/somubu-somu/2024hyouka.html",
+     "format": "pdf",
+     "reviewNotes": "愛知県の管理事業評価結果の公表ページから部局別調書を取得。事業コードと経費表の値をPDFの行・列位置と照合。",
+     "title": "教育委員会事務局",
+     "url": "https://www.pref.aichi.jp/uploaded/attachment/537533.pdf",
+     "yearNotes": "2024年度の管理事業評価。経費表の事業費(b)は2024・2023年度当初予算、2023・2022年度決算。"
+    },
+    {
+     "evaluationType": "business_project_evaluation",
+     "evidenceUrl": "https://www.pref.aichi.jp/soshiki/somubu-somu/2024hyouka.html",
+     "format": "pdf",
+     "reviewNotes": "愛知県の管理事業評価結果の公表ページから部局別調書を取得。事業コードと経費表の値をPDFの行・列位置と照合。",
+     "title": "警察本部",
+     "url": "https://www.pref.aichi.jp/uploaded/attachment/537444.pdf",
+     "yearNotes": "2024年度の管理事業評価。経費表の事業費(b)は2024・2023年度当初予算、2023・2022年度決算。"
+    },
+    {
+     "evaluationType": "business_project_evaluation",
+     "evidenceUrl": "https://www.pref.aichi.jp/soshiki/somubu-somu/2024hyouka.html",
+     "format": "pdf",
+     "reviewNotes": "愛知県の管理事業評価結果の公表ページから部局別調書を取得。事業コードと経費表の値をPDFの行・列位置と照合。",
+     "title": "選挙管理委員会事務局",
+     "url": "https://www.pref.aichi.jp/uploaded/attachment/537445.pdf",
+     "yearNotes": "2024年度の管理事業評価。経費表の事業費(b)は2024・2023年度当初予算、2023・2022年度決算。"
+    },
+    {
+     "evaluationType": "business_project_evaluation",
+     "evidenceUrl": "https://www.pref.aichi.jp/soshiki/somubu-somu/2024hyouka.html",
+     "format": "pdf",
+     "reviewNotes": "愛知県の管理事業評価結果の公表ページから部局別調書を取得。事業コードと経費表の値をPDFの行・列位置と照合。",
+     "title": "監査委員事務局",
+     "url": "https://www.pref.aichi.jp/uploaded/attachment/537447.pdf",
+     "yearNotes": "2024年度の管理事業評価。経費表の事業費(b)は2024・2023年度当初予算、2023・2022年度決算。"
+    },
+    {
+     "evaluationType": "business_project_evaluation",
+     "evidenceUrl": "https://www.pref.aichi.jp/soshiki/somubu-somu/2024hyouka.html",
+     "format": "pdf",
+     "reviewNotes": "愛知県の管理事業評価結果の公表ページから部局別調書を取得。事業コードと経費表の値をPDFの行・列位置と照合。",
+     "title": "人事委員会事務局",
+     "url": "https://www.pref.aichi.jp/uploaded/attachment/537448.pdf",
+     "yearNotes": "2024年度の管理事業評価。経費表の事業費(b)は2024・2023年度当初予算、2023・2022年度決算。"
+    },
+    {
+     "evaluationType": "business_project_evaluation",
+     "evidenceUrl": "https://www.pref.aichi.jp/soshiki/somubu-somu/2024hyouka.html",
+     "format": "pdf",
+     "reviewNotes": "愛知県の管理事業評価結果の公表ページから部局別調書を取得。事業コードと経費表の値をPDFの行・列位置と照合。",
+     "title": "労働委員会事務局",
+     "url": "https://www.pref.aichi.jp/uploaded/attachment/537449.pdf",
+     "yearNotes": "2024年度の管理事業評価。経費表の事業費(b)は2024・2023年度当初予算、2023・2022年度決算。"
+    },
+    {
+     "evaluationType": "business_project_evaluation",
+     "evidenceUrl": "https://www.pref.aichi.jp/soshiki/somubu-somu/2024hyouka.html",
+     "format": "pdf",
+     "reviewNotes": "愛知県の管理事業評価結果の公表ページから部局別調書を取得。事業コードと経費表の値をPDFの行・列位置と照合。",
+     "title": "収用委員会事務局",
+     "url": "https://www.pref.aichi.jp/uploaded/attachment/537450.pdf",
+     "yearNotes": "2024年度の管理事業評価。経費表の事業費(b)は2024・2023年度当初予算、2023・2022年度決算。"
+    }
+   ],
+   "landingPages": [
+    {
+     "evaluationType": "business_project_evaluation",
+     "evidenceUrl": "https://www.pref.aichi.jp/soshiki/somubu-somu/2026hyouka.html",
+     "format": "html",
+     "reviewNotes": "愛知県が公表した管理事業評価の結果ページと掲載PDFを確認。",
+     "title": "2026年度管理事業評価の結果について",
+     "url": "https://www.pref.aichi.jp/soshiki/somubu-somu/2026hyouka.html",
+     "yearNotes": "2026年度の管理事業評価。"
+    }
+   ],
+   "notFound": false,
+   "notes": "2026年度の公表ページ・一覧・見方・部局別調書27点と、2024年度の未収録分。既出リンクの病院事業庁（2024年度）の調書も取得。",
+   "prefectureCode": "23",
+   "prefectureName": "愛知県"
+  }
+ ],
+ "dropped": [],
+ "upgradedToHttps": []
+}

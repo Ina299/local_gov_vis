@@ -776,7 +776,7 @@ export default function Home({ initialView = 'map', initialMetric = 'expenditure
         params.set('project', projectQuery);
         writeAmountFilter(params, amountFilter);
       }
-      if ((projectQuery || projectComparison) && projectUnit.scale === 'perCapita') params.set('amountScale', 'perCapita');
+      if ((projectQuery || projectComparison || panel?.tab === 'costs' || panel?.tab === 'projects') && projectUnit.scale === 'perCapita') params.set('amountScale', 'perCapita');
       if (selectedCode) params.set('sel', selectedCode);
       if (selectedCode?.length === 5 && scope !== 'similar' && (fiscal || budgetMatch)) params.set('scope', scope);
       if (budgetMatch && selectedCode) writeBudgetMatch(params, budgetMatch);
@@ -1231,7 +1231,7 @@ export default function Home({ initialView = 'map', initialMetric = 'expenditure
             <SankeyModal key={selectedRegion.code} budget={selectedRegion} yearlyBudgets={yearlyBudgets}
               pendingBudget={pendingBudget} retryBudget={pendingBudget ? loadError?.retry : undefined}
               initialTrend={{ ...fiscal, unit: fiscal ? scale : 'total' }}
-              fromFiscalMap={!!fiscal}
+              fromFiscalMap={!!fiscal} transparency={metricKey === 'evaluationTransparency'}
               panel={panel} onPanelChange={openPanel}
               onClose={() => projectQuery ? handleSelectCode(null) : openPanel(null)} />
           </MapProjectPeriod.Provider>

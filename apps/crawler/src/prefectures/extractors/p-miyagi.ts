@@ -4,7 +4,7 @@
  * 「事業名（1行）→事業内容→実績→決算額」の順に4つ揃う所だけを1事業として読む。順序が崩れた所（ページ送りで事業名だけが後ろに回る、
  * 事業名と事業内容が1行に混ざる等）は読まない。
  * 決算額の年度は、同じ年度の「政策評価・施策評価基本票の要旨」の「令和７年度の政策、施策及び事業の成果等を対象に、令和８年度に実施した」
- * という記載による（基本票の表には年度が印字されない）。担当課は表に印字されないため、同じ基本票の参考資料２（交付金事業の表）で事業名が一致する場合だけ担当課室を引く。
+ * という記載による（基本票の表には年度が印字されない）。担当課は表に印字されないため、同じ基本票の参考資料２・令和7年2月策定の実施計画で事業名が一致する場合だけ担当課室を引く。
  * 他施策の事業の再掲（「再」印）と「参考」欄は収録しない。令和６・７年度の基本票の「推進事業一覧シート」は
  * 決算見込額であり、事業名・担当部・担当課室が段組みで分断されるため対象外。
  */
@@ -51,6 +51,36 @@ function appendixDepartments(t: string): Map<string, { dept: string; raw: string
   return out;
 }
 
+/**
+ * 令和7年2月策定の中期実施計画。復興・サポート事業とビジョン推進事業の表はPDFの21〜53ページ。
+ * 事業名・担当課室の対応だけを参照する。金額は計画値のため、決算欄に流用しない。
+ */
+function planDepartments(inputs: CachedInput[]) {
+  const out = new Map<string, { dept: string; source: ReturnType<typeof evidence> } | null>();
+  const input = inputs.find(i => i.sourceUrl === 'https://www.pref.miyagi.jp/documents/22609/jisshikeikaku2r7.pdf');
+  if (!input || input.truncated || !nfkc(input.text.slice(0, 120)).includes('新・宮城の将来ビジョン実施計画(中期:令和7年度~令和9年度)令和7年2月')) return out;
+  const pages = [...input.text.matchAll(/No +事業名 +事業内容 +担当課室 +事業 +R7事業費/g)];
+  if (pages.length !== 33) return out;
+  pages.forEach((page, i) => {
+    for (const { text, start } of paragraphs(input.text, page.index!, pages[i + 1]?.index ?? input.text.length)) {
+      const lines = text.split('\n');
+      if (lines.filter(l => /^ *\d+ +/.test(l)).length !== 1) continue;
+      // 事業名の左端だけを読み、右隣の事業内容欄で折り返された行は含めない。
+      const name = lines.map(l => l.replace(/^ *\d+ +/, n => ' '.repeat(n.length)).match(/^ {4,15}(\S+)/)?.[1] ?? '').join('');
+      if (!name) continue;
+      const single = /(\S+(?:課|室)) +(?:R7-R[789]| {8,}\d[\d,]* +)/.exec(text);
+      const joint = lines.flatMap(l => l.match(/ +(\S+(?:課|室)) *$/)?.[1] ?? []);
+      const dept = single?.[1] ?? (joint.length === 2 && text.includes('R7-R') ? joint.join('、') : null);
+      if (!dept) continue;
+      const key = nfkc(name);
+      const old = out.get(key);
+      if (old === undefined) out.set(key, { dept, source: { ...evidence(input, text, start), page: i + 21 } });
+      else if (old?.dept !== dept) out.set(key, null);
+    }
+  });
+  return out;
+}
+
 function one(input: CachedInput, inputs: CachedInput[]): ProjectEvaluation[] {
   const t = input.text;
   if (!t.startsWith(TITLE + '\n')) return [];
@@ -58,6 +88,7 @@ function one(input: CachedInput, inputs: CachedInput[]): ProjectEvaluation[] {
   if (!youshi) return [];
   const out: ProjectEvaluation[] = [];
   const depts = appendixDepartments(t);
+  const planned = planDepartments(inputs);
   const heads = [...t.matchAll(/決算額（千円）\n\n/g)].map(m => m.index! + HEAD.length);
   heads.forEach((from, hi) => {
     const next = heads[hi + 1] ?? t.length;
@@ -89,6 +120,13 @@ function one(input: CachedInput, inputs: CachedInput[]): ProjectEvaluation[] {
         p.department = d.dept;
         p.evidence.push(evidence(input, d.raw, d.start));
         p.warnings.push('担当課室は同じ基本票の参考資料２（第２世代交付金の実施状況）の「事業を構成するR7年度推進事業名」「担当課室」の行から、事業名が一致するものを引いた。');
+      } else {
+        const plan = planned.get(nfkc(name.text));
+        if (plan) {
+          p.department = plan.dept;
+          p.evidence.push(plan.source);
+          p.warnings.push('担当課室は「新・宮城の将来ビジョン実施計画」（令和7年2月策定）の同名事業から収録。連名の場合も1事業として集計しています。決算額は評価基本票の記載です。');
+        }
       }
       out.push(p);
     }
@@ -98,7 +136,7 @@ function one(input: CachedInput, inputs: CachedInput[]): ProjectEvaluation[] {
 
 export const entries: Record<string, Entry> = {
   '04000': {
-    scope: '令和８年度政策評価・施策評価基本票の施策評価シート「主要な事業の成果」の事業名・事業内容・実績・決算額（令和７年度）、参考資料２で名前が一致する事業の担当課室。段組みで順序が崩れた行、再掲（再）・参考欄、令和６・７年度基本票の推進事業一覧（決算見込額）、反映状況説明書は対象外。',
+    scope: '令和８年度政策評価・施策評価基本票の施策評価シート「主要な事業の成果」の事業名・事業内容・実績・決算額（令和７年度）、参考資料２または同年度の実施計画で名称が一致して担当欄が一つに定まる事業の担当課室。段組みで順序が崩れた行、再掲（再）・参考欄、令和６・７年度基本票の推進事業一覧（決算見込額）、反映状況説明書は対象外。',
     extract: (input, inputs) => acrossDocuments(input, inputs, i => one(i, inputs), p => `${nfkc(p.projectName)}|${p.evaluatedFiscalYear}`),
   },
 };

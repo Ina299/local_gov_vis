@@ -14,9 +14,6 @@ import type { LocalGovBudget } from '@/types/budget';
 const SITE_URL = 'https://ina299.github.io/local_gov_vis/';
 const BASE_TITLE = '地方自治体予算マップ';
 
-// 静的エクスポートでは事前生成した47県以外のパスは存在しない
-export const dynamicParams = false;
-
 function loadBudgets(): LocalGovBudget[] {
   const path = join(process.cwd(), 'public', 'budgets.json');
   return JSON.parse(readFileSync(path, 'utf-8')) as LocalGovBudget[];

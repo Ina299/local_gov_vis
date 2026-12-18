@@ -4,6 +4,7 @@ import { needsAmountReview } from '@/lib/projectReview';
 import { memo, useState } from 'react';
 import {
   EVALUATION_STATUS_LABELS,
+  evaluationDocumentUrl,
   formatEvaluationAmount,
   formatEvaluationTimestamp,
   formatEvaluationYear,
@@ -41,7 +42,7 @@ function Evidence({ evidence, label = '抽出箇所・原文を確認' }: { evid
       <summary>{label}</summary>
       {expanded && <div className="evaluation-evidence-body">
         <div className="evaluation-inline-links">
-          <SourceLink url={evidence.sourceUrl}>原資料（{evidence.format.toUpperCase()}）</SourceLink>
+          <SourceLink url={evaluationDocumentUrl(evidence)}>原資料（{evidence.format.toUpperCase()}）</SourceLink>
           <SourceLink url={evidence.sourcePageUrl}>自治体の公開ページ</SourceLink>
         </div>
         <dl className="evaluation-provenance">
@@ -119,9 +120,10 @@ export const CoverageSummary = memo(function CoverageSummary({ sources }: { sour
 });
 
 /** 図から開いた票では、選んだ年度・区分・金額を優先し、対応する原文を明示する。 */
-export const ProjectCard = memo(function ProjectCard({ project, defaultOpen = false, selectedCost }: {
+export const ProjectCard = memo(function ProjectCard({ project, defaultOpen = false, selectedCost, children }: {
   project: ProjectEvaluation;
   defaultOpen?: boolean;
+  children?: React.ReactNode;
   selectedCost?: Pick<EvaluationAmount, 'kind' | 'fiscalYear' | 'amountYen'>;
 }) {
   const selected = (a: EvaluationAmount) => a.kind === selectedCost?.kind
@@ -167,11 +169,12 @@ export const ProjectCard = memo(function ProjectCard({ project, defaultOpen = fa
           {keyFacts.map((f, i) => <div key={i}><dt>{f.label}</dt><dd>{f.value}</dd></div>)}
         </dl>
       )}
+      {children}
       <p className="evaluation-purpose">{project.purpose ? <><strong>目的</strong> {project.purpose}</> : '事業目的は未取得です。原資料を確認してください。'}</p>
       <div className="evaluation-inline-links">
         {sources.map((evidence, index) => (
-          <SourceLink key={evidence.sourceUrl} url={evidence.sourceUrl}>
-            原資料{sources.length > 1 ? ` ${index + 1}` : ''}（{evidence.format.toUpperCase()}）
+          <SourceLink key={evidence.sourceUrl} url={evaluationDocumentUrl(evidence)}>
+            原資料{sources.length > 1 ? ` ${index + 1}` : ''}（{evidence.format.toUpperCase()}{evidence.format === 'pdf' && evidence.page ? ` ${evidence.page}ページ` : ''}）
           </SourceLink>
         ))}
         {sources.length === 0 && <span className="evaluation-muted">原資料のリンクは未記録です。</span>}

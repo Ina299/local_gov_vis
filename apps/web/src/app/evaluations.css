@@ -386,6 +386,18 @@
 .ev-rate-amounts div { display: flex; justify-content: space-between; gap: 3px 8px; flex-wrap: wrap; }
 .ev-rate-amounts dt { color: var(--ink-2); }
 .ev-rate-amounts dd { font-weight: var(--fw-medium); }
+.ev-rate-link {
+  color: var(--brand-text);
+  cursor: pointer;
+  background: transparent;
+  font: inherit;
+  border: 0;
+  min-height: 28px;
+  padding: 2px 5px;
+  margin: -4px -5px;
+  border-radius: 4px;
+}
+.ev-rate-link:hover, .ev-rate-link:focus-visible { background: var(--brand-tint); text-decoration: underline; }
 .ev-ratio .ev-rate-unavailable { font-size: var(--fs-body); color: var(--ink); margin-block: 6px; }
 .ev-rate-unavailable i { display: inline-block; width: 11px; height: 11px; margin-right: 6px; border-radius: 3px; }
 .ev-reference { background: #fff3d7; color: #805012; padding: 3px 6px; font-size: 12px; border-radius: 5px; vertical-align: middle; margin-left: 9px; }
@@ -530,7 +542,8 @@ dialog.map-dialog::backdrop { background: rgb(18 30 42 / 50%); }
 .evaluation-disclosure .evaluation-project-card { margin-top: 12px; }
 .evaluation-cost-value.selected { border-left: 3px solid var(--brand); padding-left: 12px; }
 .evaluation-reader .text-button { min-height: 36px; }
-.cost-selected > h3 { margin: 4px 0 12px; color: var(--brand-text); }
+.cost-selected-head { display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: 6px; margin-bottom: 10px; }
+.cost-selected-head #cost-flow-selected-title { color: var(--ink-2); font-size: 14px; outline: none; }
 
 /* 金額を比較する部分はデータ到着前にも同じ高さを確保する */
 .cost-controls, .cost-list-heading, .cost-list-heading label {
@@ -565,6 +578,67 @@ dialog.map-dialog::backdrop { background: rgb(18 30 42 / 50%); }
 .cost-notes p { margin: 4px 0; }
 .evaluation-cost-flow-chart { margin-top: 12px; overflow-x: auto; overflow-y: hidden; }
 .cost-diagram { min-width: 750px; }
+/* 個別事業の年度推移。グラフと表の強調位置をそろえ、金額から原票を開く。 */
+.project-history {
+  margin: 14px 0;
+  border-block: 1px solid #dce3ed;
+  font-size: 14px;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.project-history > summary { cursor: pointer; font-weight: var(--fw-bold); padding: 10px 0; color: var(--brand-text); }
+.project-history > summary span { margin-left: 6px; font-weight: var(--fw-body); color: var(--ink-2); font-size: 13px; }
+.ph-body { padding-bottom: 12px; }
+.ph-tools, .ph-key, .ph-exact, .ph-decisions { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 18px; }
+.ph-tools { justify-content: space-between; margin-bottom: 8px; }
+.ph-key span { display: flex; align-items: center; gap: 5px; font-size: 13px; }
+.ph-key i { width: 19px; border-top: 3px solid; }
+.ph-key i.ph-budget { border-top-style: dashed; }
+.ph-actual { color: #c34922; }
+.ph-budget { color: #1769bb; }
+.ph-grid { display: grid; gap: 24px; grid-template-columns: minmax(0, 1fr) minmax(430px, 1fr); align-items: center; }
+.ph-chart { padding: 0 4px 25px; min-width: 0; overflow: clip; color: var(--ink-2); font-size: 12px; }
+.ph-plot { position: relative; height: 142px; }
+.ph-column { position: absolute; top: 0; height: 100%; transform: translateX(-50%); }
+.ph-column.active { color: var(--brand-text); font-weight: bold; }
+.ph-column i, .ph-column span { position: absolute; left: 50%; }
+.ph-column span { top: 100%; transform: translateX(-50%); white-space: nowrap; }
+.ph-column i { background: currentColor; border-radius: 50%; width: 8px; height: 8px; transform: translate(-50%, -50%); }
+.ph-column i.ph-budget { background: white; border: 2px solid; border-radius: 2px; width: 11px; height: 11px; }
+.ph-column.active i { box-shadow: 0 0 0 4px #3972ae21; }
+.ph-rows { min-width: 0; max-height: 288px; overflow-y: auto; }
+.ph-rows table { width: 100%; border-collapse: collapse; text-align: right; font-size: 13px; line-height: 1.35; }
+.ph-rows th, .ph-rows td { padding: 0 8px; border-bottom: 1px solid #e1e6ee; }
+.ph-rows thead th { position: sticky; top: 0; background: #f4f6f9; font-size: 12px; color: var(--ink-2); padding-block: 6px; font-weight: var(--fw-medium); }
+.ph-rows th:first-child { text-align: left; }
+.ph-rows .active { background: #eaf3ff; }
+.ph-rows button { border: 0; color: var(--brand-text); font: inherit; cursor: pointer; text-align: right; width: 100%; min-height: 36px; background: transparent; }
+.ph-rows button:hover { text-decoration: underline; }
+.ph-rows button:focus-visible { outline-offset: -2px; }
+.ph-exact { background: #f5f8fc; border-radius: 6px; margin-top: 10px; padding: 8px 12px; font-size: 13px; }
+.ph-note, .ph-no-data { color: var(--ink-2); font-size: 12.5px; margin-top: 6px; }
+.ph-decisions { margin-top: 8px; gap: 4px 14px; }
+.ph-decisions, .ph-decisions .text-button { font-size: 13px; text-align: left; }
+@media (max-width: 880px) {
+  .ph-grid { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .ph-plot { height: 110px; }
+  .ph-tools { gap: 6px; }
+  .ph-tools .ev-unit button { padding-inline: 6px; }
+  .ph-key { gap: 9px; }
+  .ph-key i { width: 14px; }
+  .ph-rows td, .ph-rows th { padding-inline: 4px; }
+  .ph-rows button { min-height: 40px; }
+}
+@media (max-width: 480px) {
+  .ph-rows table { font-size: 12px; }
+  .ph-rows thead th { font-size: 11.5px; }
+  .ph-rows td, .ph-rows th { padding-inline: 2px; }
+  .ph-exact { gap: 3px 8px; font-size: 12px; }
+  .ph-exact > strong { flex-basis: 100%; }
+}
+
+.cost-direct { min-width: 600px; }
+.cost-brief { margin: 6px 0 0; color: var(--ink-2); font-size: 13px; }
 .cost-columns {
   display: grid;
   background: var(--surface);
@@ -634,6 +708,37 @@ dialog.map-dialog::backdrop { background: rgb(18 30 42 / 50%); }
 .cost-node.related .cost-node-info { background: #fff0e8; }
 .cost-node:hover .cost-node-info, .cost-node:focus-visible .cost-node-info { background: var(--brand-tint); }
 .cost-node:hover .cost-node-info span, .cost-node:focus-visible .cost-node-info span { text-decoration: underline; text-underline-offset: 2px; }
+/* スマホで図を選んだときも歳出総額の棒と事業名を同じ画面に収める。 */
+.cost-compact { min-width: 0; }
+.cost-compact-totals {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: var(--surface);
+  border-radius: 6px;
+  padding: 7px 8px;
+  color: var(--ink-2);
+  font-size: clamp(11.5px, 3vw, 13px);
+}
+.cost-compact-totals b { display: block; font-size: 14px; color: var(--ink); }
+.cost-compact-totals span:nth-child(2) b { color: #ad411e; }
+.cost-compact .cost-node { padding-left: 2%; font-size: 12px; line-height: 1.25; }
+.cost-compact .cost-node-info {
+  grid-template-columns: minmax(0, 1fr) 8px;
+  column-gap: 1px;
+  padding: 2px;
+}
+.cost-compact .cost-node-info span {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.cost-compact .cost-node-info b { grid-column: 1; font-size: 11.5px; }
+.cost-compact .cost-node-info i { grid-area: 1 / 2 / 3 / 3; }
+.cost-compact .cost-group .cost-node-info { width: 100%; }
+.cost-compact .cost-zoom { font-size: 14px; }
 .evaluation-cost-flow-tooltip {
   position: fixed;
   z-index: 3;
@@ -937,10 +1042,64 @@ dialog.map-dialog::backdrop { background: rgb(18 30 42 / 50%); }
 .ev-compare-primary strong { font-size: 20px; color: var(--brand-text); }
 .ev-compare-table td[tabindex] { scroll-margin-top: 74px; }
 .ev-compare-table td[tabindex]:focus { outline: 2px solid var(--brand); outline-offset: -2px; }
-.ev-total-bar, .ev-total-bar i { display: block; height: 5px; border-radius: 3px; }
-.ev-total-bar { margin: 5px 0; background: #dbe6f0; }
-.ev-total-bar i { background: #7c93ae; }
-.ev-compare-primary .ev-total-bar i { background: var(--brand); }
+.ev-rank-hint { display: inline-block; margin-inline-start: 14px; color: var(--ink-2); }
+.ev-composition { margin: 9px 0 2px; font-size: 13px; }
+.ev-composition [data-part="0"] { --segment: #1863ad; }
+.ev-composition [data-part="1"] { --segment: #158579; }
+.ev-composition [data-part="2"] { --segment: #c47921; }
+.ev-composition [data-part="3"] { --segment: #8392a7; }
+.ev-total-bar { height: 13px; border-radius: 3px; overflow: hidden; background: #dee6ee; margin-bottom: 6px; }
+.ev-total-bar > div { height: 100%; display: flex; }
+.ev-total-bar i { background: var(--segment); }
+.ev-part {
+  position: relative;
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 3px 8px;
+  width: 100%;
+  padding: 5px 0 5px 15px;
+  border: 0;
+  border-bottom: 1px solid #dbe4ef;
+  background: transparent;
+  color: var(--ink-2);
+  font: inherit;
+  line-height: 1.45;
+  text-align: left;
+}
+.ev-part::before { content: ""; position: absolute; top: 10px; left: 0; width: 9px; height: 9px; border-radius: 2px; background: var(--segment); }
+button.ev-part { cursor: pointer; color: var(--brand-text); min-height: 49px; }
+button.ev-part:hover, button.ev-part:focus-visible { background: #e1edfc; }
+button.ev-part:hover .ev-part-label { text-decoration: underline; }
+.ev-part-label { min-width: 0; overflow-wrap: anywhere; }
+.ev-part-value { flex-shrink: 0; color: var(--ink-2); font-size: 12px; }
+.ev-part-value b { display: inline-block; min-width: 47px; text-align: right; color: var(--ink); font-weight: var(--fw-medium); }
+.ev-compare-table .ev-history-link { margin: 5px 0 0 6px; vertical-align: middle; font-size: 13px; }
+@media (max-width: 820px) {
+  .ev-compare-table .ev-history-link { display: block; margin: 4px 0; padding-inline: 5px; font-size: 12px; }
+}
+@media (max-width: 1110px) {
+  .ev-compare-table[data-size="3"] .ev-part { display: block; }
+  .ev-compare-table[data-size="3"] .ev-part-value { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; }
+}
+@media (max-width: 820px) {
+  .ev-part { display: block; }
+  .ev-part-value { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; }
+  .ev-part-value b { min-width: 0; font-weight: bold; }
+  .ev-rank-hint { margin-inline-start: 0; display: block; }
+}
+@media (max-width: 579px) {
+  .ev-composition { font-size: 12px; line-height: 1.4; }
+  .ev-part { padding: 5px 0; }
+  .ev-part::before { display: none; }
+  .ev-part-label { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+  .ev-part-label::before { content: ""; display: inline-block; width: 8px; height: 8px; background: var(--segment); border-radius: 2px; margin-right: 4px; }
+  .ev-part-value { font-size: 11.5px; gap: 0 4px; }
+  .ev-compare-table[data-size="3"] button.ev-part { display: flex; flex-direction: column; gap: 3px; justify-content: space-between; min-height: 88px; }
+  .ev-compare-table[data-size="3"] .ev-part-value { width: 100%; }
+  .ev-part-value b { text-align: left; }
+  .ev-total-bar { height: 10px; }
+}
 .ev-large-amount { container-type: inline-size; }
 .ev-large-amount > span + span { display: none; }
 @container (width < 10em) {
@@ -1024,11 +1183,43 @@ dialog.map-dialog:has(> .ev-ticket-list) { width: min(680px, 100% - 1.5rem); hei
   .ev-compare-table thead th:not(:first-child) { font-size: 13px; }
   .ev-compare-table thead small { display: block; }
   .ev-compare-table tbody th, .ev-compare-table .ev-compare-guidance { grid-column: 1 / -1; }
+  /* 人口・金額の折り返しに合わせ、合計、棒、上位3件、残り、内訳の位置を列間でそろえる。 */
+  @supports (grid-template-rows: subgrid) {
+    .ev-compare-table :is(.ev-compare-actual, .ev-compare-budget) td {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: subgrid;
+      grid-row: span 9;
+    }
+    .ev-compare-table .ev-figure { grid-row: 1; }
+    .ev-composition {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: subgrid;
+      grid-row: 2 / span 5;
+    }
+    .ev-total-bar { grid-row: 1; }
+    .ev-part[data-part="0"] { grid-row: 2; }
+    .ev-part[data-part="1"] { grid-row: 3; }
+    .ev-part[data-part="2"] { grid-row: 4; }
+    .ev-part[data-part="3"] { grid-row: 5; }
+    .ev-compare-table[data-size] button.ev-part {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      min-height: 46px;
+      gap: 3px;
+    }
+    .ev-compare-table .ev-part-value { width: 100%; }
+    .ev-compare-table .ev-breakdown { grid-row: 7; justify-self: start; }
+  }
   .ev-compare-table tbody th { position: static; padding-block: 4px; border-right: 0; }
   .ev-compare-table tbody th small { display: inline; margin-left: 6px; }
   .ev-compare-table[data-size="3"] :is(td, th) { padding-inline: 6px; }
   .ev-compare-table[data-size="3"] :is(.ev-compare-actual, .ev-compare-budget) strong { font-size: clamp(12px, 3.6vw, 15px); }
   .ev-compare-table[data-size="3"] small { font-size: 11.5px; }
+  .ev-compare-table[data-size="3"] .ev-figure small span { display: inline-block; }
+  .ev-compare-table[data-size="3"] .ev-figure small { font-size: clamp(10.75px, 3.2vw, 11.5px); letter-spacing: -.02em; }
   .ev-compare-table[data-size="3"] td { font-size: 12px; }
   .ev-compare-table[data-size="3"] .ev-breakdown { font-size: 12px; }
   .ev-compare-table[data-size="3"] .ev-large-amount { letter-spacing: -.025em; }
@@ -1045,7 +1236,7 @@ dialog.map-dialog:has(> .ev-ticket-list) { width: min(680px, 100% - 1.5rem); hei
   .ev-compare-tools .ev-theme-short { display: inline; }
 }
 @media (max-width: 480px) {
-  .ev-compare-table[data-size="3"] tr:has(.ev-large-amount) td > strong { min-height: 3.2em; }
+  .ev-compare-table[data-size="3"] tr:has(.ev-large-amount) .ev-figure > strong { min-height: 3.2em; }
 }
 @media (max-height: 500px) {
   .ev-compare-head { padding-block: 0; }

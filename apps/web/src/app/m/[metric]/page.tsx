@@ -13,9 +13,6 @@ import { METRICS } from '@/lib/metrics';
 const SITE_URL = 'https://ina299.github.io/local_gov_vis/';
 const BASE_TITLE = '地方自治体予算マップ';
 
-// 静的エクスポートでは事前生成した指標以外のパスは存在しない
-export const dynamicParams = false;
-
 export function generateStaticParams(): Array<{ metric: string }> {
   return METRICS.filter((m) => m.key !== 'expenditure').map((m) => ({ metric: m.key }));
 }

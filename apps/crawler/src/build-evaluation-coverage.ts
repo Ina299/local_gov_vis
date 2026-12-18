@@ -16,7 +16,7 @@ import type { EvaluationDataset } from '../../web/src/types/evaluation';
 import type { EvidenceIndex } from '../../web/src/types/evaluationEvidence';
 import type { EvaluationIndex } from '../../web/src/lib/evaluationLoader';
 import * as flowLib from '../../web/src/lib/projectCostFlow';
-import * as amountLib from '../../web/src/lib/projectAmounts';
+import * as amountLib from '../../web/src/lib/projectAmountIndex';
 import * as coverageLib from '../../web/src/lib/evaluationCoverage';
 import type { BudgetTotalsFile, CoverageEntry, EvaluationAreaIndex, EvaluationCoverageFile, EvaluationPreviews } from '../../web/src/lib/evaluationCoverage';
 import { readdir } from 'node:fs/promises';
@@ -24,12 +24,7 @@ import { readdir } from 'node:fs/promises';
 // web 側は CommonJS として読み込まれるため、名前付き export は default 経由になることがある
 const interop = <T,>(m: T) => ((m as { default?: unknown }).default ?? m) as T;
 const { costFlowYears, defaultFlowYear } = interop(flowLib);
-const { indexProjectAmounts } = interop(amountLib);
-// 事業コストの流れ: 予算額の図を優先し、なければ決算額の図（画面の既定と同じ）
-const flowYearsOf = (projects: EvaluationDataset['projects']) => {
-  const budget = costFlowYears(projects, 5, 'budget');
-  return budget.length ? budget : costFlowYears(projects, 5, 'actual', totals);
-};
+const { projectAmountIndex } = interop(amountLib);
 const { COVERAGE_LEVELS, transparencyOf } = interop(coverageLib);
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
@@ -52,13 +47,25 @@ for (const file of (await readdir(join(publicDir, 'budgets/municipal-all'))).fil
     area.totals[b.fiscalYear] = [b.totalRevenue, b.totalExpenditure];
   }
 }
-// 事業別決算額の収録率: 年度ごとの読み取れた決算額の合計（事業コストの流れと同じ重複除去。事業数の下限なし）÷ 歳出総額（決算）
-const withTransparency = (entry: CoverageEntry, projects: EvaluationDataset['projects'] | null,
+function flowPreview(year: flowLib.CostFlowYear, initial = false): NonNullable<EvaluationPreviews[string]['flow']> {
+  return {
+    kind: year.kind, fiscalYear: year.fiscalYear, total: year.total, count: year.projects.length, initial,
+    top: year.projects.slice(0, 5).map(p => ({ name: p.name, amount: p.amount, id: p.recordIds[0] })),
+  };
+}
+
+// 収録率には事業数の下限なし。通常のプレビューと異なるときだけ、その決算の上位事業も配信する。
+const withTransparency = (entry: CoverageEntry, actual: flowLib.CostFlowYear[],
   totalsKey: string, preview: EvaluationPreviews[string]): CoverageEntry => {
-  const recorded = Object.fromEntries((projects ? costFlowYears(projects, 1, 'actual', totals) : []).map((y) => [String(y.fiscalYear), y.total]));
+  const recorded = Object.fromEntries(actual.map(y => [String(y.fiscalYear), y.total]));
   const t = transparencyOf(recorded, totals[totalsKey]);
   if (t === 0) return { ...entry, transparency: 0 };
-  if (t) preview.comparison = { recorded: recorded[t.year], total: totals[totalsKey][t.totalYear] };
+  if (t) {
+    preview.comparison = { recorded: recorded[t.year], total: totals[totalsKey][t.totalYear] };
+    if (preview.flow?.kind !== 'actual' || preview.flow.fiscalYear !== t.year) {
+      preview.comparison.flow = flowPreview(actual.find(y => y.fiscalYear === t.year)!);
+    }
+  }
   return t ? { ...entry, transparency: Math.round(t.ratio * 1e6) / 1e6, transparencyYear: t.year, transparencyTotalYear: t.totalYear } : entry;
 };
 
@@ -69,7 +76,7 @@ const amounts: Record<string, amountLib.AmountRow[]> = {};
 const addRegion = async (entry: EvidenceIndex['municipalities'][number], code: string, datasetPath?: string) => {
   let level: number;
   let flowYear: number | undefined;
-  let projects: EvaluationDataset['projects'] | null = null;
+  let actual: flowLib.CostFlowYear[] = [];
   const preview: EvaluationPreviews[string] = previews[code] = {
     status: entry.evidenceStatus,
     texts: entry.substantiveTextDocumentCount,
@@ -78,32 +85,29 @@ const addRegion = async (entry: EvidenceIndex['municipalities'][number], code: s
     records: 0,
   };
   if (datasetPath) {
-    projects = (await readJson<EvaluationDataset>(join(publicDir, datasetPath))).projects;
+    const projects = (await readJson<EvaluationDataset>(join(publicDir, datasetPath))).projects;
     preview.records = projects.length;
     // 同名の別年度分なども残し、自治体の検索結果と事業票の件数をそろえる。
+    const index = projectAmountIndex(projects);
     if (projects.length) {
-      names[code] = projects.map((p) => p.projectName);
-      amounts[code] = indexProjectAmounts(projects);
+      names[code] = projects.map(p => p.projectName);
+      amounts[code] = index.rows;
     }
-    const years = flowYearsOf(projects);
+    actual = costFlowYears(projects, 1, 'actual', totals, index);
+    const budget = costFlowYears(projects, 5, 'budget', totals, index);
+    const years = budget.length ? budget : actual.filter(y => y.projects.length >= 5);
     flowYear = defaultFlowYear(years) ?? undefined;
-    const year = years.find((y) => y.fiscalYear === flowYear);
+    const year = years.find(y => y.fiscalYear === flowYear);
     if (year) {
-      previews[code].flow = {
-        kind: year.kind,
-        fiscalYear: year.fiscalYear,
-        total: year.total,
-        count: year.projects.length,
-        initial: year.kind === 'budget' && projects.some((p) => p.initialBudget?.fiscalYear === year.fiscalYear),
-        top: year.projects.slice(0, 5).map((p) => ({ name: p.name, amount: p.amount, id: p.recordIds[0] })),
-      };
+      const initial = year.kind === 'budget' && projects.some(p => p.initialBudget?.fiscalYear === year.fiscalYear);
+      preview.flow = flowPreview(year, initial);
     }
     level = year ? 0 : 1;
   } else if (entry.substantiveTextDocumentCount > 0) level = 2;
   else if (entry.textDocumentCount > 0) level = 3;
   else if (entry.evaluationPageCount > 0) level = 4;
   else level = 5;
-  municipalities[code] = withTransparency(flowYear === undefined ? { level } : { level, flowYear }, projects, code, preview);
+  municipalities[code] = withTransparency(flowYear === undefined ? { level } : { level, flowYear }, actual, code, preview);
   return level;
 };
 

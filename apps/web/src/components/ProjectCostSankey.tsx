@@ -2,15 +2,18 @@
 
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { ProjectEvaluation } from '@/types/evaluation';
-import type { EvaluationPanel } from '@/lib/mapPanel';
-import { formatAmount } from '@/lib/format';
+import type { CostPanel, EvaluationPanel } from '@/lib/mapPanel';
+import { projectAmountIndex, type ProjectAmountIndex } from '@/lib/projectAmountIndex';
+import { prepareHistory } from '@/lib/projectHistory';
+import { ProjectCostHistory } from './ProjectCostHistory';
+import { formatAmount, formatCoverageRate, formatShare } from '@/lib/format';
 import { annualExpenditure } from '@/lib/projectReview';
 import { COST_FLOW_ANCHOR } from '@/lib/evaluationCoverage';
 import {
   FLOW_KIND_LABEL, budgetContext, costFlowLayout, costFlowYears, defaultFlowYear, flowRecords,
-  type CostFlowYear, type ExpenditureShare, type FlowNode, type FlowProject,
+  type CostFlowYear, type ExpenditureShare, type FlowFilter, type FlowProject,
 } from '@/lib/projectCostFlow';
-import { CostFlowDiagram, formatShare } from './CostFlowDiagram';
+import { CostFlowDiagram } from './CostFlowDiagram';
 import { ProjectCard } from './NormalizedEvaluationDetails';
 
 import { useMediaQuery } from './useMediaQuery';
@@ -26,7 +29,7 @@ function BudgetContext({ year, total, context, list }: {
     <div className="cost-comparison">
       {context ? <>
         <span>{year.fiscalYear}年度の歳出総額（決算）{formatAmount(context.total)}に対し
-          <b>{formatShare(context.ratio)}</b>{year.kind === 'budget' && '（予算との比較は目安）'}</span>
+          <b>{formatCoverageRate(context.ratio)}</b>{year.kind === 'budget' && '（予算との比較は目安）'}</span>
         {list && <div className="cost-meter"><i style={{ width: `${100 * context.ratio}%` }} /></div>}
       </> : <span>{!total ? `${year.fiscalYear}年度の歳出総額（決算）は未収録です。`
             : '収録合計が同年度の歳出総額を上回るため、割合は表示していません。'}</span>}
@@ -34,27 +37,28 @@ function BudgetContext({ year, total, context, list }: {
   </div>;
 }
 
-function CostList({ year, nodes, group, groupLabel, onGroup, onSelect }: {
+function CostList({ year, groups, group, groupLabel, onGroup, onSelect }: {
   year: CostFlowYear;
-  nodes: FlowNode[];
-  group?: FlowNode;
+  groups: FlowFilter[];
+  group?: FlowFilter;
   groupLabel: string;
-  onGroup: (node?: FlowNode) => void;
+  onGroup: (node?: FlowFilter) => void;
   onSelect: (project: FlowProject, button: HTMLButtonElement) => void;
 }) {
   const [limit, setLimit] = useState(30);
   const rows = group?.members ?? year.projects;
-  const groups = nodes.filter((n) => n.column === 1);
   const amount = group?.amount ?? year.total;
   return <section className="cost-list" aria-label="金額順の事業一覧">
     <div className="cost-list-heading">
-      <label>{groupLabel}
-        <select value={group?.key ?? ''} onChange={(e) => { onGroup(nodes.find((n) => n.key === e.target.value)); setLimit(30); }}>
+      {groups.length ? <label>{groupLabel}
+        <select value={group?.key ?? ''} onChange={(e) => { onGroup(groups.find((n) => n.key === e.target.value)); setLimit(30); }}>
           <option value="">すべての{groupLabel}</option>
-          {group?.column === 2 && <option value={group.key}>{group.label}</option>}
+          {group && !groups.some(g => g.key === group.key) && <option value={group.key}>{group.label}</option>}
           {groups.map((n) => <option value={n.key} key={n.key}>{n.label}（{n.count.toLocaleString()}事業）</option>)}
         </select>
-      </label>
+      </label> : group ? <button type="button" className="text-button" onClick={() => { onGroup(); setLimit(30); }}>
+        ← 全事業に戻る
+      </button> : <b>収録事業</b>}
       <span>{rows.length.toLocaleString()}事業 · {formatAmount(amount)}{group && `（収録合計の${formatShare(amount / year.total)}）`}</span>
     </div>
     <div className="cost-list-rows">
@@ -73,15 +77,21 @@ function CostList({ year, nodes, group, groupLabel, onGroup, onSelect }: {
   </section>;
 }
 
-function SelectedProject({ year, project, projects, onBack }: {
+function SelectedProject({ year, project, projects, index, onBack }: {
+  index: ProjectAmountIndex;
   year: CostFlowYear; project: FlowProject; projects: ProjectEvaluation[]; onBack: () => void;
 }) {
-  const { records, related } = useMemo(() => flowRecords(projects, project, year.fiscalYear), [projects, project, year]);
+  const { records, related } = useMemo(() => flowRecords(projects, project, year.fiscalYear, index.keys), [projects, project, year, index]);
+  const history = useMemo(() => prepareHistory(projects, index)(records[0]), [projects, index, records]);
   const cost = { kind: year.kind, fiscalYear: year.fiscalYear, amountYen: project.amount };
   return <section className="cost-selected" aria-labelledby="cost-flow-selected-title">
-    <button type="button" onClick={onBack} className="text-button">← 事業コストに戻る</button>
-    <h3 id="cost-flow-selected-title" tabIndex={-1}>{year.fiscalYear}年度の{FLOW_KIND_LABEL[year.kind]} · {formatAmount(project.amount)}</h3>
-    <ProjectCard project={records[0]} defaultOpen selectedCost={cost} />
+    <div className="cost-selected-head">
+      <button type="button" onClick={onBack} className="text-button">← 事業コストに戻る</button>
+      <h3 id="cost-flow-selected-title" tabIndex={-1}>{year.fiscalYear}年度の{FLOW_KIND_LABEL[year.kind]} · {formatAmount(project.amount)}</h3>
+    </div>
+    <ProjectCard project={records[0]} defaultOpen selectedCost={cost}>
+      <ProjectCostHistory history={history} defaultOpen initialYear={year.fiscalYear} />
+    </ProjectCard>
     {records.length > 1 && <details className="evaluation-disclosure">
       <summary>同じ金額を掲載した他の資料（{records.length - 1}件）</summary>
       {records.slice(1).map((p) => <ProjectCard key={p.id} project={p} selectedCost={cost} />)}
@@ -97,23 +107,30 @@ export function ProjectCostSankey({ projects, municipalityCode, municipalityName
   projects: ProjectEvaluation[];
   municipalityCode: string;
   municipalityName: string;
-  panel: Extract<EvaluationPanel, { tab: 'costs' }>;
+  panel: CostPanel;
   onPanelChange: (panel: EvaluationPanel) => void;
 }) {
-  const actual = useMemo(() => costFlowYears(projects, 5, 'actual'), [projects]);
-  const budget = useMemo(() => costFlowYears(projects, 5, 'budget'), [projects]);
-  const years = !budget.length || (panel.kind === 'actual' && actual.length) ? actual : budget;
+  const index = useMemo(() => projectAmountIndex(projects), [projects]);
+  // 通常の地図では5件以上ある区分を優先。収録率や個票から指定された少数事業の年度も開ける。
+  const actual = useMemo(() => costFlowYears(projects, 1, 'actual', undefined, index), [projects, index]);
+  const budget = useMemo(() => costFlowYears(projects, 1, 'budget', undefined, index), [projects, index]);
+  const preferActual = panel.kind ? panel.kind === 'actual'
+    : !budget.some(y => y.projects.length >= 5) && actual.some(y => y.projects.length >= 5);
+  const years = !budget.length || (preferActual && actual.length) ? actual : budget;
   const fiscalYear = defaultFlowYear(years, panel.fiscalYear) ?? undefined;
   const year = years.find((y) => y.fiscalYear === fiscalYear);
   const initial = year?.kind === 'budget' && projects.some((p) => p.initialBudget?.fiscalYear === fiscalYear);
   const groupLabel = initial ? '款' : '部局';
-  const layout = useMemo(() => year && costFlowLayout(year, 10, 15, groupLabel), [year, groupLabel]);
-
   const narrow = useMediaQuery('(max-width: 879px)');
+  const maxGroups = narrow ? 5 : 10;
+  const maxProjects = narrow ? 8 : 15;
+  const layout = useMemo(() => year && costFlowLayout(year, maxGroups, maxProjects, groupLabel, narrow),
+    [year, maxGroups, maxProjects, groupLabel, narrow]);
+
   const [mode, setMode] = useState<'diagram' | 'list'>();
   const list = mode ? mode === 'list' : narrow;
-  const [group, setGroup] = useState<FlowNode>();
-  const visibleGroup = group && layout?.nodes.includes(group) ? group : undefined;
+  const [group, setGroup] = useState<FlowFilter>();
+  const visibleGroup = group && (layout?.filters.includes(group) || layout?.nodes.some(n => n === group)) ? group : undefined;
   // 1枚の票に複数年度や両区分の数字がある。共有リンクの指定に合わない金額は開かない。
   const unavailable = (panel.kind !== undefined && panel.kind !== year?.kind)
     || (panel.fiscalYear !== undefined && panel.fiscalYear !== fiscalYear);
@@ -135,7 +152,7 @@ export function ProjectCostSankey({ projects, municipalityCode, municipalityName
   }, [selected]);
 
   if (!year || !layout) return <div className="evaluation-state">
-    <h3>集計できる事業が5件以上の年度はありません</h3>
+    <h3>図に表示できる事業費がありません</h3>
     <button type="button" className="text-button" onClick={() => onPanelChange({ tab: 'projects' })}>事業票を検索する</button>
   </div>;
 
@@ -152,7 +169,7 @@ export function ProjectCostSankey({ projects, municipalityCode, municipalityName
     origin.current = { button, scroll: button.closest('.sankey-body')?.scrollTop ?? 0 };
     onPanelChange({ tab: 'costs', kind, fiscalYear, recordId: p.recordIds[0] });
   };
-  const switchMode = (view: 'diagram' | 'list', node?: FlowNode) => {
+  const switchMode = (view: 'diagram' | 'list', node?: FlowFilter) => {
     setMode(view);
     setGroup(node);
     if (node) {
@@ -162,7 +179,7 @@ export function ProjectCostSankey({ projects, municipalityCode, municipalityName
     }
   };
   return <section ref={section} id={COST_FLOW_ANCHOR} className="evaluation-cost-flow" aria-label={`${municipalityName}の事業コストの流れ`}>
-    {selected && <SelectedProject year={year} projects={projects} project={selected}
+    {selected && <SelectedProject key={selected.key} year={year} projects={projects} project={selected} index={index}
       onBack={() => onPanelChange({ tab: 'costs', kind, fiscalYear })} />}
     <div hidden={!!selected}>
       {recordId && !selected && <p role="alert">指定された事業はこの年度の集計にありません。</p>}
@@ -192,13 +209,14 @@ export function ProjectCostSankey({ projects, municipalityCode, municipalityName
         <summary>要確認の決算額を{year.review.length}事業分、集計から除外しました</summary>
         <p>1事業で同年度の歳出総額を上回ります。資料の単位や会計の範囲を確認してください。</p>
         {year.review.map(p => <button key={p.key} className="text-button" type="button"
-          onClick={() => onPanelChange({ tab: 'projects', query: p.name, nameOnly: true })}>
+          onClick={() => onPanelChange({ tab: 'projects', query: projects.find(item => item.id === p.recordIds[0])?.projectName ?? p.name, nameOnly: true })}>
           {p.name}（原資料の表記から換算　{p.amount.toLocaleString('ja-JP')}円） ›
         </button>)}
       </details>}
+      {!list && layout.direct && <p className="cost-brief">収録額の半分以上で所管を確認できないため、事業別に表示しています。</p>}
       {!list && <CostFlowDiagram key={`${kind}${fiscalYear}`} layout={layout} groupLabel={groupLabel}
         context={context} kind={kind} onSelect={(n, button) =>
-        n.project ? select(n.project, button) : switchMode('list', n)} />}
+          n.project ? select(n.project, button) : switchMode('list', n)} />}
       <BudgetContext year={year} total={total} context={context} list={list} />
       <details className="cost-notes">
         <summary>{initial ? '当初予算書（予備費を含む）' : '評価資料で金額を確認できた事業のみ'}
@@ -210,9 +228,10 @@ export function ProjectCostSankey({ projects, municipalityCode, municipalityName
           同年度の{FLOW_KIND_LABEL[kind]}が一つに決まらない{year.ambiguous}件を除いています。</p>}
         {context && <p>図の左端の棒全体は同年度の歳出総額（決算）です。色の付いた部分が収録事業の合計額で、右側ではその合計額を100%として内訳を示します。
           {kind === 'budget' && '予算額と決算額の比較は参考値です。'}</p>}
-        <p>図は{groupLabel}の上位10件と事業の上位15件を個別に表示します。一覧の棒は表示中の最大金額に対する比率、割合は収録合計に対する比率です。</p>
+        <p>図と一覧は正の金額を対象にし、図では{!layout.direct && `${groupLabel}の上位${maxGroups}件と`}事業の上位{maxProjects}件を個別に表示します。
+          一覧の棒は表示中の最大金額に対する比率、割合は収録合計に対する比率です。</p>
       </details>
-      {list && <CostList key={`${kind}${fiscalYear}`} year={year} nodes={layout.nodes} group={visibleGroup}
+      {list && <CostList key={`${kind}${fiscalYear}`} year={year} groups={layout.filters} group={visibleGroup}
         groupLabel={groupLabel} onGroup={setGroup} onSelect={select} />}
     </div>
   </section>;

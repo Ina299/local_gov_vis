@@ -68,6 +68,9 @@ describe('evaluation links on the map', () => {
   it('opens the most detailed available entry for each coverage level', () => {
     expect([0, 1, 2, 3, 4, 5].map((level) => evaluationPanel({ level }).tab))
       .toEqual(['costs', 'projects', 'sources', 'sources', 'sources', 'sources']);
+    const partial = { level: 1, transparency: 0.3, transparencyYear: 2023, transparencyTotalYear: 2023 };
+    expect(evaluationPanel(partial, undefined, true)).toEqual({ tab: 'costs', kind: 'actual', fiscalYear: 2023 });
+    expect(evaluationPanel(partial)).toEqual({ tab: 'projects' });
     expect(evaluationPanel()).toEqual({ tab: 'sources' });
     expect(evaluationPanel(undefined, { records: 3 })).toEqual({ tab: 'projects' });
     expect(evaluationPanel(undefined, { records: 0 })).toEqual({ tab: 'sources' });
