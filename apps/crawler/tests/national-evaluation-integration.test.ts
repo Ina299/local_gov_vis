@@ -141,7 +141,10 @@ test('bounded reader rejects oversized, non-regular and symbolic-link inputs', a
     await symlink(join(temporary, 'source'), join(temporary, 'linked'));
     await assert.rejects(readBoundedFile(join(temporary, 'source'), 5), /oversized input file/);
     await assert.rejects(readBoundedFile(temporary, 100), /Invalid or oversized input file/);
-    await assert.rejects(readBoundedFile(join(temporary, 'linked'), 100), /ELOOP/);
+    await assert.rejects(readBoundedFile(join(temporary, 'linked'), 100), { code: 'ELOOP' });
+    assert.equal((await readBoundedFile(join(temporary, 'source'), 6)).toString(), '123456');
+    await rm(join(temporary, 'source'));
+    await assert.rejects(readBoundedFile(join(temporary, 'linked'), 100), { code: 'ELOOP' });
   } finally { await rm(temporary, { recursive: true, force: true }); }
 });
 

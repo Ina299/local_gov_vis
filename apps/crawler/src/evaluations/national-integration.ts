@@ -158,17 +158,27 @@ export function validateShardBytes(row: MunicipalityIndexEntry, bytes: Buffer, g
 
 /** Regular, non-symlink files only, with a hard bound checked before allocation/read. */
 export async function readBoundedFile(path: string, maximumBytes: number): Promise<Buffer> {
-  const handle = await open(path, constants.O_RDONLY | constants.O_NOFOLLOW);
+  // Windows の Node.js には O_NOFOLLOW がない。開く前にリンクを拒否し、
+  // 読み取りの前に開いたファイルが確認済みの実体と同じか照合する。
+  const noFollow = constants.O_NOFOLLOW ?? 0;
+  const entry = noFollow ? undefined : await lstat(path, { bigint: true });
+  if (entry?.isSymbolicLink()) {
+    throw Object.assign(new Error(`ELOOP: symbolic link not allowed: ${path}`), { code: 'ELOOP' });
+  }
+  if (entry) check(entry.isFile(), `Invalid or oversized input file: ${path}`);
+  const handle = await open(path, constants.O_RDONLY | noFollow);
   try {
-    const stat = await handle.stat();
+    const stat = await handle.stat({ bigint: true });
+    if (entry) check(entry.dev === stat.dev && entry.ino === stat.ino, `Input changed while opening: ${path}`);
     check(stat.isFile() && stat.size > 0 && stat.size <= maximumBytes, `Invalid or oversized input file: ${path}`);
-    const bytes = Buffer.alloc(stat.size + 1); let length = 0;
+    const size = Number(stat.size);
+    const bytes = Buffer.alloc(size + 1); let length = 0;
     while (length < bytes.length) {
       const read = await handle.read(bytes, length, bytes.length - length, length);
       if (!read.bytesRead) break;
       length += read.bytesRead;
     }
-    check(length === stat.size, `Input changed while reading: ${path}`);
+    check(length === size, `Input changed while reading: ${path}`);
     return bytes.subarray(0, length);
   } finally { await handle.close(); }
 }
