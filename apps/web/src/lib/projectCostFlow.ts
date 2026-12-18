@@ -157,8 +157,10 @@ export interface FlowLayout { nodes: FlowNode[]; ribbons: FlowRibbon[]; height: 
 /** 横方向は viewBox の比率、縦方向は CSS px。最小行高は棒・ラベル・操作領域で共通。 */
 export const FLOW = { width: 1000, top: 4, row: 24, gap: 4, nodeW: 12, x: [12, 245, 586] as const };
 
+export interface ExpenditureShare { total: number; ratio: number }
+
 /** 歳出総額のうち収録できた事業の割合。比べられない（未収録・収録額が上回る）ときは null */
-export function budgetContext(recordedTotal: number, totalExpenditure: number | undefined): { total: number; ratio: number } | null {
+export function budgetContext(recordedTotal: number, totalExpenditure: number | undefined): ExpenditureShare | null {
   if (!totalExpenditure || totalExpenditure <= 0 || recordedTotal > totalExpenditure) return null;
   return { total: totalExpenditure, ratio: recordedTotal / totalExpenditure };
 }

@@ -557,7 +557,7 @@ dialog.map-dialog::backdrop { background: rgb(18 30 42 / 50%); }
 }
 .cost-context strong { margin-left: 12px; font-size: 21px; color: var(--ink); }
 .cost-comparison { justify-self: end; min-height: 40px; width: min(100%, 560px); display: flex; flex-direction: column; justify-content: center; }
-.cost-comparison b { margin: 0 4px; color: var(--ink); }
+.cost-comparison b { margin: 0 4px; color: var(--ink); white-space: nowrap; }
 .cost-meter { height: 6px; border-radius: 3px; overflow: hidden; margin-top: 7px; background: #dce1e7; }
 .cost-meter i { display: block; height: 100%; background: #df7658; }
 .cost-notes { margin: 2px 0 6px; font-size: 13px; color: var(--ink-2); }
@@ -567,7 +567,6 @@ dialog.map-dialog::backdrop { background: rgb(18 30 42 / 50%); }
 .cost-diagram { min-width: 750px; }
 .cost-columns {
   display: grid;
-  grid-template-columns: 24.5% 34.1% 1fr;
   background: var(--surface);
   border-radius: 6px;
   color: var(--ink-2);
@@ -579,6 +578,17 @@ dialog.map-dialog::backdrop { background: rgb(18 30 42 / 50%); }
 .cost-columns span:first-child { padding-left: 12px; }
 .cost-plot { position: relative; font-variant-numeric: tabular-nums; }
 .cost-plot svg { display: block; }
+.cost-budget-label, .cost-zoom {
+  position: absolute;
+  white-space: nowrap;
+  pointer-events: none;
+  font-size: 12px;
+  color: var(--ink-2);
+}
+.cost-budget-label { transform: translateY(-100%); padding-bottom: 8px; }
+.cost-budget-label b { display: block; font-size: 16px; color: var(--ink); }
+.cost-budget-label strong { color: #ad411e; font-size: 14px; }
+.cost-zoom { transform: translate(-50%, -50%); color: #98401f; font-weight: var(--fw-medium); }
 .cost-root, .cost-node {
   position: absolute;
   transform: translateY(-50%);
@@ -587,7 +597,6 @@ dialog.map-dialog::backdrop { background: rgb(18 30 42 / 50%); }
   font-family: var(--font);
 }
 .cost-root {
-  left: 3%;
   padding: 4px 8px;
   border-radius: 6px;
   background: #fffD;
@@ -597,7 +606,6 @@ dialog.map-dialog::backdrop { background: rgb(18 30 42 / 50%); }
 .cost-root b { display: block; font-size: 16px; }
 .cost-node {
   padding: 0 0 0 1.7%;
-  width: 41.4%;
   background: none;
   border: 0;
   display: flex;
@@ -618,7 +626,7 @@ dialog.map-dialog::backdrop { background: rgb(18 30 42 / 50%); }
 .cost-node-info span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cost-node-info b { color: var(--ink); font-size: 12.5px; font-weight: var(--fw-medium); }
 .cost-node-info i { font: 16px/1 var(--latin); text-align: right; }
-.cost-group { width: 30.5%; color: var(--ink); }
+.cost-group { color: var(--ink); }
 .cost-group .cost-node-info { background: #fffe; width: auto; max-width: 100%; }
 .cost-group span:first-child { font-weight: var(--fw-medium); }
 .cost-rest { color: var(--ink-2); }

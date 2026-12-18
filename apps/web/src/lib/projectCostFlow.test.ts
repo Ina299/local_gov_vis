@@ -135,8 +135,11 @@ describe('project cost flow', () => {
 });
 
 describe('budget context', () => {
-  it('compares with the whole expenditure only when it is known and larger', () => {
+  it('compares with the same-year total up to and including 100%', () => {
     expect(budgetContext(50, 1000)).toEqual({ total: 1000, ratio: 0.05 });
+    expect(budgetContext(1000, 1000)).toEqual({ total: 1000, ratio: 1 });
+    expect(budgetContext(1, 5000)?.ratio).toBe(0.0002);
+    expect(budgetContext(50, 0)).toBeNull();
     expect(budgetContext(50, undefined)).toBeNull();
     expect(budgetContext(2000, 1000)).toBeNull();
   });

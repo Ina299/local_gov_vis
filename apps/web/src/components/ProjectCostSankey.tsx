@@ -8,16 +8,16 @@ import { annualExpenditure } from '@/lib/projectReview';
 import { COST_FLOW_ANCHOR } from '@/lib/evaluationCoverage';
 import {
   FLOW_KIND_LABEL, budgetContext, costFlowLayout, costFlowYears, defaultFlowYear, flowRecords,
-  type CostFlowYear, type FlowNode, type FlowProject,
+  type CostFlowYear, type ExpenditureShare, type FlowNode, type FlowProject,
 } from '@/lib/projectCostFlow';
 import { CostFlowDiagram, formatShare } from './CostFlowDiagram';
 import { ProjectCard } from './NormalizedEvaluationDetails';
 
 import { useMediaQuery } from './useMediaQuery';
 
-function BudgetContext({ code, year }: { code: string; year: CostFlowYear }) {
-  const total = annualExpenditure(code, year.fiscalYear);
-  const context = budgetContext(year.total, total);
+function BudgetContext({ year, total, context, list }: {
+  year: CostFlowYear; total?: number; context: ExpenditureShare | null; list: boolean;
+}) {
   return <div className="cost-context">
     <div>
       <span>収録した{year.projects.length.toLocaleString()}事業の{FLOW_KIND_LABEL[year.kind]}</span>
@@ -27,7 +27,7 @@ function BudgetContext({ code, year }: { code: string; year: CostFlowYear }) {
       {context ? <>
         <span>{year.fiscalYear}年度の歳出総額（決算）{formatAmount(context.total)}に対し
           <b>{formatShare(context.ratio)}</b>{year.kind === 'budget' && '（予算との比較は目安）'}</span>
-        <div className="cost-meter"><i style={{ width: `${100 * context.ratio}%` }} /></div>
+        {list && <div className="cost-meter"><i style={{ width: `${100 * context.ratio}%` }} /></div>}
       </> : <span>{!total ? `${year.fiscalYear}年度の歳出総額（決算）は未収録です。`
             : '収録合計が同年度の歳出総額を上回るため、割合は表示していません。'}</span>}
     </div>
@@ -140,6 +140,8 @@ export function ProjectCostSankey({ projects, municipalityCode, municipalityName
   </div>;
 
   const { kind } = year;
+  const total = annualExpenditure(municipalityCode, year.fiscalYear);
+  const context = budgetContext(year.total, total);
   if (unavailable) return <div className="evaluation-state" role="alert">
     <h3>{panel.fiscalYear ? panel.fiscalYear + '年度' : '指定年度'}の{panel.kind ? FLOW_KIND_LABEL[panel.kind] : '事業費'}は集計できません</h3>
     <button type="button" className="evaluation-button" onClick={() => onPanelChange({ tab: 'costs', kind, fiscalYear })}>
@@ -194,9 +196,10 @@ export function ProjectCostSankey({ projects, municipalityCode, municipalityName
           {p.name}（原資料の表記から換算　{p.amount.toLocaleString('ja-JP')}円） ›
         </button>)}
       </details>}
-      {!list && <CostFlowDiagram key={`${kind}${fiscalYear}`} layout={layout} groupLabel={groupLabel} onSelect={(n, button) =>
+      {!list && <CostFlowDiagram key={`${kind}${fiscalYear}`} layout={layout} groupLabel={groupLabel}
+        context={context} kind={kind} onSelect={(n, button) =>
         n.project ? select(n.project, button) : switchMode('list', n)} />}
-      <BudgetContext year={year} code={municipalityCode} />
+      <BudgetContext year={year} total={total} context={context} list={list} />
       <details className="cost-notes">
         <summary>{initial ? '当初予算書（予備費を含む）' : '評価資料で金額を確認できた事業のみ'}
           {year.conflicting + year.ambiguous > 0 && ' · 集計からの除外あり'} <span>集計方法</span></summary>
@@ -205,6 +208,8 @@ export function ProjectCostSankey({ projects, municipalityCode, municipalityName
           同額の再掲は一度だけ数えます。会計の範囲が異なる場合があり、収録合計と普通会計の歳出総額は一致しません。</p>
         {(year.conflicting > 0 || year.ambiguous > 0) && <p>再掲で金額が食い違う{year.conflicting}事業と、
           同年度の{FLOW_KIND_LABEL[kind]}が一つに決まらない{year.ambiguous}件を除いています。</p>}
+        {context && <p>図の左端の棒全体は同年度の歳出総額（決算）です。色の付いた部分が収録事業の合計額で、右側ではその合計額を100%として内訳を示します。
+          {kind === 'budget' && '予算額と決算額の比較は参考値です。'}</p>}
         <p>図は{groupLabel}の上位10件と事業の上位15件を個別に表示します。一覧の棒は表示中の最大金額に対する比率、割合は収録合計に対する比率です。</p>
       </details>
       {list && <CostList key={`${kind}${fiscalYear}`} year={year} nodes={layout.nodes} group={visibleGroup}
