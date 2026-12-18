@@ -159,17 +159,22 @@ export function SankeyModal({
   const isEvaluation = panel.tab !== 'flow' && panel.tab !== 'changes';
   // 一度開いた評価資料を保持する。大きな事業票の再取得とタブ移動時の位置ずれを防ぐ。
   const lastEvaluation = useRef<EvaluationPanel | null>(null);
+  const lastChanges = useRef<Extract<MapPanel, { tab: 'changes' }>>({ tab: 'changes' });
+  useEffect(() => {
+    if (panel.tab === 'changes') lastChanges.current = panel;
+  }, [panel]);
   const evaluation = isEvaluation ? panel as EvaluationPanel : lastEvaluation.current;
   useEffect(() => {
     if (evaluation) lastEvaluation.current = evaluation;
     setTip(null);
   }, [evaluation]);
   const tab = isEvaluation ? 'evaluation' : panel.tab;
-  const labels = { flow: '収支図', changes: '年度増減', evaluation: '事務事業評価' };
+  const labels = { flow: '収支図', changes: '年度推移', evaluation: '事務事業評価' };
   const tabs = ['flow', 'changes', 'evaluation'] as const;
   const switchTab = (next: typeof tabs[number]) => {
     if (next === tab) return;
-    onPanelChange(next === 'evaluation' ? evaluation ?? evaluationPanel(budget.evaluationCoverage) : { tab: next });
+    if (next === 'evaluation') onPanelChange(evaluation ?? evaluationPanel(budget.evaluationCoverage));
+    else onPanelChange(next === 'changes' ? lastChanges.current : { tab: 'flow' });
   };
 
   return (
@@ -200,8 +205,9 @@ export function SankeyModal({
       {!isEvaluation && <div key={tab} className="sankey-body" role="tabpanel" aria-labelledby={`map-tab-${tab}`}>
       {pendingBudget ? retryBudget ? (
         <div role="alert">財政内訳を読み込めませんでした。<button type="button" className="text-button" onClick={retryBudget}>再試行</button></div>
-      ) : <p role="status">財政内訳を読み込んでいます…</p> : tab === 'changes' ? (
-        <BudgetYearChanges key={`${budget.code}-${budget.fiscalYear}`} budget={budget} yearlyBudgets={yearlyBudgets} />
+      ) : <p role="status">財政内訳を読み込んでいます…</p> : panel.tab === 'changes' ? (
+        <BudgetYearChanges budget={budget} yearlyBudgets={yearlyBudgets} options={panel}
+          onChange={options => onPanelChange({ tab: 'changes', ...options })} />
       ) : (
         <>
       <p className="attribution">

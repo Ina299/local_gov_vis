@@ -2297,19 +2297,191 @@ a.text-button {
 .evaluation-key-facts dt { color: #536879; font-size: .78rem; }
 .evaluation-key-facts dd { margin: 0; font-size: 1.05rem; font-weight: 600; color: #1a1a2e; }
 .evaluation-warning-details > summary { cursor: pointer; color: #536879; font-size: .83rem; margin: 6px 0; }
-.year-changes { padding: 12px 0; }
-.year-change-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 16px; }
-.year-change-controls label { display: flex; align-items: center; gap: 6px; font-size: 13px; }
-.year-change-controls select { padding: 8px; border: 1px solid #d8d6cf; border-radius: 6px; background: #fff; color: #1a1a2e; }
-.year-change-scroll { overflow-x: auto; margin: 16px 0; }
-.year-change-table { width: 100%; min-width: 560px; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
-.year-change-table caption { text-align: left; font-weight: 600; padding: 0 0 12px; }
-.year-change-table th, .year-change-table td { padding: 11px 12px; border-bottom: 1px solid #e7e9ec; text-align: right; white-space: nowrap; }
-.year-change-table th:first-child { text-align: left; white-space: normal; min-width: 130px; }
-.year-change-table thead, .year-change-total { background: #f3f4f6; font-weight: 600; }
-.year-change-increase { color: #a64216; }
-.year-change-decrease { color: #17629c; }
-.year-change-empty { padding: 24px 12px; background: #f3f4f6; border-radius: 6px; }
-@media (max-width: 700px) {
-  .year-change-controls { gap: 8px; }
+/* 年度推移。地図の詳細画面の実幅に合わせ、比較する2年度は常に残す。 */
+.year-changes {
+  container: annual / inline-size;
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: normal;
+}
+.trend-controls, .year-change-controls, .year-change-controls > div, .year-change-controls label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.trend-controls { scroll-margin-top: 16px; }
+.trend-controls .comparison-segmented { flex: none; }
+.trend-controls .comparison-segmented:last-child { margin-left: auto; }
+.trend-controls .comparison-segmented button { font-size: 13px; min-height: 36px; padding-inline: 16px; }
+.year-changes select {
+  min-width: 0;
+  min-height: 38px;
+  padding: 4px 8px;
+  background: var(--paper);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-btn);
+  font-size: 13px;
+  color: var(--ink);
+  cursor: pointer;
+}
+.trend-controls select { width: 174px; font-weight: var(--fw-medium); }
+.trend-overview {
+  display: grid;
+  grid-template-columns: minmax(225px, 25%) minmax(0, 1fr);
+  align-items: center;
+  margin: 12px 0 18px;
+  padding: 0 0 16px;
+  border-bottom: var(--card-border);
+}
+.trend-readout { display: grid; align-content: start; gap: 4px; padding-right: 12px; }
+.trend-readout h4 { font-size: 14px; font-weight: var(--fw-medium); }
+.trend-readout strong { font-size: clamp(24px, 3cqw, 32px); letter-spacing: -.02em; line-height: 1.25; }
+.trend-readout > span { color: var(--ink-3); font-size: var(--fs-small); }
+.trend-readout > div { color: var(--ink-2); font-size: 13px; margin-top: 8px; }
+.trend-readout b { font-weight: var(--fw-bold); }
+.year-change-increase { color: #ad411e; }
+.year-change-decrease { color: #165fa3; }
+
+.trend-plot {
+  --pad-top: 44px;
+  --pad-bottom: 52px;
+  position: relative;
+  isolation: isolate;
+  height: 214px;
+  display: flex;
+  padding: var(--pad-top) 0 var(--pad-bottom);
+  color: var(--brand);
+}
+.trend-scale { position: absolute; top: 0; right: 0; color: var(--ink-3); font-size: 12px; }
+.trend-lines {
+  position: absolute;
+  inset: var(--pad-top) 0 var(--pad-bottom);
+  color: var(--brand);
+  pointer-events: none;
+  background: linear-gradient(var(--hair) 1px, transparent 1px) 0 0 / 100% 33.333%;
+  box-shadow: 0 1px var(--hair);
+}
+.trend-plot button {
+  flex: 1 1 0;
+  min-width: 0;
+  position: relative;
+  border: 0;
+  background: transparent;
+  font-variant-numeric: tabular-nums;
+  font-size: 13px;
+  color: var(--ink-2);
+  cursor: pointer;
+}
+.trend-plot button::before {
+  content: '';
+  position: absolute;
+  inset: -25px 2px -48px;
+  border-radius: var(--radius-sm);
+  z-index: -1;
+}
+.trend-plot button.is-active { color: var(--brand-text); font-weight: var(--fw-bold); }
+.trend-plot button.is-active::before { background: var(--brand-tint); }
+.trend-point, .trend-point i, .trend-point span, .trend-year { position: absolute; left: 50%; }
+.trend-point i {
+  width: 10px;
+  height: 10px;
+  border: 2px solid var(--brand);
+  border-radius: 50%;
+  background: var(--paper);
+  transform: translate(-50%, -50%);
+}
+.is-active .trend-point i { background: var(--brand); border-color: white; box-shadow: 0 0 0 1px var(--brand); }
+.trend-point span {
+  bottom: 7px;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  text-shadow: -1px -1px 2px var(--paper), 1px 1px 2px var(--paper), 0 0 3px var(--paper);
+}
+.trend-point span.is-below { top: 7px; bottom: auto; }
+.trend-year { bottom: -44px; transform: translateX(-50%); }
+
+.year-change-controls { flex-wrap: wrap; justify-content: space-between; font-size: 13px; color: var(--ink-2); }
+.year-change-controls h4 { color: var(--ink); font-size: var(--fs-h2); }
+.year-change-controls h4 span { font-weight: var(--fw-body); font-size: var(--fs-small); color: var(--ink-2); }
+.year-change-controls label { gap: 6px; white-space: nowrap; }
+.year-change-table { width: 100%; border-collapse: collapse; font-size: var(--fs-small); letter-spacing: 0; }
+.year-change-table caption, .trend-notes { color: var(--ink-3); text-align: left; font-size: 12px; }
+.year-change-table caption { padding: 4px 0 10px; }
+.year-change-table th, .year-change-table td { padding: 6px; text-align: right; white-space: nowrap; }
+.year-change-table tr { border-bottom: var(--card-border); }
+.year-change-table thead { position: sticky; top: 0; z-index: 1; background: var(--surface); color: var(--ink-2); }
+.year-change-table th { font-weight: var(--fw-medium); }
+.year-change-table th:first-child { text-align: left; padding-left: 10px; }
+.year-change-table tbody th { padding-block: 0; }
+.year-change-table th:nth-child(2), .trend-spark-cell { text-align: center; }
+.year-change-table :is(.is-from, .is-to) { background-color: rgb(42 120 214 / 5%); }
+.year-change-table thead :is(.is-from, .is-to) { color: var(--brand-text); font-weight: var(--fw-bold); }
+.year-change-table :is(.is-to, .trend-delta) { font-weight: var(--fw-bold); }
+.year-change-table tbody tr.is-selected { background: var(--brand-tint); }
+.year-change-table tbody tr:not(.is-selected):hover { background: var(--surface); }
+.year-change-table button {
+  min-height: 42px;
+  width: 100%;
+  border: 0;
+  background: transparent;
+  color: var(--brand-text);
+  cursor: pointer;
+  font-weight: var(--fw-medium);
+  text-align: left;
+}
+.year-change-table button:hover { text-decoration: underline; }
+.year-change-table .is-selected button { font-weight: var(--fw-bold); }
+.trend-spark { width: 90px; height: 28px; display: block; margin: auto; color: #4479af; }
+.is-selected .trend-spark { color: var(--brand-text); }
+.trend-notes { margin-top: 16px; line-height: 1.8; }
+
+@container annual (width < 1000px) {
+  .year-change-table .is-other { display: none; }
+}
+@container annual (width < 750px) {
+  .trend-overview { display: block; margin-bottom: 12px; padding-bottom: 8px; }
+  .trend-readout { grid-template-columns: auto 1fr; align-items: end; gap: 0 8px; padding: 0; }
+  .trend-readout h4 { grid-column: 1 / -1; font-size: 13px; }
+  .trend-readout > div { margin-top: 4px; grid-column: 1 / -1; }
+  .trend-plot { height: 185px; }
+}
+@container annual (width < 640px) {
+  .trend-controls { gap: 6px; }
+  .trend-controls .comparison-segmented button { padding-inline: 8px; font-size: 12px; }
+  .year-changes select { font-size: 12px; padding-inline: 5px; }
+  .trend-plot button { font-size: 12px; letter-spacing: 0; }
+  .year-change-controls > div { justify-content: space-between; width: 100%; }
+  .year-change-controls, .year-change-controls label { gap: 4px; font-size: 12px; }
+  .year-change-table { display: block; font-size: 12px; }
+  .year-change-table caption, .year-change-table thead, .year-change-table tbody { display: block; }
+  .year-change-table caption { padding: 8px 0; }
+  .year-change-table tr {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    grid-template-areas: "name spark amount" "start end percent";
+    align-items: center;
+    padding: 6px;
+    gap: 3px 0;
+    position: relative;
+  }
+  .year-change-table :is(th, td), .year-change-table th:first-child { padding: 0; }
+  .year-change-table th:first-child { grid-area: name; white-space: normal; }
+  .year-change-table :is(.trend-spark-cell, th:nth-child(2)) { grid-area: spark; }
+  .year-change-table .is-from { grid-area: start; text-align: left; }
+  .year-change-table .is-to { grid-area: end; text-align: center; }
+  .year-change-table :is(.is-from, .is-to) { background: none; font-weight: var(--fw-body); }
+  .year-change-table :is(.trend-delta, th:nth-last-child(2)) { grid-area: amount; }
+  .year-change-table :is(.trend-rate, th:last-child) { grid-area: percent; }
+  .year-change-table thead .is-from::after { content: ' →'; }
+  .year-change-table button { min-height: 30px; }
+  .year-change-table button::after { content: ''; position: absolute; inset: 0; }
+  .trend-spark { height: 24px; max-width: 100%; }
+}
+@container annual (width < 322px) {
+  .trend-controls { flex-wrap: wrap; }
+  .trend-controls select { flex: 1 0 100%; order: 1; }
+  .trend-readout > span, .year-change-table { font-size: 11px; }
+  .year-change-table tr { padding-inline: 2px; }
+  .year-change-controls label { gap: 2px; }
+  .year-changes select { padding-inline: 2px; }
+  .trend-plot button { font-size: 11px; }
 }

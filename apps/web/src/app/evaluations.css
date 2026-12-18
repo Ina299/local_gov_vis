@@ -1,8 +1,8 @@
 /* 事務事業評価の地図 */
 .evaluation-map .map-container {
-  container-type: inline-size;
+  container-type: size;
   display: grid;
-  grid-template-rows: minmax(0, 1fr) auto;
+  grid-template-rows: minmax(0, 1fr);
   grid-template-columns: minmax(0, 1fr);
 }
 /* 小数ズーム時のタイル境界に生じる白い線を防ぐ。タイルの寸法と位置は変えない。 */
@@ -11,13 +11,14 @@
 .ev-map-frame { display: contents; }
 .ev-map-frame .leaflet-container { grid-area: 1 / 1; container: evaluation-tiles / size; }
 .ev-map-tools {
-  grid-area: 1 / 1;
-  place-self: end;
+  position: absolute;
+  top: 12px;
+  left: 284px;
   z-index: 1000;
-  margin: 0 12px 26px 0;
   display: flex;
   gap: 6px;
 }
+.map-container:has(.ranking-toggle) .ev-map-tools { left: 378px; }
 .ev-map-tools button {
   font: var(--fw-medium) var(--fs-small)/1.5 var(--font);
   padding: 6px 12px;
@@ -64,88 +65,34 @@
   .ev-map-frame .drill-popup-buttons { margin-top: 2px; }
   .ev-map-frame .drill-popup-button { min-height: 32px; }
 }
-/* 凡例は地図の外側に確保。地形や出典に重ねず、タップできる範囲と表示を揃える。 */
-.evaluation-map .legend {
-  position: static;
-  grid-area: 2 / 1;
-  padding: 9px 14px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 5px 12px;
-  flex-wrap: wrap;
-  border-top: 1px solid var(--hair);
-  box-shadow: none;
-  border-radius: 0;
-  color: var(--ink-2);
-  font-size: 12px;
-  line-height: 1.5;
-}
-.evaluation-map .legend-title { color: var(--ink); margin: 0; }
-.evaluation-map .legend-item { font-size: inherit; gap: 5px; }
-.evaluation-map .legend-color {
-  width: 12px;
-  height: 12px;
-  flex: none;
-  border-radius: 3px;
-  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 7%);
-}
+/* 地図共通の右下の凡例を使う。狭い画面だけ、項目名を短くして出典の上に収める。 */
 .ev-short-label { display: none; }
-@container (min-width: 880px) and (max-width: 1159px) {
-  .evaluation-map .legend-item span:has(+ .ev-short-label) { display: none; }
-  .ev-short-label { display: inline; }
-}
-@container (max-width: 879px) {
-  .evaluation-map .legend:has(.ev-short-label) {
-    display: grid;
-    grid-template-columns: max-content repeat(3, max-content);
-    grid-template-rows: repeat(2, auto);
-    justify-content: space-evenly;
-    gap: 4px 10px;
-    padding: 7px 8px;
-  }
-  .evaluation-map .legend:has(.legend-item:nth-child(8)) { grid-template-rows: repeat(3, auto); }
-  .evaluation-map .legend:has(.ev-short-label) .legend-title {
-    grid-row: 1 / -1;
-    writing-mode: vertical-rl;
-    letter-spacing: .14em;
-  }
+@container (max-width: 768px) {
+  .ev-map-tools { top: 64px; left: 12px; }
+  .map-container:has(.ranking-toggle) .ev-map-tools { left: 100px; }
+  .ev-map-tools button { padding: 5px 9px; font-size: 12px; }
+  .ev-map-frame .legend { bottom: 22px; right: .75rem; padding: var(--sp-1) var(--sp-2); }
+  .ev-map-frame .legend-item { gap: .35rem; font-size: .75rem; }
+  .ev-map-frame .legend-color { width: 13px; height: 13px; }
 }
 @container (max-width: 549px) {
-  .evaluation-map .legend-item span:has(+ .ev-short-label) { display: none; }
-  .ev-short-label { display: inline; }
+  .ev-map-frame .legend span:has(+ .ev-short-label) { display: none; }
+  .ev-map-frame .ev-short-label { display: inline; }
+}
+/* サイドバー横の狭い地図でも、県内表示の切り替えボタンと重ねない。 */
+@container (max-width: 410px) or (768px < width < 860px) {
+  .ev-start-compare span, .ev-map-tools .ev-back-extra { display: none; }
+  .ev-map-tools .ev-start-compare { min-width: 62px; }
 }
 @container (max-width: 354px) {
-  .evaluation-map .legend { font-size: 11px; }
-  .evaluation-map .legend:has(.ev-short-label) { gap: 3px 5px; padding: 5px; }
-  .evaluation-map .legend-item { gap: 3px; }
-  .evaluation-map .legend-color { width: 10px; height: 10px; }
-  .ev-map-tools .ev-start-compare { min-width: 68px; }
-  .ev-start-compare span { display: none; }
   .evaluation-map .leaflet-control-attribution { max-width: calc(100cqw - 48px); }
-  .ev-map-tools { margin-bottom: 34px; }
+  .ev-map-frame .legend { bottom: 34px; }
+  .ev-map-tools button { padding-inline: 5px; }
 }
-@container (max-width: 309px) {
-  .evaluation-map .legend:has(.ev-short-label) {
-    grid-template-columns: max-content repeat(3, minmax(0, 1fr));
-    gap: 3px;
-    padding: 5px 3px;
-    line-height: 1.25;
-  }
-}
-.ev-money-legend .legend-title span { margin-left: 8px; color: var(--brand-text); }
-@container (max-width: 879px) {
-  .evaluation-map .ev-money-legend.legend:has(.ev-short-label) {
-    grid-template-columns: repeat(3, max-content);
-    grid-template-rows: repeat(3, auto);
-  }
-  .evaluation-map .ev-money-legend.legend:has(.ev-short-label) .legend-title {
-    grid-row: auto;
-    grid-column: 1 / -1;
-    writing-mode: horizontal-tb;
-    letter-spacing: normal;
-    text-align: center;
-  }
+@container (max-height: 330px) {
+  .ev-map-frame .legend { padding: 6px 8px; line-height: 1.35; }
+  .ev-map-frame .legend-title { margin-bottom: 3px; }
+  .ev-map-frame .legend-item { font-size: 11.5px; }
 }
 .map-options { display: contents; }
 @container (max-width: 768px) {
@@ -177,6 +124,21 @@
   .evaluation-map .granularity-button { padding-inline: 5px; }
   .evaluation-map .search-input { padding-inline: 4px; }
   .evaluation-map .search-input::placeholder { font-size: 12px; }
+}
+@container (max-width: 450px) and (max-height: 425px) {
+  .ev-map-frame .leaflet-popup-content { max-width: calc(100cqw - 178px); }
+  .ev-map-frame .drill-popup-buttons { flex-wrap: wrap; }
+  .ev-map-frame .drill-popup-button { flex: 1; }
+}
+@container (max-width: 380px) {
+  .map-container:has(.ranking-toggle) .ev-map-tools { gap: 4px; left: 94px; }
+  .map-container:has(.ranking-toggle) .ev-start-compare { min-width: 0; }
+}
+@container (max-height: 340px) {
+  .ev-map-frame .leaflet-popup-content { margin-block: 4px; max-width: max(100px, 100cqw - 202px); }
+  .ev-map-frame .drill-popup-button { min-height: 30px; }
+  .ev-map-frame .legend { padding-inline: 6px; }
+  .ev-map-tools .ev-start-compare { min-width: 48px; }
 }
 .ev-sidebar {
   color: var(--ink);
@@ -455,7 +417,7 @@
 .ev-ratio { font-size: var(--fs-small); border-top: 1px solid var(--hair); margin-top: 12px; padding-top: 12px; }
 .ev-ratio strong { display: block; font-size: 21px; color: var(--brand-text); }
 
-/* 収支図・年度増減と同じ地図の詳細枠。ヘッダーをスクロール領域から分離する。 */
+/* 収支図・年度推移と同じ地図の詳細枠。ヘッダーをスクロール領域から分離する。 */
 .modal.modal-wide {
   height: 92vh;
   height: min(92dvh, 1080px);
@@ -595,7 +557,7 @@ dialog.map-dialog::backdrop { background: rgb(18 30 42 / 50%); }
 .cost-notes { margin: 2px 0 6px; font-size: 13px; color: var(--ink-2); }
 .cost-notes summary span { color: var(--brand-text); margin-left: 6px; }
 .cost-notes p { margin: 4px 0; }
-.evaluation-cost-flow-chart { overflow-x: auto; overflow-y: hidden; }
+.evaluation-cost-flow-chart { margin-top: 12px; overflow-x: auto; overflow-y: hidden; }
 .cost-diagram { min-width: 750px; }
 .cost-columns {
   display: grid;
@@ -792,29 +754,12 @@ dialog.map-dialog::backdrop { background: rgb(18 30 42 / 50%); }
 
 /* 地図の比較候補。選択した自治体と比較ボタンは一覧をスクロールしても残す。 */
 .ev-map-tools .ev-start-compare { color: var(--brand-text); border-color: #93b5db; font-weight: var(--fw-bold); }
-@container (max-width: 549px) {
-  .ev-map-tools { flex-direction: column; align-items: end; gap: 4px; }
-  .ev-map-tools button { padding: 5px 9px; font-size: 12px; }
-}
-@media (max-height: 760px) {
-  .ev-map-tools { flex-direction: row; }
-  /* 事業検索中は小さな全国図の中央を空ける。 */
-  @container (max-width: 549px) {
-    .evaluation-map[data-project-search] .ev-map-tools { flex-direction: column; align-items: end; }
-    .evaluation-map[data-project-search] .ev-start-compare { min-width: 68px; }
-    .evaluation-map[data-project-search] .ev-start-compare span { display: none; }
-  }
-}
-/* 横向きの小さな画面では、地図の中央を吹き出しに空けておく。 */
 @media (max-height: 550px) {
   @container (max-width: 768px) {
-    .evaluation-map .map-options { grid-area: 1 / 1 / 2 / 2; top: 6px; bottom: 0; align-items: start; }
-    .evaluation-map .ranking-toggle { top: auto; bottom: 26px; left: 40px; min-height: 38px; }
-  }
-  @container (max-width: 354px) {
-    .ev-map-tools .ev-start-compare { min-width: 0; }
+    .evaluation-map .map-options { top: 6px; }
+    .ev-map-tools { top: 58px; }
     .evaluation-map .ranking-toggle, .ev-map-tools button { padding-inline: 5px; min-height: 34px; }
-    .evaluation-map .ranking-toggle { bottom: 34px; }
+    .map-container:has(.ranking-toggle) .ev-map-tools { left: 84px; }
   }
 }
 .ev-sidebar.ev-pick-sidebar { padding: 0; overflow-anchor: none; }

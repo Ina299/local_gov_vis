@@ -1,3 +1,4 @@
+import type { TrendOptions } from './budgetYearChanges';
 import type { FlowKind } from './projectCostFlow';
 import type { AmountFilter } from './projectAmounts';
 import type { CoverageEntry, EvaluationPreview } from './evaluationCoverage';
@@ -63,7 +64,8 @@ export function writeProjectComparison(params: URLSearchParams, comparison: Proj
 
 /** The map owns the region. Only the detail being read is additional URL state. */
 export type MapPanel =
-  | { tab: 'flow' | 'changes' }
+  | { tab: 'flow' }
+  | ({ tab: 'changes' } & TrendOptions)
   | { tab: 'costs'; recordId?: string; kind?: FlowKind; fiscalYear?: number }
   | { tab: 'projects'; query?: string; nameOnly?: boolean; evaluationYear?: string; fiscalYear?: string }
   | { tab: 'sources'; source?: string };
@@ -111,7 +113,19 @@ export function readMapPanel(params: URLSearchParams, hash = ''): MapPanel | nul
         fiscalYear: /^\d{4}$/.test(year) ? Number(year) : undefined,
       };
     }
-    case 'changes': return { tab: 'changes' };
+    case 'changes': {
+      const year = (key: string) => {
+        const raw = params.get(key);
+        return raw && /^\d{4}$/.test(raw) ? Number(raw) : undefined;
+      };
+      return {
+        tab: 'changes',
+        side: params.get('side') === 'revenues' ? 'revenues' : undefined,
+        unit: params.get('unit') === 'perCapita' ? 'perCapita' : undefined,
+        item: params.get('item')?.slice(0, 64) || undefined,
+        from: year('from'), to: year('to'),
+      };
+    }
     default: return params.get('f') === '1' ? { tab: 'flow' } : null;
   }
 }
@@ -119,6 +133,13 @@ export function readMapPanel(params: URLSearchParams, hash = ''): MapPanel | nul
 export function writeMapPanel(params: URLSearchParams, panel: MapPanel) {
   if (panel.tab === 'flow') params.set('f', '1');
   else params.set('panel', panel.tab);
+  if (panel.tab === 'changes') {
+    if (panel.side === 'revenues') params.set('side', panel.side);
+    if (panel.unit === 'perCapita') params.set('unit', panel.unit);
+    if (panel.item) params.set('item', panel.item);
+    if (panel.from) params.set('from', String(panel.from));
+    if (panel.to) params.set('to', String(panel.to));
+  }
   if (panel.tab === 'sources' && panel.source) params.set('source', panel.source);
   if (panel.tab === 'projects') {
     if (panel.query) params.set('q', panel.query);

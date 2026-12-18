@@ -224,7 +224,7 @@ function MapRef({ mapRef }: { mapRef: React.MutableRefObject<L.Map | null> }) {
   const map = useMap();
   useEffect(() => {
     mapRef.current = map;
-    // 凡例の行数が変わるとウィンドウサイズが同じでも地図の高さが変わる。
+    // サイドバーの幅や検索状態で、ウィンドウサイズが同じでも表示範囲が変わる。
     const observer = new ResizeObserver(() => map.invalidateSize({ animate: false }));
     observer.observe(map.getContainer());
     return () => { observer.disconnect(); mapRef.current = null; };
@@ -263,10 +263,28 @@ function fitEvaluationBounds(map: L.Map, bounds: L.LatLngBoundsExpression, optio
   }
 }
 
-/** 検索欄の下に北海道、左下の拡大縮小ボタンの右に先島諸島を収める。 */
+/** 右下の凡例の左上を地図内の座標で測る。 */
+function evaluationLegend(map: L.Map) {
+  const canvas = map.getContainer();
+  const legend = canvas.closest('.ev-map-frame')?.querySelector('.legend');
+  if (!legend) return null;
+  const box = legend.getBoundingClientRect();
+  const frame = canvas.getBoundingClientRect();
+  return { left: box.left - frame.left, top: box.top - frame.top };
+}
+
+/** 左下の拡大縮小ボタンと右下の凡例の間に日本列島を収める。 */
 function fitJapan(map: L.Map) {
+  const size = map.getSize();
+  const legend = evaluationLegend(map);
+  // ランキングがあると検索欄の下のボタン列が北海道まで伸びる。
+  const ranking = map.getContainer().closest('.map-container')?.querySelector('.ranking-toggle');
+  const top = size.x <= 768 && ranking ? 108 : 62;
+  // 右上の北海道は凡例より上に来る。縦長の凡例のときだけ右側を広く空ける。
+  const right = legend && size.x <= 768
+    ? Math.round((size.x - legend.left) * (legend.top < size.y * 0.54 ? 1 : 0.6)) : 16;
   fitEvaluationBounds(map, [[24, 122.8], [45.6, 145.9]], {
-    paddingTopLeft: [56, 62], paddingBottomRight: [16, 26], maxZoom: 6,
+    paddingTopLeft: [48, top], paddingBottomRight: [right, 28], maxZoom: 6,
   });
 }
 
@@ -289,19 +307,19 @@ function regionBounds(features: GeoFeature[], code: string, includeNearby = fals
   return bounds;
 }
 
-/** 上部の検索欄・表示範囲と下部の「全国に戻る」を避ける。 */
+/** 上部の検索欄・操作ボタンと右下の凡例を避ける。 */
 function fitEvaluationRegion(map: L.Map, bounds: L.LatLngBounds, maxZoom: number, force = false) {
   const size = map.getSize();
-  // 狭い幅では収録率のランキングだけが検索欄の下に回る。
-  const ranking = map.getContainer().closest('.map-container')?.querySelector<HTMLElement>('.ranking-toggle');
-  const top = size.x <= 768 && ranking && ranking.offsetTop < size.y / 2 ? 110 : 62;
-  const bottom = 70;
-  const visible = L.bounds([18, top], size.subtract([18, bottom]));
+  const legend = evaluationLegend(map);
+  const top = size.x <= 768 ? 108 : 62;
+  const bottom = 36;
+  const right = legend ? size.x - legend.left + 4 : 26;
+  const visible = L.bounds([18, top], size.subtract([right, bottom]));
   if (!force && visible.contains(map.latLngToContainerPoint(bounds.getNorthWest()))
       && visible.contains(map.latLngToContainerPoint(bounds.getSouthEast()))) return;
   fitEvaluationBounds(map, bounds, {
     paddingTopLeft: [26, top],
-    paddingBottomRight: [26, bottom],
+    paddingBottomRight: [right, bottom],
     maxZoom,
   });
 }
@@ -316,15 +334,21 @@ function positionEvaluationPopup(map: L.Map, popup: L.Popup) {
   const point = map.latLngToContainerPoint(location);
   const width = element.offsetWidth;
   const height = element.offsetHeight;
-  const left = Math.max(6, Math.min(point.x - width / 2, frame.width - width - 6));
+  const legend = evaluationLegend(map);
+  // 背の低い画面では凡例の左側に寄せ、ボタンを操作できる幅を確保する。
+  const edge = legend && legend.top < height + 120 && width + 12 <= legend.left
+    ? legend.left : frame.width;
+  const minLeft = frame.height <= 340 && edge >= width + 54 ? 48 : 6;
+  const left = Math.max(minLeft, Math.min(point.x - width / 2, edge - width - 6));
   let top = 6;
   let bottom = frame.height - 6;
-  const controls = root.parentElement?.querySelectorAll('.search-box, .granularity-toggle, .ranking-toggle, .ev-map-tools, .leaflet-control-zoom, .leaflet-control-attribution');
+  const controls = root.parentElement?.querySelectorAll('.search-box, .granularity-toggle, .ranking-toggle, .ev-map-tools, .legend, .leaflet-control-zoom, .leaflet-control-attribution');
   controls?.forEach((control) => {
     const rect = control.getBoundingClientRect();
     if (rect.right < frame.left + left || rect.left > frame.left + left + width) return;
-    if (rect.top - frame.top < frame.height / 2) top = Math.max(top, rect.bottom - frame.top + 6);
-    else bottom = Math.min(bottom, rect.top - frame.top - 6);
+    if (control.matches('.search-box, .granularity-toggle, .ranking-toggle, .ev-map-tools')) {
+      top = Math.max(top, rect.bottom - frame.top + 6);
+    } else bottom = Math.min(bottom, rect.top - frame.top - 6);
   });
   // Leaflet の下余白とアンカーのオフセットを引いた通常位置を優先する。
   const above = point.y - height - 24;
@@ -341,13 +365,22 @@ function positionEvaluationPopup(map: L.Map, popup: L.Popup) {
 function resizeUntilMoved(map: L.Map, fit: () => void) {
   let manual = false;
   const mark = () => { manual = true; };
-  const resize = (event: L.ResizeEvent) => {
-    if (manual || event.oldSize.equals(event.newSize)) return;
+  const refit = () => {
+    if (manual) return;
     fit();
     manual = false;
   };
+  const resize = (event: L.ResizeEvent) => {
+    if (!event.oldSize.equals(event.newSize)) refit();
+  };
   map.on('dragstart zoomstart', mark).on('resize', resize);
-  return () => { map.off('dragstart zoomstart', mark).off('resize', resize); };
+  const legend = map.getContainer().closest('.ev-map-frame')?.querySelector('.legend');
+  const observer = new ResizeObserver(refit);
+  if (legend) observer.observe(legend);
+  return () => {
+    observer.disconnect();
+    map.off('dragstart zoomstart', mark).off('resize', resize);
+  };
 }
 
 /** 全国表示で面積の小さい市区町村も見つけられるよう、拡大するまで点で補う。 */
@@ -462,7 +495,7 @@ function EvaluationExtent({ national, features, selectedCode, focusTarget, onCom
       map.invalidateSize({ animate: false });
       const saved = searchView.current;
       if (saved) map.setView(saved.center, saved.zoom, { animate: false });
-      // 検索欄や凡例が地図の高さを変えた直後は、地図内でもボタンの下に隠れる地域がある。
+      // 検索で地図の高さが変わった直後は、地図内でもボタンの下に隠れる地域がある。
       else fitJapan(map);
       map.on('dragend zoomend', remember);
     }
@@ -503,8 +536,9 @@ function FitView({ viewKey, features, evaluation }: {
         const { cluster } = result;
         const bounds = L.latLngBounds([cluster.s, cluster.w], [cluster.n, cluster.e]);
         if (evaluation) {
-          fitEvaluationRegion(map, bounds, 9, true);
-          return;
+          const fit = () => fitEvaluationRegion(map, bounds, 9, true);
+          fit();
+          return resizeUntilMoved(map, fit);
         }
         // 既に県全体より深くズームしている場合は、ズームアウトになるので表示範囲を変えない
         // （同ズームなら位置合わせのパンだけ行われるので実行する）
@@ -1148,6 +1182,12 @@ export default function BudgetMap({
     return classes;
   }, [breaks, metricKey, invertColor, ramp, signedBreaks, isCategory, budgetsByCode, electionYear, projectQuery, projectPeriod.scale]);
 
+  const legendTitle = projectQuery
+    ? projectPeriod.year
+      ? `${projectPeriod.year}年度 ${FLOW_KIND_LABEL[projectPeriod.kind]}${projectPeriod.scale === 'perCapita' ? '/人' : ''}`
+      : '事業名検索'
+    : metricDisplayLabel(metricKey, scale);
+
   return (
     <div className={evaluation ? 'ev-map-frame' : undefined} style={{ position: 'relative', height: '100%', width: '100%' }}>
       <MapContainer
@@ -1198,13 +1238,16 @@ export default function BudgetMap({
         {!picks && onStartComparison && <button type="button" className="ev-start-compare" aria-label="自治体を比較" onClick={onStartComparison}>
           <span>自治体を</span>比較
         </button>}
-        {onBack ? <button type="button" onClick={() => { onBack(); if (mapRef.current) fitJapan(mapRef.current); }}>← 全国に戻る</button>
+        {onBack ? <button type="button" aria-label="全国に戻る" onClick={() => { onBack(); if (mapRef.current) fitJapan(mapRef.current); }}>← 全国<span className="ev-back-extra">に戻る</span></button>
           : <button type="button" onClick={() => { if (mapRef.current) fitJapan(mapRef.current); }}>全国表示</button>}
       </div>}
       {legendItems.length > 0 && (
-        <div className={projectQuery ? 'legend ev-money-legend' : 'legend'} role="group" aria-label="凡例">
-          <div className="legend-title">{evaluation ? '凡例' : metricDisplayLabel(metricKey, scale)}
-            {projectQuery && <span>{projectPeriod.year ? projectPeriod.year + '年度 ' + FLOW_KIND_LABEL[projectPeriod.kind] + (projectPeriod.scale === 'perCapita' ? ' / 人' : '') : '事業名検索'}</span>}
+        <div className="legend" role="group" aria-label="凡例">
+          <div className="legend-title" title={legendTitle}>
+            <span>{legendTitle}</span>
+            {evaluation && !projectQuery && <span className="ev-short-label">
+              {metricKey === 'evaluationTransparency' ? '決算額の収録率' : '収録状況'}
+            </span>}
           </div>
           {legendItems.map(({ color, label }, index) => (
             <div className="legend-item" key={color} title={label}>

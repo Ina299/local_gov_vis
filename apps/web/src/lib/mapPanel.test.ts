@@ -73,9 +73,19 @@ describe('evaluation links on the map', () => {
     expect(evaluationPanel(undefined, { records: 0 })).toEqual({ tab: 'sources' });
   });
 
+  it('keeps the map year and scale independent of the multi-year comparison', () => {
+    const params = new URLSearchParams('sel=04&y=2025&s=total');
+    writeMapPanel(params, { tab: 'changes', item: '教育費', unit: 'perCapita', from: 2020, to: 2023 });
+    expect(params.get('y')).toBe('2025');
+    expect(params.get('s')).toBe('total');
+    expect(readMapPanel(params)).toMatchObject({ tab: 'changes', item: '教育費', unit: 'perCapita', from: 2020, to: 2023 });
+    expect(readMapPanel(new URLSearchParams('panel=changes&from=bad&to=202&unit=bad&side=bad'))).toEqual({ tab: 'changes' });
+  });
+
   it('round-trips the map panel without dropping the selected municipality or layer', () => {
     const cases: MapPanel[] = [
       { tab: 'flow' }, { tab: 'changes' }, { tab: 'sources', source: '市資料+#&' },
+      { tab: 'changes', side: 'revenues', item: '地方税', unit: 'perCapita', from: 2020, to: 2025 },
       { tab: 'projects', query: '学校 予算', evaluationYear: '2024', fiscalYear: 'unknown' },
       { tab: 'projects', query: '給食費 無償化', nameOnly: true },
       { tab: 'costs', kind: 'actual', fiscalYear: 2019, recordId: 'source-2019' },

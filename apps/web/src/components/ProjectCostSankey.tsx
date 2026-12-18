@@ -195,6 +195,8 @@ export function ProjectCostSankey({ projects, municipalityCode, municipalityName
           <button type="button" className={list ? 'active' : ''} aria-pressed={list} onClick={() => switchMode('list')}>一覧</button>
         </div>
       </div>
+      {!list && <CostFlowDiagram key={`${kind}${fiscalYear}`} layout={layout} groupLabel={groupLabel} onSelect={(n, button) =>
+        n.project ? select(n.project, button) : switchMode('list', n)} />}
       <BudgetContext year={year} code={municipalityCode} />
       <details className="cost-notes">
         <summary>{initial ? '当初予算書（予備費を含む）' : '評価資料で金額を確認できた事業のみ'}
@@ -206,10 +208,8 @@ export function ProjectCostSankey({ projects, municipalityCode, municipalityName
           同年度の{FLOW_KIND_LABEL[kind]}が一つに決まらない{year.ambiguous}件を除いています。</p>}
         <p>図は{groupLabel}の上位10件と事業の上位15件を個別に表示します。一覧の棒は表示中の最大金額に対する比率、割合は収録合計に対する比率です。</p>
       </details>
-      {list ? <CostList key={`${kind}${fiscalYear}`} year={year} nodes={layout.nodes} group={visibleGroup}
-        groupLabel={groupLabel} onGroup={setGroup} onSelect={select} />
-        : <CostFlowDiagram key={`${kind}${fiscalYear}`} layout={layout} groupLabel={groupLabel} onSelect={(n, button) =>
-          n.project ? select(n.project, button) : switchMode('list', n)} />}
+      {list && <CostList key={`${kind}${fiscalYear}`} year={year} nodes={layout.nodes} group={visibleGroup}
+        groupLabel={groupLabel} onGroup={setGroup} onSelect={select} />}
     </div>
   </section>;
 }
