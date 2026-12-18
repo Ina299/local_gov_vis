@@ -2,7 +2,8 @@
 
 import { useMemo, useRef, useState } from 'react';
 import type { LocalGovBudget, MapScale } from '@/types/budget';
-import { budgetTrends, yearChange, type TrendOptions, type TrendRow } from '@/lib/budgetYearChanges';
+import { GLOSSARY } from '@/lib/glossary';
+import { budgetTrends, yearChange, type BudgetSide, type TrendOptions, type TrendRow } from '@/lib/budgetYearChanges';
 import { formatAmount, formatPerPerson } from '@/lib/format';
 
 const number = new Intl.NumberFormat('ja-JP', { maximumFractionDigits: 2 });
@@ -112,6 +113,17 @@ function TrendChart({ row, years, year, unit, from, onYear }: {
   </div>;
 }
 
+function itemDescription(row: TrendRow, side: BudgetSide) {
+  if (row.total) return side === 'revenues'
+    ? 'その年度に自治体に入ったお金の合計です。地方税や国からの交付金、地方債などを含みます。'
+    : 'その年度に自治体が支出したお金の合計です。福祉や教育、道路の整備、借入金の返済などを含みます。';
+  // 収支図の表示用に小項目をまとめた「その他」とは範囲が違う。
+  if (row.name === 'その他') return side === 'revenues'
+    ? '地方税や地方交付税など、この表で個別に示した項目以外の収入をまとめています。'
+    : '災害復旧費や諸支出金など、この表で個別に示した項目以外の支出をまとめています。';
+  return GLOSSARY[row.name];
+}
+
 export function BudgetYearChanges({ budget, yearlyBudgets, options, onChange }: {
   budget: LocalGovBudget;
   yearlyBudgets: LocalGovBudget[];
@@ -122,27 +134,48 @@ export function BudgetYearChanges({ budget, yearlyBudgets, options, onChange }: 
   const { rows, years, available, from, to, selected } = useMemo(
     () => budgetTrends(budget, yearlyBudgets, options), [budget, yearlyBudgets, options]);
   const choices = useMemo(() => [...rows.slice(1)].sort((a, b) => a.name.localeCompare(b.name, 'ja')), [rows]);
-  const controls = useRef<HTMLDivElement>(null);
+  const section = useRef<HTMLElement>(null);
+  const itemSelect = useRef<HTMLSelectElement>(null);
+  const [tip, setTip] = useState<{ name: string; text: string; top?: number; bottom?: number }>();
+  const hideTip = () => setTip(undefined);
+  const showTip = (target: HTMLElement, row: TrendRow) => {
+    const text = itemDescription(row, side);
+    if (!section.current || !text) return hideTip();
+    const frame = section.current.getBoundingClientRect();
+    const bounds = target.getBoundingClientRect();
+    const position = frame.bottom - bounds.bottom >= 110
+      ? { top: bounds.bottom - frame.top + 4 }
+      : { bottom: frame.bottom - bounds.top + 4 };
+    setTip({ name: row.name, text, ...position });
+  };
   const choose = (item?: string) => onChange({ ...options, item });
-  const focusRow = (row: TrendRow) => {
+  const focusRow = (target: HTMLTableRowElement, row: TrendRow) => {
     choose(row.total ? undefined : row.name);
-    controls.current?.querySelector('select')?.focus({ preventScroll: true });
-    controls.current?.scrollIntoView({ block: 'start' });
+    itemSelect.current?.focus({ preventScroll: true });
+    showTip(target, row);
   };
   const graphYear = options.to && available.includes(options.to) ? options.to : budget.fiscalYear;
   const changeYear = (target: number) => {
     onChange({ ...options, to: target, from: options.from && options.from < target ? options.from : undefined });
   };
   const measure = unit === 'perCapita' ? '円/人' : '百万円';
-  return <section className="year-changes" aria-label="年度別の収支推移と増減">
-    <div className="trend-controls" ref={controls}>
+  return <section className="year-changes" ref={section} aria-label="年度別の収支推移と増減"
+    onPointerDownCapture={hideTip} onFocusCapture={hideTip}
+    onKeyDown={event => {
+      if (tip && event.key === 'Escape') {
+        event.preventDefault();
+        event.stopPropagation();
+        hideTip();
+      }
+    }}>
+    <div className="trend-controls">
       <div className="comparison-segmented" role="group" aria-label="決算の区分">
         {(['expenditures', 'revenues'] as const).map(key => <button key={key} type="button" aria-pressed={side === key}
           className={side === key ? 'active' : ''} onClick={() => {
             if (side !== key) onChange({ ...options, side: key, item: undefined });
           }}>{key === 'expenditures' ? '歳出' : '歳入'}</button>)}
       </div>
-      <select aria-label="推移を表示する項目" value={selected.total ? '' : selected.name} onChange={e => choose(e.target.value || undefined)}>
+      <select ref={itemSelect} aria-label="推移を表示する項目" value={selected.total ? '' : selected.name} onChange={e => choose(e.target.value || undefined)}>
         <option value="">{rows[0].name}</option>
         {choices.map(row => <option key={row.name} value={row.name}>{row.name}</option>)}
       </select>
@@ -155,30 +188,35 @@ export function BudgetYearChanges({ budget, yearlyBudgets, options, onChange }: 
     </div>
     <TrendChart row={selected} years={years} year={graphYear} unit={unit} from={from} onYear={changeYear} />
     <div className="year-change-controls">
-      <h4>項目別の増減 <span>（{measure}）</span></h4>
+      <h4><span className="trend-heading-prefix">項目別の</span>増減<small>（{measure}）</small></h4>
+      <span className="trend-hint">{to}年度の金額順。行に触れると解説を表示します。</span>
       {from !== undefined && <div>
-        <label>比較元 <select value={from} onChange={e => onChange({ ...options, to, from: Number(e.target.value) })}>
+        <label><span>比較元</span><select aria-label="比較元" value={from} onChange={e => onChange({ ...options, to, from: Number(e.target.value) })}>
           {available.filter(y => y < to).map(y => <option key={y} value={y}>{y}年度</option>)}
         </select></label>
         <span aria-hidden="true">→</span>
-        <label>比較先 <select value={to} onChange={e => changeYear(Number(e.target.value))}>
+        <label><span>比較先</span><select aria-label="比較先" value={to} onChange={e => changeYear(Number(e.target.value))}>
           {available.slice(1).map(y => <option key={y} value={y}>{y}年度</option>)}
         </select></label>
       </div>}
     </div>
     {from === undefined && <p role="status">収録は{to}年度のみのため、増減は表示できません。</p>}
-    <div className="year-change-scroll">
-      <table className="year-change-table">
-        <caption>増減の大きい順。行のどこを選んでも、その項目の推移を上のグラフに表示します。</caption>
+    <div className="year-change-scroll" onScroll={hideTip} key={side} tabIndex={0} role="region" aria-label="決算の項目一覧">
+      <table className="year-change-table" aria-label={to + '年度の金額が大きい順'}>
         <thead><tr>
-          <th scope="col">項目</th><th scope="col">推移</th>
-          {years.map(y => <th scope="col" key={y} className={y === from ? 'is-from' : y === to ? 'is-to' : 'is-other'}>{y}年度</th>)}
+          <th scope="col">項目<span className="trend-table-unit">（{measure}）</span></th><th scope="col">推移</th>
+          {years.map(y => <th scope="col" key={y} aria-sort={y === to ? 'descending' : undefined}
+            className={y === from ? 'is-from' : y === to ? 'is-to' : 'is-other'}>{y}年度{y === to && <span aria-hidden="true"> ↓</span>}</th>)}
           <th scope="col">増減額</th><th scope="col">増減率</th>
         </tr></thead>
         <tbody>{rows.map(row => <tr key={row.total ? '' : row.name} className={row === selected ? 'is-selected' : ''}
-          onClick={() => focusRow(row)}>
+          onPointerEnter={e => { if (e.pointerType === 'mouse') showTip(e.currentTarget, row); }}
+          onPointerLeave={e => { if (e.pointerType === 'mouse') hideTip(); }}
+          onClick={e => focusRow(e.currentTarget, row)}>
           <th scope="row">
-            <button type="button" aria-pressed={selected === row}>{row.name}</button>
+            <button type="button" aria-pressed={selected === row}
+              aria-describedby={tip?.name === row.name ? 'trend-description' : undefined}
+              onFocus={e => showTip(e.currentTarget, row)} onBlur={hideTip}>{row.name}</button>
           </th>
           <td className="trend-spark-cell"><Sparkline row={row} years={years} unit={unit} /></td>
           {years.map((y, i) => <td key={y} title={exact(row.values[i], unit)}
@@ -188,12 +226,18 @@ export function BudgetYearChanges({ budget, yearlyBudgets, options, onChange }: 
           <td className={'trend-rate ' + direction(row.difference)}>{rate(row.rate)}</td>
         </tr>)}</tbody>
       </table>
+      <details className="trend-notes">
+        <summary>表の見方と出典</summary>
+        <p>折れ線は項目ごとに目盛りを調整しています。増減額は比較先から比較元を引いた金額です。比較元が0円の場合、増減率は「—」とします。</p>
+        <p>同名の項目だけを比較し、未収録の金額は「—」で表示します。名称や分類が変わった項目は合算しません。</p>
+        {unit === 'perCapita' && <p>各年度の決算額を、年度内の1月1日時点の住民基本台帳人口で割っています。{graphYear}年度の場合は{graphYear + 1}年1月1日時点の人口です。人口が未収録の年度は「—」で表示します。</p>}
+        <p>出典　総務省「地方財政状況調査」{unit === 'perCapita' && '・「住民基本台帳に基づく人口、人口動態及び世帯数調査」'}</p>
+      </details>
     </div>
-    <div className="trend-notes">
-      <p>折れ線は項目ごとに目盛りを調整しています。増減額は比較先から比較元を引いた金額です。比較元が0円の場合、増減率は「—」とします。</p>
-      <p>同名の項目だけを比較し、未収録の金額は「—」で表示します。名称や分類が変わった項目は合算しません。</p>
-      {unit === 'perCapita' && <p>各年度の決算額を、年度内の1月1日時点の住民基本台帳人口で割っています。{graphYear}年度の場合は{graphYear + 1}年1月1日時点の人口です。人口が未収録の年度は「—」で表示します。</p>}
-      <p>出典　総務省「地方財政状況調査」{unit === 'perCapita' && '・「住民基本台帳に基づく人口、人口動態及び世帯数調査」'}</p>
-    </div>
+    {tip && <div className="trend-description" id="trend-description" role="tooltip"
+      style={{ top: tip.top, bottom: tip.bottom }}>
+      <strong>{tip.name}</strong>
+      <p>{tip.text}</p>
+    </div>}
   </section>;
 }

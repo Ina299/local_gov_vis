@@ -74,9 +74,9 @@ export function budgetTrends(budget: LocalGovBudget, history: LocalGovBudget[], 
     return { ...yearChange(name, current, previous), values, total };
   }
   const total = row(side === 'expenditures' ? '歳出合計' : '歳入合計', true);
+  // 比較先の決算額を降順に並べ、未収録は0円の項目よりも後ろに置く。
   const items = Array.from(names, name => row(name)).sort((a, b) =>
-    (b.difference === null ? -1 : Math.abs(b.difference)) - (a.difference === null ? -1 : Math.abs(a.difference))
-    || a.name.localeCompare(b.name, 'ja'));
+    (b.current ?? -Infinity) - (a.current ?? -Infinity) || a.name.localeCompare(b.name, 'ja'));
   return {
     years, available, from, to, rows: [total, ...items],
     selected: items.find(item => item.name === options.item) ?? total,

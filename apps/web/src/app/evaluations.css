@@ -443,6 +443,12 @@ dialog.map-dialog::backdrop { background: rgb(18 30 42 / 50%); }
 }
 /* 収支図のSVGは860pxが下限。余白とスクロールバーを除いた幅で判断する。 */
 .sankey-body:has(> .desktop-sankey) { container: flow / inline-size; }
+.sankey-body:has(> .year-changes) { scrollbar-gutter: auto; padding-bottom: 10px; }
+@media (max-height: 500px) {
+  dialog.map-dialog:has(.year-changes) { height: calc(100dvh - 12px); max-height: calc(100dvh - 12px); }
+  .modal-wide:has(.year-changes) .sankey-modal-head { padding-block: 2px; }
+  .sankey-body:has(> .year-changes) { padding-block: 5px; }
+}
 @container flow (width < 860px) {
   .mobile-flow { display: block; margin-top: 10px; }
   .desktop-sankey { display: none; }

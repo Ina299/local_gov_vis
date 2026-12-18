@@ -8,11 +8,24 @@ const budget = (year: number, entries: Array<[string, number]>): LocalGovBudget 
   expenditures: entries.map(([name, amount]) => ({ name, amount, category: 'other' })),
 });
 
-it('aligns labels, sums repeated labels, and orders by absolute change', () => {
+it('aligns labels, sums repeated labels, and orders by the target year amount', () => {
   const result = budgetYearChanges(budget(2024, [['教育費', 20], ['民生費', 150], ['教育費', 10]]), budget(2023, [['民生費', 100], ['教育費', 100]]), 'expenditures');
-  expect(result.map(r => r.name)).toEqual(['教育費', '民生費']);
-  expect(result[0]).toMatchObject({current:30, previous:100, difference:-70, rate:-70});
-  expect(result[1].rate).toBe(50);
+  expect(result.map(r => r.name)).toEqual(['民生費', '教育費']);
+  expect(result[0].rate).toBe(50);
+  expect(result[1]).toMatchObject({current:30, previous:100, difference:-70, rate:-70});
+});
+
+it('pins the total and reorders items only when the target year changes, with missing amounts last', () => {
+  const history = [
+    budget(2023, [['教育費', 400], ['民生費', 100], ['旧費目', 1000]]),
+    budget(2024, [['教育費', 300], ['民生費', 50], ['旧費目', 20]]),
+    budget(2025, [['教育費', 80], ['民生費', 110], ['新費目', 0]]),
+  ];
+  const names = (from: number, to: number) =>
+    budgetTrends(history[2], history, { from, to }).rows.map(row => row.name);
+  expect(names(2023, 2025)).toEqual(['歳出合計', '民生費', '教育費', '新費目', '旧費目']);
+  expect(names(2024, 2025)).toEqual(names(2023, 2025));
+  expect(names(2023, 2024)).toEqual(['歳出合計', '教育費', '民生費', '旧費目', '新費目']);
 });
 
 it('distinguishes missing categories and zero denominators', () => {
