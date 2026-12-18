@@ -73,13 +73,21 @@ export function ProjectMapSearch(props: Props) {
   const { keyword, onSearch } = props;
   const [text, setText] = useState(keyword);
   return <section className={keyword ? 'budget-card ev-search-results' : 'budget-card ev-intro'}>
-    <form className="ev-search" role="search" aria-label="全国の事業名を検索"
-      onSubmit={(event) => { event.preventDefault(); if (text.trim()) onSearch(text); }}>
+    <form className="ev-search" role="search" method="get" aria-label="全国の事業名を検索"
+      onSubmit={(event) => {
+        event.preventDefault();
+        // 初期表示直後に入力された文字も送れるよう、入力欄の現在値を使う。
+        const query = new FormData(event.currentTarget).get('project');
+        if (typeof query === 'string' && query.trim()) onSearch(query);
+      }}>
+      {/* JavaScript の起動前でも、共有URLと同じ形式で全国検索を開ける。 */}
+      {(!keyword || props.municipal) && <input type="hidden" name="g" value="muni" />}
       {!keyword && <h3><label htmlFor="ev-project">全国の事業名を検索</label></h3>}
       <div className="ev-search-bar">
-        <input id="ev-project" aria-label="全国の事業名を検索" type="search" placeholder="例　給食費 無償化" value={text} maxLength={100}
+        <input id="ev-project" name="project" aria-label="全国の事業名を検索" type="search" required
+          placeholder="例　給食費 無償化" defaultValue={keyword} maxLength={100}
           autoComplete="off" enterKeyHint="search" onChange={(event) => setText(event.target.value)} />
-        <button type="submit" disabled={!text.trim()}>検索</button>
+        <button type="submit">検索</button>
         {keyword && <button type="button" className="ev-clear" aria-label="検索を解除" onClick={() => onSearch('')}>解除</button>}
       </div>
       {!keyword && <div className="ev-examples">

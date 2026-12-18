@@ -117,6 +117,7 @@ export default function Home({ initialView = 'map', initialMetric = 'expenditure
   const [highlighted, setHighlighted] = useState<Set<string> | null>(null);
   const [availability, setAvailability] = useState<MunicipalityFilter | null>(null);
   const localFilter = view.level === 'municipal' && metricKey === 'evaluationCoverage' ? availability : null;
+  const [urlRestored, setUrlRestored] = useState(false);
   const [keyword, setKeyword] = useState('');
   const projectQuery = view.level !== 'municipal' && metricKey === 'evaluationCoverage' ? keyword : '';
   const [amountFilter, setAmountFilter] = useState<AmountFilter>({});
@@ -599,7 +600,7 @@ export default function Home({ initialView = 'map', initialMetric = 'expenditure
     const query = value.trim();
     // 初回検索で境界の到着前に検索し直した場合も、読み込み中の市区町村地図を引き継ぐ。
     if (!query || !projectQuery || !loadingDrilldown) cancelViewLoad();
-    setLoadError(null);
+    if (urlRestored) setLoadError(null);
     setPanel(null);
     setSelectedCode(null);
     setAvailability(null);
@@ -607,7 +608,7 @@ export default function Home({ initialView = 'map', initialMetric = 'expenditure
     if (query !== projectQuery) setAmountFilter({});
     pushHistory.current = !!query && query !== projectQuery;
     // 全国検索は市区町村を最初に表示。再検索時は利用者が選んだ階層を保つ。
-    if (query && !projectQuery && view.level !== 'nationMuni') enterNationMuni();
+    if (urlRestored && query && !projectQuery && view.level !== 'nationMuni') enterNationMuni();
   };
 
   // 都道府県別のみの指標が選ばれたら市区町村ビュー（全国・ドリルダウンとも）を閉じる
@@ -660,8 +661,6 @@ export default function Home({ initialView = 'map', initialMetric = 'expenditure
   }, [national, focusOn, getMuniBudgets]);
 
   // --- URL共有: 表示状態（年度・指標・粒度・選択）をクエリに反映・復元 ---
-  const [urlRestored, setUrlRestored] = useState(false);
-
   // 共有リンク（旧 /evaluations/ の資料・検索リンクも含む）と履歴から復元する。
   const restoreLocation = useCallback(() => {
     const params = new URLSearchParams(window.location.search);
@@ -738,12 +737,14 @@ export default function Home({ initialView = 'map', initialMetric = 'expenditure
   useEffect(() => {
     if (!national) return;
     if (!urlRestored) {
-      restoreLocation();
+      // 初期地図の到着前にも全国検索は送信できる。画面で確定した検索を初期URLで消さない。
+      if (projectQuery) enterNationMuni();
+      else restoreLocation();
       setUrlRestored(true);
     }
     window.addEventListener('popstate', restoreLocation);
     return () => window.removeEventListener('popstate', restoreLocation);
-  }, [national, restoreLocation, urlRestored]);
+  }, [national, restoreLocation, urlRestored, projectQuery, enterNationMuni]);
 
   // 状態が変わるたびにURLへ書き出す（復元前は書かない）
   useEffect(() => {
@@ -1182,7 +1183,7 @@ export default function Home({ initialView = 'map', initialMetric = 'expenditure
             onSearch={searchProjects}
             onRetrySearch={retryProjectSearch}
             onScope={setGranularity}
-            loadingMap={loadingDrilldown}
+            loadingMap={!urlRestored || loadingDrilldown}
             onClearAvailable={() => setAvailability(null)}
             region={projectQuery && panel ? null : selectedRegion}
             regions={regionBudgets}
