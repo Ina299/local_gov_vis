@@ -3,6 +3,8 @@
 import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import {
   METRICS,
+  metricDef,
+  ELECTION_YEARS,
   formatMetricValue,
   metricDisplayLabel,
   metricValue,
@@ -11,6 +13,8 @@ import {
 } from '@/lib/metrics';
 import { calculateCorrelation, correlationLabel } from '@/lib/correlation';
 import type { LocalGovBudget, MapScale } from '@/types/budget';
+import { useMediaQuery } from './useMediaQuery';
+import { metricSource } from '@/lib/metricSource';
 import { CorrelationRankingModal } from '@/components/CorrelationRankingModal';
 
 const CATEGORY_LABELS: Record<MetricCategory, string> = {
@@ -24,12 +28,6 @@ const CATEGORY_LABELS: Record<MetricCategory, string> = {
   evaluation: '事務事業評価',
 };
 
-const WIDTH = 900;
-const HEIGHT = 520;
-const MARGIN = { top: 24, right: 28, bottom: 76, left: 100 };
-const PLOT_WIDTH = WIDTH - MARGIN.left - MARGIN.right;
-const PLOT_HEIGHT = HEIGHT - MARGIN.top - MARGIN.bottom;
-
 interface IndicatorComparisonProps {
   budgets: LocalGovBudget[];
   years: number[];
@@ -39,6 +37,8 @@ interface IndicatorComparisonProps {
   scale: MapScale;
   /** 選挙カテゴリで表示する選挙の年（null は最新） */
   electionYear?: number | null;
+  onElectionYearChange: (year: number) => void;
+  selectedCode: string | null;
   granularity: 'pref' | 'muni';
   loading: boolean;
   onYearChange: (year: number) => void;
@@ -65,11 +65,28 @@ function paddedDomain(values: number[]): [number, number] {
     return [min - padding, max + padding];
   }
   const padding = (max - min) * 0.06;
-  return [min - padding, max + padding];
+  return [min >= 0 ? Math.max(0, min - padding) : min - padding, max + padding];
 }
 
 function position(value: number, domain: [number, number], length: number): number {
   return ((value - domain[0]) / (domain[1] - domain[0])) * length;
+}
+
+/** 近い県名の重複と右端の見切れを避ける。省略した県名も点を選べば読める。 */
+function scatterLabels(points: ScatterPoint[], xRange: [number, number], yRange: [number, number], width: number, height: number) {
+  const placed: Array<{ left: number; right: number; y: number }> = [];
+  return points.flatMap(point => {
+    const px = position(point.x, xRange, width);
+    const y = height - position(point.y, yRange, height) + 4;
+    const size = point.name.length * 13;
+    const flip = px + size + 8 > width;
+    const x = px + (flip ? -8 : 8);
+    const left = flip ? x - size : x;
+    const right = left + size;
+    if (placed.some(p => left < p.right + 4 && right > p.left - 4 && Math.abs(y - p.y) < 16)) return [];
+    placed.push({ left, right, y });
+    return [{ point, x, y, flip }];
+  });
 }
 
 /** 47都道府県に、近いコード同士でも見分けやすい色相を割り当てる。 */
@@ -86,7 +103,7 @@ export function IndicatorComparison({
   xKey,
   yKey,
   scale,
-  electionYear = null,
+  electionYear = null, onElectionYearChange, selectedCode,
   granularity,
   loading,
   onYearChange,
@@ -98,30 +115,34 @@ export function IndicatorComparison({
   const [hoveredCode, setHoveredCode] = useState<string | null>(null);
   const [rankingOpen, setRankingOpen] = useState(false);
 
+  const compact = useMediaQuery('(max-width: 650px)');
+  const WIDTH = compact ? 410 : 900;
+  const HEIGHT = compact ? 365 : 520;
+  const MARGIN = { top: 20, right: compact ? 22 : 36, bottom: 68, left: compact ? 95 : 110 };
+  const PLOT_WIDTH = WIDTH - MARGIN.left - MARGIN.right;
+  const PLOT_HEIGHT = HEIGHT - MARGIN.top - MARGIN.bottom;
+
   const availableMetrics = useMemo(
-    () => METRICS.filter((metric) => metric.kind !== 'category' && (granularity === 'pref' || !metric.prefOnly)),
+    () => METRICS.filter((metric) => metric.kind !== 'category' && (granularity === 'pref' ? !metric.muniOnly : !metric.prefOnly)),
     [granularity]
   );
 
-  // 市区町村へ切り替えた直後に都道府県限定の指標が残っていた場合の表示用キー。
-  const safeXKey =
-    granularity === 'muni' && METRICS.find((metric) => metric.key === xKey)?.prefOnly
-      ? 'populationDensity'
-      : xKey;
-  const safeYKey =
-    granularity === 'muni' && METRICS.find((metric) => metric.key === yKey)?.prefOnly
-      ? 'avgIncome'
-      : yKey;
-
-  // URLから復元した都道府県限定指標が市区町村表示では使えない場合、
-  // 表示上のフォールバックだけでなく共有URLの状態も有効な指標へ揃える
+  const safeXKey = availableMetrics.some(m => m.key === xKey) ? xKey : 'populationDensity';
+  const safeYKey = availableMetrics.some(m => m.key === yKey) ? yKey : 'avgIncome';
+  const x = metricSource(safeXKey, year, scale, electionYear);
+  const y = metricSource(safeYKey, year, scale, electionYear);
+  const hasElection = [safeXKey, safeYKey].some(key => metricDef(key).category === 'election');
+  // URLから復元した指標がこの表示単位で使えない場合、共有URLの状態も揃える。
   useEffect(() => {
+    // 共有URLの市区町村データが届くまでは都道府県が仮表示される。市区町村専用の軸を失わない。
+    if (loading) return;
     if (safeXKey !== xKey) onXKeyChange(safeXKey);
     if (safeYKey !== yKey) onYKeyChange(safeYKey);
-  }, [onXKeyChange, onYKeyChange, safeXKey, safeYKey, xKey, yKey]);
+  }, [loading, onXKeyChange, onYKeyChange, safeXKey, safeYKey, xKey, yKey]);
 
   const points = useMemo<ScatterPoint[]>(() => {
     const result: ScatterPoint[] = [];
+    if (loading) return result;
     for (const budget of budgets) {
       const x = metricValue(budget, safeXKey, scale, electionYear);
       const y = metricValue(budget, safeYKey, scale, electionYear);
@@ -136,7 +157,7 @@ export function IndicatorComparison({
       });
     }
     return result;
-  }, [budgets, safeXKey, safeYKey, scale, electionYear]);
+  }, [budgets, loading, safeXKey, safeYKey, scale, electionYear]);
 
   const result = useMemo(() => calculateCorrelation(points), [points]);
   const xDomain = useMemo<[number, number]>(
@@ -147,8 +168,8 @@ export function IndicatorComparison({
     () => (points.length ? paddedDomain(points.map((point) => point.y)) : [0, 1]),
     [points]
   );
-  const ticks = [0, 0.25, 0.5, 0.75, 1];
-  const hovered = points.find((point) => point.code === hoveredCode) ?? null;
+  const ticks = compact ? [0, 0.5, 1] : [0, 0.25, 0.5, 0.75, 1];
+  const hovered = points.find((point) => point.code === (hoveredCode ?? selectedCode)) ?? null;
   const hasMoneyAxis = [safeXKey, safeYKey].some(
     (key) => METRICS.find((metric) => metric.key === key)?.kind === 'money'
   );
@@ -168,9 +189,9 @@ export function IndicatorComparison({
       <section className="comparison-heading">
         <div>
           <p className="comparison-eyebrow">指標比較</p>
-          <h2>自治体の指標同士を比べる</h2>
+          <h2>{compact ? '指標を比べる' : '自治体の指標同士を比べる'}</h2>
           <p>
-            各点が1自治体です。点にカーソルを合わせると値を確認できます。
+            各点が1自治体です。点に触れると値を確認できます。
             {granularity === 'muni' && ' 色は都道府県を表します。'}
           </p>
         </div>
@@ -217,8 +238,8 @@ export function IndicatorComparison({
             {selectOptions}
           </select>
         </label>
-        <label>
-          <span>年度</span>
+        {(x.annual || y.annual) && <label>
+          <span>{x.annual && y.annual ? '年度' : x.annual ? 'X軸の年度' : 'Y軸の年度'}</span>
           <select
             value={year ?? ''}
             onChange={(event) => onYearChange(Number(event.target.value))}
@@ -227,7 +248,14 @@ export function IndicatorComparison({
               <option key={item} value={item}>{item}年度</option>
             ))}
           </select>
-        </label>
+        </label>}
+        {hasElection && <label>
+          <span>衆院選</span>
+          <select value={electionYear ?? ELECTION_YEARS[ELECTION_YEARS.length - 1]}
+            onChange={event => onElectionYearChange(Number(event.target.value))}>
+            {ELECTION_YEARS.map(y => <option key={y} value={y}>{y}年</option>)}
+          </select>
+        </label>}
         <div className="comparison-field">
           <span>表示単位</span>
           <div className="comparison-segmented" role="group" aria-label="表示単位">
@@ -270,17 +298,20 @@ export function IndicatorComparison({
         )}
       </section>
 
+      <div className="comparison-sources">
+        <span><b>X軸　{x.label}</b>　{x.name}</span>
+        <span><b>Y軸　{y.label}</b>　{y.name}</span>
+      </div>
       <section className="comparison-chart-card">
-        {loading && <div className="comparison-loading">市区町村データを読み込み中...</div>}
-        {hovered && (
+        <div className="comparison-readout">{hovered ? (
           <div className="comparison-tooltip" aria-live="polite">
             <strong>{hovered.name}</strong>
             {granularity === 'muni' && <span>{hovered.prefecture}</span>}
-            <span>{metricDisplayLabel(safeXKey, scale)}: {formatMetricValue(hovered.x, safeXKey)}</span>
-            <span>{metricDisplayLabel(safeYKey, scale)}: {formatMetricValue(hovered.y, safeYKey)}</span>
+            <span>{metricDisplayLabel(safeXKey, scale)}: {formatMetricValue(hovered.x, safeXKey, scale)}</span>
+            <span>{metricDisplayLabel(safeYKey, scale)}: {formatMetricValue(hovered.y, safeYKey, scale)}</span>
           </div>
-        )}
-        {points.length < 2 ? (
+        ) : <span>点を選んで自治体の値を表示</span>}</div>
+        {loading ? <div className="comparison-loading" role="status">比較データを読み込み中…</div> : points.length < 2 ? (
           <div className="comparison-empty">この条件で比較できるデータがありません。</div>
         ) : (
           <svg
@@ -298,7 +329,7 @@ export function IndicatorComparison({
                 <g key={tick}>
                   <line className="comparison-grid" x1={x} x2={x} y1={MARGIN.top} y2={MARGIN.top + PLOT_HEIGHT} />
                   <line className="comparison-grid" x1={MARGIN.left} x2={MARGIN.left + PLOT_WIDTH} y1={y} y2={y} />
-                  <text className="comparison-axis-tick" x={x} y={MARGIN.top + PLOT_HEIGHT + 24} textAnchor="middle">
+                  <text className="comparison-axis-tick" x={x} y={MARGIN.top + PLOT_HEIGHT + 24} textAnchor={tick === 1 ? 'end' : 'middle'}>
                     {formatMetricValue(xValue, safeXKey)}
                   </text>
                   <text className="comparison-axis-tick" x={MARGIN.left - 14} y={y + 4} textAnchor="end">
@@ -309,9 +340,10 @@ export function IndicatorComparison({
             })}
             <line className="comparison-axis" x1={MARGIN.left} x2={MARGIN.left + PLOT_WIDTH} y1={MARGIN.top + PLOT_HEIGHT} y2={MARGIN.top + PLOT_HEIGHT} />
             <line className="comparison-axis" x1={MARGIN.left} x2={MARGIN.left} y1={MARGIN.top} y2={MARGIN.top + PLOT_HEIGHT} />
+            <defs><clipPath id="comparison-plot"><rect x={MARGIN.left} y={MARGIN.top} width={PLOT_WIDTH} height={PLOT_HEIGHT} /></clipPath></defs>
             {result.slope !== null && result.intercept !== null && (
               <line
-                className="comparison-trend"
+                className="comparison-trend" clipPath="url(#comparison-plot)"
                 x1={MARGIN.left}
                 y1={MARGIN.top + PLOT_HEIGHT - position(result.intercept + result.slope * xDomain[0], yDomain, PLOT_HEIGHT)}
                 x2={MARGIN.left + PLOT_WIDTH}
@@ -321,7 +353,7 @@ export function IndicatorComparison({
             {points.map((point) => (
               <circle
                 key={point.code}
-                className={`comparison-point ${hoveredCode === point.code ? 'active' : ''}`}
+                className={`comparison-point ${hovered?.code === point.code ? 'active' : ''}`}
                 style={
                   {
                     '--point-color':
@@ -332,21 +364,24 @@ export function IndicatorComparison({
                 cy={MARGIN.top + PLOT_HEIGHT - position(point.y, yDomain, PLOT_HEIGHT)}
                 r={granularity === 'muni' ? 3.5 : 5}
                 tabIndex={0}
+                onClick={() => setHoveredCode(point.code)}
                 onMouseEnter={() => setHoveredCode(point.code)}
                 onMouseLeave={() => setHoveredCode(null)}
                 onFocus={() => setHoveredCode(point.code)}
                 onBlur={() => setHoveredCode(null)}
               >
-                <title>{point.name}: {formatMetricValue(point.x, safeXKey)} / {formatMetricValue(point.y, safeYKey)}</title>
+                <title>{point.name}: {formatMetricValue(point.x, safeXKey, scale)} / {formatMetricValue(point.y, safeYKey, scale)}</title>
               </circle>
             ))}
-            {granularity === 'pref' &&
-              points.map((point) => (
+            {hovered && <circle className="comparison-marker"
+              cx={MARGIN.left + position(hovered.x, xDomain, PLOT_WIDTH)}
+              cy={MARGIN.top + PLOT_HEIGHT - position(hovered.y, yDomain, PLOT_HEIGHT)} r={7} />}
+            {granularity === 'pref' && !compact &&
+              scatterLabels(points, xDomain, yDomain, PLOT_WIDTH, PLOT_HEIGHT).map(({ point, x, y, flip }) => (
                 <text
                   key={`label-${point.code}`}
                   className="comparison-point-label"
-                  x={MARGIN.left + position(point.x, xDomain, PLOT_WIDTH) + 7}
-                  y={MARGIN.top + PLOT_HEIGHT - position(point.y, yDomain, PLOT_HEIGHT) + 4}
+                  x={MARGIN.left + x} y={MARGIN.top + y} textAnchor={flip ? 'end' : 'start'}
                 >
                   {point.name}
                 </text>
@@ -368,7 +403,6 @@ export function IndicatorComparison({
       </section>
       <p className="comparison-note">
         相関は因果関係を意味しません。欠損値のある団体は集計から除外しています。
-        出典: 総務省「地方財政状況調査」「主要財政指標一覧」
       </p>
       {rankingOpen && (
         <CorrelationRankingModal

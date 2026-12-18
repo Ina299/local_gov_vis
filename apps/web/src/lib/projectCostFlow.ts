@@ -3,6 +3,7 @@
  * 評価の事業別金額は決算書の款・項・目と結びつかないため、収支図とは独立した図にする。
  * 合計は「収録できた事業の決算額（予算額）」であり、歳出総額ではない。決算額と予算額は別の図として切り替える（混ぜない）。
  */
+import { needsAmountReview, type ExpenditureLimits } from './projectReview';
 import type { ProjectEvaluation } from '@/types/evaluation';
 
 /** 図にする金額の区分。決算額を正とし、予算額は計画として別に見る */
@@ -26,6 +27,8 @@ export interface CostFlowYear {
   total: number;
   /** 同じ事業の再掲で金額が食い違い、集計から外した事業数 */
   conflicting: number;
+  /** 同年度の歳出総額を単独で上回り、確認まで合計に含めない事業。 */
+  review?: FlowProject[];
   /** 1 つの記録に同じ年度・同じ区分の金額が複数あり、どれか決められず外した記録数 */
   ambiguous: number;
 }
@@ -69,7 +72,8 @@ interface AccumulatedProject {
 }
 
 /** 決算額（actual）または予算額（budget）が年度ごとに 1 つに決まる事業だけを、事業名＋所管で重複なく集計する */
-export function costFlowYears(projects: ProjectEvaluation[], minimumProjects = 5, kind: FlowKind = 'actual'): CostFlowYear[] {
+export function costFlowYears(projects: ProjectEvaluation[], minimumProjects = 5, kind: FlowKind = 'actual',
+  limits?: ExpenditureLimits): CostFlowYear[] {
   const byYear = new Map<number, Map<string, AccumulatedProject>>();
   const ambiguous = new Map<number, number>();
   // 1件の金額が多年度に載る。重複額の集合は持たず、金額が食い違ったら null のままにする。
@@ -106,14 +110,17 @@ export function costFlowYears(projects: ProjectEvaluation[], minimumProjects = 5
   }
   const years: CostFlowYear[] = [];
   for (const [fiscalYear, entries] of Array.from(byYear)) {
-    const flow: FlowProject[] = []; let conflicting = 0;
+    const flow: FlowProject[] = [];
+    const review: FlowProject[] = [];
+    let conflicting = 0;
     for (const [key, e] of Array.from(entries)) {
       if (e.amount === null) { conflicting++; continue; }
-      flow.push({ key, name: e.name, department: e.department || '所管不明', group: e.group, amount: e.amount, records: e.recordIds.length, recordIds: e.recordIds });
+      const target = needsAmountReview(projects[0].municipalityCode, kind, fiscalYear, e.amount, limits) ? review : flow;
+      target.push({ key, name: e.name, department: e.department || '所管不明', group: e.group, amount: e.amount, records: e.recordIds.length, recordIds: e.recordIds });
     }
     if (flow.length < minimumProjects) continue;
     flow.sort((a, b) => b.amount - a.amount || a.name.localeCompare(b.name, 'ja'));
-    years.push({ kind, fiscalYear, projects: flow, total: flow.reduce((s, p) => s + p.amount, 0), conflicting, ambiguous: ambiguous.get(fiscalYear) ?? 0 });
+    years.push({ kind, fiscalYear, projects: flow, review, total: flow.reduce((s, p) => s + p.amount, 0), conflicting, ambiguous: ambiguous.get(fiscalYear) ?? 0 });
   }
   return years.sort((a, b) => b.fiscalYear - a.fiscalYear);
 }

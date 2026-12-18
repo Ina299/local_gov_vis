@@ -14,6 +14,10 @@ import { SankeyModal } from '@/components/SankeyModal';
 import { SearchBox, type SearchEntry } from '@/components/SearchBox';
 import { MetricMenu } from '@/components/MetricMenu';
 import { RankingModal } from '@/components/RankingModal';
+import { BudgetComparisonModal } from './BudgetComparisonModal';
+import { municipalYear, useBudgetPeers } from './useBudgetPeers';
+import { metricSource } from '@/lib/metricSource';
+import { fiscalSelection, readBudgetMatch, writeBudgetMatch, type BudgetMatch, type PeerScope } from '@/lib/budgetPeers';
 import { IndicatorComparison } from '@/components/IndicatorComparison';
 import {
   METRICS,
@@ -107,6 +111,9 @@ export default function Home({ initialView = 'map', initialMetric = 'expenditure
   const [selectedCode, setSelectedCode] = useState<string | null>(null);
   const [loadingDrilldown, setLoadingDrilldown] = useState(false);
   const [panel, setPanel] = useState<MapPanel | null>(null);
+  const [budgetMatch, setBudgetMatch] = useState<BudgetMatch | null>(null);
+  const [scope, setScope] = useState<PeerScope>('similar');
+  const fiscal = useMemo(() => fiscalSelection(metricKey), [metricKey]);
   const [highlighted, setHighlighted] = useState<Set<string> | null>(null);
   const [availability, setAvailability] = useState<MunicipalityFilter | null>(null);
   const localFilter = view.level === 'municipal' && metricKey === 'evaluationCoverage' ? availability : null;
@@ -165,7 +172,7 @@ export default function Home({ initialView = 'map', initialMetric = 'expenditure
   const [nationMuniYears, setNationMuniYears] = useState<ReadonlySet<number>>(new Set());
 
   useEffect(() => {
-    if (!selectedCode) setPanel(null);
+    if (!selectedCode) { setPanel(null); setBudgetMatch(null); }
   }, [selectedCode]);
 
 
@@ -393,26 +400,15 @@ export default function Home({ initialView = 'map', initialMetric = 'expenditure
     ? (lookupBudget(selectedCode, year) ?? lookupBudget(selectedCode, dataYear))
     : null;
 
-  // 予算比較は内訳を持つ詳細データだけを使う。都道府県は全国、市区町村は
-  // 読み込み済みの同一都道府県内を候補にし、軽量な全国市区町村データは使わない
-  const comparisonBudgets = useMemo(() => {
-    if (!selectedRegion) return [];
-    const source =
-      selectedRegion.code.length === 2
-        ? national?.budgets
-        : view.level === 'municipal'
-          ? municipal?.budgets
-          : muniDetail?.prefCode === selectedRegion.code.slice(0, 2)
-            ? muniDetail.budgets
-            : undefined;
-    return (
-      source?.filter(
-        (budget) =>
-          budget.fiscalYear === selectedRegion.fiscalYear &&
-          budget.code.length === selectedRegion.code.length
-      ) ?? []
-    );
-  }, [selectedRegion, national, municipal, muniDetail, view.level]);
+  // 全国版は比較対象の選択と地図にある費目の集計に使う。全費目の比較には県別の明細を読む。
+  const peers = useBudgetPeers(selectedRegion?.code.length === 5 && (budgetMatch || fiscal) && !comparisonOpen
+    ? selectedRegion.fiscalYear : undefined);
+  const peerOptions = { ...peers, scope, onScope: setScope,
+    all: selectedRegion?.code.length === 2 ? regionBudgets : peers.all };
+  const openBudgetMatch = () => {
+    pushHistory.current = true;
+    setBudgetMatch({ scale, side: fiscal?.side === 'revenues' ? 'revenue' : 'expenditure' });
+  };
 
   // タブ・履歴・共有時に場所が分かるよう、タイトルを表示中の自治体に追従させる
   // （OGスクレイパーは静的HTMLを読むためSNSカードには効かないが、ブラウザ経由の共有には効く）
@@ -463,7 +459,7 @@ export default function Home({ initialView = 'map', initialMetric = 'expenditure
   const loadNationMuniYear = useCallback((y: number): Promise<boolean> => {
     const existing = nationMuniLoadsRef.current.get(y);
     if (existing) return existing;
-    const p = fetchJson<LocalGovBudget[]>(dataUrl(`/budgets/municipal-all/${y}.json`))
+    const p = municipalYear(y)
       .then((budgets) => {
         setNationMuni((prev) =>
           prev ? { ...prev, budgets: [...prev.budgets.filter((b) => b.fiscalYear !== y), ...budgets] } : prev
@@ -551,7 +547,7 @@ export default function Home({ initialView = 'map', initialMetric = 'expenditure
       setLoadError(null);
       setLoadingDrilldown(true);
       Promise.all([
-        areasOnly ? loadEvaluationAreas(firstYear) : fetchJson<LocalGovBudget[]>(dataUrl(`/budgets/municipal-all/${firstYear}.json`)),
+        areasOnly ? loadEvaluationAreas(firstYear) : municipalYear(firstYear),
         fetchTopoFeatures<GeoFeature>(dataUrl('/geo/municipal-all.topo.json')),
       ])
         .then(([budgets, geo]: [LocalGovBudget[], { features: GeoFeature[] }]) => {
@@ -675,6 +671,7 @@ export default function Home({ initialView = 'map', initialMetric = 'expenditure
     const m = params.get('m') ?? pathMetric;
     if (m && METRICS.some((d) => d.key === m)) setMetricKey(m as MapMetricKey);
     else setMetricKey(/\/evaluations\/?$/.test(window.location.pathname) ? 'evaluationCoverage' : 'expenditure');
+    setComparisonOpen(/\/compare\/?$/.test(window.location.pathname));
     const comparisonX = params.get('x');
     const comparisonY = params.get('yMetric');
     if (comparisonX && METRICS.some((d) => d.key === comparisonX)) {
@@ -684,7 +681,11 @@ export default function Home({ initialView = 'map', initialMetric = 'expenditure
       setComparisonYKey(comparisonY as MapMetricKey);
     }
     const s = params.get('s');
-    if (s === 'total' || s === 'perCapita') setScale(s);
+    setScale(s === 'total' ? 'total' : 'perCapita');
+    const restoredYear = Number(params.get('y'));
+    if (years.includes(restoredYear)) setRequestedYear(restoredYear);
+    const election = Number(params.get('election'));
+    setElectionYear(ELECTION_YEARS.some(y => y === election) ? election : null);
 
     // 県別の事前ビルドページ（/p/{県コード}）ではパスを選択状態の初期値にする
     // （クエリの sel があればそちらを優先）
@@ -700,6 +701,9 @@ export default function Home({ initialView = 'map', initialMetric = 'expenditure
     const level = drillPref ? 'municipal' : nationMuni ? 'nationMuni' : 'nation';
     const available = params.get('available');
     const filter = drillPref && (available === 'costs' || available === 'projects') ? available : null;
+    const savedScope = params.get('scope');
+    setScope(savedScope === 'national' || savedScope === 'prefecture' ? savedScope : 'similar');
+    setBudgetMatch(readBudgetMatch(params, sel));
     const nextPanel = muniSel || prefSel ? readMapPanel(params, window.location.hash) : null;
     setKeyword(drillPref ? '' : params.get('project')?.trim().slice(0, 100) ?? '');
     setAmountFilter(readAmountFilter(params));
@@ -729,7 +733,7 @@ export default function Home({ initialView = 'map', initialMetric = 'expenditure
       setSelectedCode(prefSel ?? null);
       if (prefSel) focusOn(prefSel);
     }
-  }, [cancelViewLoad, drillDown, enterNationMuni, focusOn, selectedCode, view, restoreComparison, setProjectScale]);
+  }, [cancelViewLoad, drillDown, enterNationMuni, focusOn, selectedCode, view, restoreComparison, setProjectScale, years]);
 
   useEffect(() => {
     if (!national) return;
@@ -755,7 +759,9 @@ export default function Home({ initialView = 'map', initialMetric = 'expenditure
     const onMetricPage = !comparisonOpen && !onPrefPage && metricKey !== 'expenditure';
     const params = new URLSearchParams();
     if (year !== null) params.set('y', String(year));
+    if (electionYear !== null && (category === 'election' || comparisonOpen)) params.set('election', String(electionYear));
     if (comparisonOpen) {
+      if (selectedCode) params.set('sel', selectedCode);
       params.set('x', comparisonXKey);
       params.set('yMetric', comparisonYKey);
       if (scale !== 'perCapita') params.set('s', scale);
@@ -772,7 +778,9 @@ export default function Home({ initialView = 'map', initialMetric = 'expenditure
       }
       if ((projectQuery || projectComparison) && projectUnit.scale === 'perCapita') params.set('amountScale', 'perCapita');
       if (selectedCode) params.set('sel', selectedCode);
-      if (panel && selectedCode) writeMapPanel(params, panel);
+      if (selectedCode?.length === 5 && scope !== 'similar' && (fiscal || budgetMatch)) params.set('scope', scope);
+      if (budgetMatch && selectedCode) writeBudgetMatch(params, budgetMatch);
+      else if (panel && selectedCode) writeMapPanel(params, panel);
       if (projectComparison) writeProjectComparison(params, projectComparison);
     }
     const path = comparisonOpen
@@ -790,7 +798,7 @@ export default function Home({ initialView = 'map', initialMetric = 'expenditure
     }
     pushHistory.current = false;
   }, [
-    urlRestored,
+    urlRestored, category, electionYear, budgetMatch, scope, fiscal,
     loadingDrilldown,
     year,
     metricKey,
@@ -881,7 +889,7 @@ export default function Home({ initialView = 'map', initialMetric = 'expenditure
     [view, cancelViewLoad, drillDown, focusOn, projectQuery, projectMatches, handleSelectCode]
   );
 
-  const localEvaluation = category === 'evaluation' && view.level === 'municipal';
+  const localView = view.level === 'municipal';
   const viewKey =
     view.level === 'municipal'
       ? `municipal-${view.prefCode}`
@@ -963,7 +971,7 @@ export default function Home({ initialView = 'map', initialMetric = 'expenditure
             </div>
           </div>}
           {/* 事務事業評価の対象年度は団体ごとに異なり、予算マップの年度では絞らない。 */}
-            {category === 'evaluation' ? null : category === 'election' ? (
+            {comparisonOpen || category === 'evaluation' ? null : category === 'election' ? (
               <div className="year-select" title="表示する選挙">
                 <select aria-label="選挙" value={electionYear ?? ELECTION_YEARS[ELECTION_YEARS.length - 1]} onChange={(e) => setElectionYear(Number(e.target.value))}>
                   {ELECTION_YEARS.map((y) => (
@@ -974,7 +982,7 @@ export default function Home({ initialView = 'map', initialMetric = 'expenditure
             ) : yearIndependent ? (
               <div className="year-select year-select--fixed" title="この指標は年度によらない値です（表示は値の年）">
                 <select aria-label="年度" value="fixed" disabled>
-                  <option value="fixed">{metricDef(metricKey).asOfLabel ?? `${metricDef(metricKey).asOf ?? year}年度`}</option>
+                  <option value="fixed">{metricSource(metricKey, year, scale).label}</option>
                 </select>
               </div>
             ) : (
@@ -995,10 +1003,16 @@ export default function Home({ initialView = 'map', initialMetric = 'expenditure
               setMetricKey(lastKeyByCategoryRef.current[c] ?? CATEGORY_DEFAULT_KEY[c])
             }}
             onSelectComparison={() => {
+              if (comparisonOpen) return;
+              pushHistory.current = true;
               setPanel(null);
               setComparisonOpen(true);
+              if (metricDef(metricKey).kind !== 'category') {
+                setComparisonXKey(metricKey);
+                if (metricKey === comparisonYKey) setComparisonYKey(metricKey === 'avgIncome' ? 'populationDensity' : 'avgIncome');
+              }
               setRankingOpen(false);
-              if (view.level === 'municipal') setGranularity('pref');
+              if (view.level === 'municipal') enterNationMuni(selectedCode ?? undefined);
             }}
           />
         </div>
@@ -1008,12 +1022,14 @@ export default function Home({ initialView = 'map', initialMetric = 'expenditure
           budgets={regionBudgets}
           years={years.filter((y) => y <= maxYear)}
           year={dataYear}
+          selectedCode={selectedCode}
+          onElectionYearChange={setElectionYear}
           xKey={comparisonXKey}
           yKey={comparisonYKey}
           scale={scale}
           electionYear={electionYear}
-          granularity={view.level === 'nationMuni' ? 'muni' : 'pref'}
-          loading={loadingDrilldown}
+          granularity={view.level === 'nation' ? 'pref' : 'muni'}
+          loading={!urlRestored || loadingDrilldown}
           onYearChange={setRequestedYear}
           onXKeyChange={setComparisonXKey}
           onYKeyChange={setComparisonYKey}
@@ -1065,8 +1081,8 @@ export default function Home({ initialView = 'map', initialMetric = 'expenditure
             )}
             {/* 都道府県別のみの指標では表示単位の切替を出さない */}
             {!prefOnly && (
-              <div className="granularity-toggle" role="group" aria-label={localEvaluation ? '表示範囲' : '表示単位'}>
-                {localEvaluation ? (
+              <div className="granularity-toggle" role="group" aria-label={localView ? '表示範囲' : '表示単位'}>
+                {localView ? (
                   <span className="granularity-button active ev-local-scope" aria-current="true">{view.prefName}内</span>
                 ) : (
                   <button
@@ -1084,7 +1100,7 @@ export default function Home({ initialView = 'map', initialMetric = 'expenditure
                   onClick={() => setGranularity('muni')}
                   aria-pressed={view.level === 'nationMuni'}
                 >
-                  {localEvaluation ? '全国の市区町村' : '市区町村'}
+                  {localView ? '全国の市区町村' : '市区町村'}
                 </button>
               </div>
             )}
@@ -1184,13 +1200,20 @@ export default function Home({ initialView = 'map', initialMetric = 'expenditure
             selectedRegion={selectedRegion}
             yearlyBudgets={yearlyBudgets}
             regionBudgets={regionBudgets}
-            comparisonBudgets={comparisonBudgets}
+            peers={peerOptions}
+            onCompare={openBudgetMatch}
+            onTrend={(key) => openPanel({ tab: 'changes', ...fiscalSelection(key), unit: scale })}
             regionScope={regionScope}
             metricKey={metricKey}
             scale={scale}
             electionYear={electionYear}
             onShowFlow={() => openPanel({ tab: 'flow' })}
           />
+        )}
+        {budgetMatch && selectedRegion && !pendingBudget && (
+          <BudgetComparisonModal key={selectedRegion.code + '-' + selectedRegion.fiscalYear}
+            budget={selectedRegion} peers={peerOptions} match={budgetMatch} onChange={setBudgetMatch}
+            focusItem={fiscal?.item} getDetails={getMuniBudgets} onClose={() => setBudgetMatch(null)} />
         )}
         {projectComparison?.open && !loadingDrilldown && (
           <MapDialog label="自治体の事業を比較" onClose={() => restoreComparison({ ...projectComparison, open: false })}>
@@ -1207,6 +1230,8 @@ export default function Home({ initialView = 'map', initialMetric = 'expenditure
           <MapProjectPeriod.Provider value={projectQuery ? period : undefined}>
             <SankeyModal key={selectedRegion.code} budget={selectedRegion} yearlyBudgets={yearlyBudgets}
               pendingBudget={pendingBudget} retryBudget={pendingBudget ? loadError?.retry : undefined}
+              initialTrend={{ ...fiscal, unit: fiscal ? scale : 'total' }}
+              fromFiscalMap={!!fiscal}
               panel={panel} onPanelChange={openPanel}
               onClose={() => projectQuery ? handleSelectCode(null) : openPanel(null)} />
           </MapProjectPeriod.Provider>

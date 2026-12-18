@@ -85,7 +85,7 @@ export function ProjectAmount({ match, period, maximum }: {
   const { total, totals, figure } = match;
   const title = total?.title ?? match.title;
   const otherYear = totals?.some((t) => t.kind === period.kind && t.yen !== null);
-  const missing = total?.excluded ? '金額不一致' : otherYear ? '他年度のみ'
+  const missing = total?.review ? '要確認・集計外' : total?.excluded ? '金額不一致' : otherYear ? '他年度のみ'
     : totals?.some((t) => t.yen !== null) ? (period.kind === 'actual' ? '予算額のみ' : '決算額のみ') : '金額未確認';
   return <span className="ev-row-amount">
     {total?.yen != null && figure ? <>
@@ -93,6 +93,7 @@ export function ProjectAmount({ match, period, maximum }: {
         {formatFigure(figure)}
       </b>
       <small title={title}>{total.projects > 1 ? `${total.projects}事業の合計` : title}</small>
+      {!!total.review && <small className="ev-review">要確認の{total.review}事業を除外</small>}
       {total.excluded > 0 && <small>金額不一致の{total.excluded}事業を除外</small>}
       <i aria-hidden="true"><i style={{ width: (maximum && figure.value != null ? figure.value / maximum * 100 : 0) + '%' }} /></i>
     </> : <><span>{missing}</span><small title={title}>{title}</small></>}

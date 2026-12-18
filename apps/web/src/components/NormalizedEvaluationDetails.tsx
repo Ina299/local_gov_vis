@@ -1,5 +1,6 @@
 'use client';
 
+import { needsAmountReview } from '@/lib/projectReview';
 import { memo, useState } from 'react';
 import {
   EVALUATION_STATUS_LABELS,
@@ -130,10 +131,11 @@ export const ProjectCard = memo(function ProjectCard({ project, defaultOpen = fa
   // 要点（タイトル直下）: 金額は区分ごとに最新年度、評価は原表記のまま
   const latest = (kind: EvaluationAmount['kind']) => project.amounts.filter((a) => a.kind === kind && a.amountYen !== null)
     .sort((a, b) => (b.fiscalYear ?? 0) - (a.fiscalYear ?? 0))[0];
+  const review = (a: EvaluationAmount) => needsAmountReview(project.municipalityCode, a.kind, a.fiscalYear, a.amountYen);
   const keyFacts = [
     ...(selectedCost ? project.amounts.filter(selected).slice(0, 1)
       : (['actual', 'budget'] as const).map((kind) => latest(kind)).filter((a): a is EvaluationAmount => Boolean(a)))
-      .map((a) => ({ label: `${COST_LABELS[a.kind]}（${formatEvaluationYear(a.fiscalYear)}）`, value: formatEvaluationAmount(a.amountYen) })),
+      .map((a) => ({ label: `${COST_LABELS[a.kind]}（${formatEvaluationYear(a.fiscalYear)}）`, value: formatEvaluationAmount(a.amountYen) + (review(a) ? '（集計外）' : '') })),
     // 評価は短い区分（A〜D・継続など）だけを要点に出す。文章の評価（改善ポイント等）は下の「自治体の評価」で読む
     ...project.ratings.filter((r) => Array.from(r.value.trim()).length <= 24).slice(0, 3).map((r) => ({ label: r.label, value: r.value })),
   ];
@@ -146,6 +148,9 @@ export const ProjectCard = memo(function ProjectCard({ project, defaultOpen = fa
         {project.extractionStatus === 'partial' && <span className="evaluation-badge evaluation-badge-partial">一部抽出</span>}
       </div>
       <h3>{project.projectName}</h3>
+      {project.amounts.filter(review).map((a, i) => <p key={i} className="cost-review">
+        {a.fiscalYear}年度決算は要確認です。原資料の「{a.rawValue} {a.rawUnit}」を円換算すると歳出総額を超えるため、集計に含めていません。
+      </p>)}
       <div className="evaluation-project-meta">
         {project.initialBudget ? <>
           <span><strong>当初予算</strong> {project.initialBudget.fiscalYear}年度 {project.initialBudget.account}</span>
@@ -202,7 +207,7 @@ export const ProjectCard = memo(function ProjectCard({ project, defaultOpen = fa
                     {amounts.map((amount, index) => (
                       <div className={selected(amount) ? 'evaluation-cost-value selected' : 'evaluation-cost-value'} key={index}>
                         <p className="evaluation-muted">{formatEvaluationYear(amount.fiscalYear)}</p>
-                        <p className="evaluation-amount">{formatEvaluationAmount(amount.amountYen)}</p>
+                        <p className="evaluation-amount">{formatEvaluationAmount(amount.amountYen)}{review(amount) && '（要確認・集計外）'}</p>
                         <p className="evaluation-muted">原表記：{amount.rawValue || '記録なし'}{amount.rawUnit && `（${amount.rawUnit}）`}</p>
                         <Evidence evidence={amount.evidence} />
                       </div>

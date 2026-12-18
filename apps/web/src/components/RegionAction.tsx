@@ -23,8 +23,8 @@ export function RegionAction({ action, subtitle, onClick }: {
   onClick: () => void;
 }) {
   const [title, description] = {
-    flow: ['収支図', 'お金の流れ'],
-    comparison: ['予算比較', '自治体どうし'],
+    flow: ['収支図', '年度推移・評価'],
+    comparison: ['決算比較', '自治体どうし'],
     evaluation: ['事業評価', '資料・本文'],
   }[action];
   return <button type="button" className={action === 'flow' ? 'flow-cta' : 'flow-cta budget-compare-cta'}

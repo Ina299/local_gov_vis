@@ -1,10 +1,11 @@
 'use client';
 
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { ProjectEvaluation } from '@/types/evaluation';
 import type { EvaluationPanel } from '@/lib/mapPanel';
 import { formatAmount } from '@/lib/format';
-import { COST_FLOW_ANCHOR, loadBudgetTotals } from '@/lib/evaluationCoverage';
+import { annualExpenditure } from '@/lib/projectReview';
+import { COST_FLOW_ANCHOR } from '@/lib/evaluationCoverage';
 import {
   FLOW_KIND_LABEL, budgetContext, costFlowLayout, costFlowYears, defaultFlowYear, flowRecords,
   type CostFlowYear, type FlowNode, type FlowProject,
@@ -15,15 +16,7 @@ import { ProjectCard } from './NormalizedEvaluationDetails';
 import { useMediaQuery } from './useMediaQuery';
 
 function BudgetContext({ code, year }: { code: string; year: CostFlowYear }) {
-  const [totals, setTotals] = useState<Record<string, number> | null>();
-  useEffect(() => {
-    let live = true;
-    const key = /^\d{2}000$/.test(code) ? code.slice(0, 2) : code;
-    loadBudgetTotals().then((file) => { if (live) setTotals(file.totals[key] ?? {}); })
-      .catch(() => { if (live) setTotals(null); });
-    return () => { live = false; };
-  }, [code]);
-  const total = totals?.[String(year.fiscalYear)];
+  const total = annualExpenditure(code, year.fiscalYear);
   const context = budgetContext(year.total, total);
   return <div className="cost-context">
     <div>
@@ -35,9 +28,7 @@ function BudgetContext({ code, year }: { code: string; year: CostFlowYear }) {
         <span>{year.fiscalYear}年度の歳出総額（決算）{formatAmount(context.total)}に対し
           <b>{formatShare(context.ratio)}</b>{year.kind === 'budget' && '（予算との比較は目安）'}</span>
         <div className="cost-meter"><i style={{ width: `${100 * context.ratio}%` }} /></div>
-      </> : <span>{totals === undefined ? '歳出総額と比較中…'
-        : totals === null ? '歳出総額を読み込めませんでした。'
-          : !total ? `${year.fiscalYear}年度の歳出総額（決算）は未収録です。`
+      </> : <span>{!total ? `${year.fiscalYear}年度の歳出総額（決算）は未収録です。`
             : '収録合計が同年度の歳出総額を上回るため、割合は表示していません。'}</span>}
     </div>
   </div>;
@@ -150,7 +141,7 @@ export function ProjectCostSankey({ projects, municipalityCode, municipalityName
 
   const { kind } = year;
   if (unavailable) return <div className="evaluation-state" role="alert">
-    <h3>指定された年度・金額区分の集計がありません</h3>
+    <h3>{panel.fiscalYear ? panel.fiscalYear + '年度' : '指定年度'}の{panel.kind ? FLOW_KIND_LABEL[panel.kind] : '事業費'}は集計できません</h3>
     <button type="button" className="evaluation-button" onClick={() => onPanelChange({ tab: 'costs', kind, fiscalYear })}>
       {year.fiscalYear}年度の{FLOW_KIND_LABEL[kind]}を見る
     </button>
@@ -195,6 +186,14 @@ export function ProjectCostSankey({ projects, municipalityCode, municipalityName
           <button type="button" className={list ? 'active' : ''} aria-pressed={list} onClick={() => switchMode('list')}>一覧</button>
         </div>
       </div>
+      {!!year.review?.length && <details className="cost-review">
+        <summary>要確認の決算額を{year.review.length}事業分、集計から除外しました</summary>
+        <p>1事業で同年度の歳出総額を上回ります。資料の単位や会計の範囲を確認してください。</p>
+        {year.review.map(p => <button key={p.key} className="text-button" type="button"
+          onClick={() => onPanelChange({ tab: 'projects', query: p.name, nameOnly: true })}>
+          {p.name}（原資料の表記から換算　{p.amount.toLocaleString('ja-JP')}円） ›
+        </button>)}
+      </details>}
       {!list && <CostFlowDiagram key={`${kind}${fiscalYear}`} layout={layout} groupLabel={groupLabel} onSelect={(n, button) =>
         n.project ? select(n.project, button) : switchMode('list', n)} />}
       <BudgetContext year={year} code={municipalityCode} />
@@ -203,7 +202,7 @@ export function ProjectCostSankey({ projects, municipalityCode, municipalityName
           {year.conflicting + year.ambiguous > 0 && ' · 集計からの除外あり'} <span>集計方法</span></summary>
         <p>{initial ? '款は予算の支出目的による分類です。' : '別建ての人件費等は含みません。収支図の款・項と自動で対応付けていません。'}
           {kind === 'budget' && '予算額は計画値で、資料により当初予算・最終予算などの違いがあります。'}
-          同額の再掲は一度だけ数え、集計できる事業が最も多い年度を最初に表示します。</p>
+          同額の再掲は一度だけ数えます。会計の範囲が異なる場合があり、収録合計と普通会計の歳出総額は一致しません。</p>
         {(year.conflicting > 0 || year.ambiguous > 0) && <p>再掲で金額が食い違う{year.conflicting}事業と、
           同年度の{FLOW_KIND_LABEL[kind]}が一つに決まらない{year.ambiguous}件を除いています。</p>}
         <p>図は{groupLabel}の上位10件と事業の上位15件を個別に表示します。一覧の棒は表示中の最大金額に対する比率、割合は収録合計に対する比率です。</p>

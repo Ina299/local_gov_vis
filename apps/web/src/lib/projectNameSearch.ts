@@ -115,7 +115,7 @@ export function prepareNameSearch(data: ProjectNameIndex) {
       }
       if (!indices.size) continue;
       const hit: ProjectMatch = { count: indices.size, title: names[indices.values().next().value!] };
-      if (amounts) hit.totals = projectTotals(matchingAmounts(amounts, indices), names);
+      if (amounts) hit.totals = projectTotals(matchingAmounts(amounts, indices), names, code);
       matches[code] = hit;
     }
     return matches;

@@ -31,12 +31,12 @@
   cursor: pointer;
 }
 .ev-map-tools button:hover { background: var(--brand-tint); }
-.ev-map-frame .leaflet-popup { translate: var(--popup-x, 0) var(--popup-y, 0); }
-.ev-map-frame .leaflet-popup-tip-container {
+.leaflet-popup.selection-popup { translate: var(--popup-x, 0) var(--popup-y, 0); }
+.selection-popup .leaflet-popup-tip-container {
   left: clamp(20px, 50% - var(--popup-x, 0px), 100% - 20px);
 }
-.ev-map-frame .popup-below .leaflet-popup-tip-container { bottom: 100%; rotate: 180deg; }
-.ev-map-frame .popup-centered .leaflet-popup-tip-container { display: none; }
+.selection-popup.popup-below .leaflet-popup-tip-container { bottom: 100%; rotate: 180deg; }
+.selection-popup.popup-centered .leaflet-popup-tip-container { display: none; }
 .ev-map-frame .drill-popup-button { white-space: nowrap; }
 @container (max-width: 447px) {
   .ev-map-frame .leaflet-popup-content { margin: 10px 12px; }

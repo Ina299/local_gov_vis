@@ -1,3 +1,4 @@
+import { needsAmountReview } from './projectReview';
 import type { MapScale } from '@/types/budget';
 import type { ProjectEvaluation } from '@/types/evaluation';
 import { flowProjectKey, type FlowKind } from './projectCostFlow';
@@ -11,6 +12,7 @@ export interface ProjectTotal {
   yen: number | null;
   projects: number;
   excluded: number;
+  review?: number;
   title: string;
 }
 
@@ -94,7 +96,7 @@ export function matchingAmounts(rows: AmountRow[], matches: ReadonlySet<number>)
 }
 
 /** 一致した事業の金額を年度・決算／予算別に集計。異なる年度を合算しない。 */
-export function projectTotals(rows: AmountRow[], names: string[]): ProjectTotal[] {
+export function projectTotals(rows: AmountRow[], names: string[], code: string): ProjectTotal[] {
   const totals = new Map<string, ProjectTotal>();
   const largest = new Map<string, number>();
   for (const [year, kind, yen, [index]] of rows) {
@@ -106,6 +108,10 @@ export function projectTotals(rows: AmountRow[], names: string[]): ProjectTotal[
     }
     if (yen === null) {
       total.excluded++;
+      continue;
+    }
+    if (needsAmountReview(code, kind, year, yen)) {
+      total.review = (total.review ?? 0) + 1;
       continue;
     }
     if (yen > (largest.get(key) ?? -1)) {
@@ -120,17 +126,18 @@ export function projectTotals(rows: AmountRow[], names: string[]): ProjectTotal[
 
 /** 地図の索引と同じ順序・重複判定を使い、合計の根拠になった事業票までたどれるようにする。 */
 export function prepareProjectAmounts(projects: ProjectEvaluation[]) {
+  const code = projects[0]?.municipalityCode;
   const rows = indexProjectAmounts(projects);
   const names = projects.map((p) => p.projectName);
   const positions = new Map(projects.map((p, i) => [p, i]));
   return (matches: ProjectEvaluation[]) => {
     const included = new Set(matches.map((p) => positions.get(p)!));
     const selected = matchingAmounts(rows, included);
-    const totals = projectTotals(selected, names);
+    const totals = projectTotals(selected, names, code);
     const breakdown = ({ year, kind }: AmountFilter) => {
       const values: { project: ProjectEvaluation; yen: number }[] = [];
       for (const [fy, type, yen, records] of selected) {
-        if (fy !== year || type !== kind || yen === null) continue;
+        if (fy !== year || type !== kind || yen === null || needsAmountReview(code, type, fy, yen)) continue;
         // 代表票は金額と対象年度が一致するもの、次に評価年度の新しいものから選ぶ。
         const copies = records.map((i) => projects[i]);
         const [project] = copies.sort((a, b) =>
@@ -148,7 +155,9 @@ export function prepareProjectAmounts(projects: ProjectEvaluation[]) {
 export function amountOptions(groups: ProjectTotal[][], filter: AmountFilter = {}) {
   const byKind = { actual: new Map<number, number>(), budget: new Map<number, number>() };
   for (const totals of groups) {
-    for (const { year, kind, yen } of totals) {
+    for (const { year, kind, yen, review } of totals) {
+      // 除外だけの年度も原票を確認できるよう選択肢に残す。確認済み件数は増やさない。
+      if (review && !byKind[kind].has(year)) byKind[kind].set(year, 0);
       if (yen !== null) byKind[kind].set(year, (byKind[kind].get(year) ?? 0) + 1);
     }
   }

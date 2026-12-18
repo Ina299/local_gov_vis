@@ -16,11 +16,13 @@ import {
 } from '@/lib/metrics';
 import type { MapScale } from '@/types/budget';
 import { industryColor } from '@/lib/industry';
+import { metricSource } from '@/lib/metricSource';
 import { METRIC_INSIGHTS } from '@/lib/insights';
 import { donutSegmentPath, EXPENDITURE_COLORS, REVENUE_COLORS } from '@/lib/donut';
 import { BudgetDonut } from './BudgetDonut';
 import { TimeSeriesChart } from './TimeSeriesChart';
-import { BudgetComparisonModal } from './BudgetComparisonModal';
+import { PeerSummary, type PeerOptions } from './PeerSummary';
+import { fiscalSelection } from '@/lib/budgetPeers';
 import { RegionAction } from './RegionAction';
 
 /** 産業別就業者の構成比ドーナツグラフ＋凡例（全業種リストを上位5＋その他に畳んで表示） */
@@ -161,8 +163,9 @@ interface SidebarProps {
   yearlyBudgets: LocalGovBudget[];
   /** 選択年度・現在の表示階層の全団体（未選択時の全国サマリーに使用） */
   regionBudgets: LocalGovBudget[];
-  /** 選択団体と同年度・同階層で、予算内訳を比較できる団体 */
-  comparisonBudgets: LocalGovBudget[];
+  peers: PeerOptions;
+  onCompare: () => void;
+  onTrend: (key: MapMetricKey) => void;
   /** 中央値・合計ラベルの母集団（全国か県内か） */
   regionScope: RegionScope;
   metricKey: MapMetricKey;
@@ -289,14 +292,14 @@ export function Sidebar({
   selectedRegion,
   yearlyBudgets,
   regionBudgets,
-  comparisonBudgets,
+  peers, onCompare, onTrend,
   regionScope,
   metricKey,
   scale,
   electionYear = null,
   onShowFlow,
 }: SidebarProps) {
-  const [budgetComparisonOpen, setBudgetComparisonOpen] = useState(false);
+  const fiscal = fiscalSelection(metricKey);
   const sidebarRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
@@ -324,6 +327,7 @@ export function Sidebar({
   }, []);
 
   const def = metricDef(metricKey);
+  const source = metricSource(metricKey, selectedRegion?.fiscalYear ?? regionBudgets[0]?.fiscalYear ?? null, scale, electionYear);
 
   // 選択指標の年度推移
   const series = useMemo(
@@ -480,9 +484,7 @@ export function Sidebar({
         <div className="budget-card">
           <h3>データソース</h3>
           <p className="attribution" style={{ marginBottom: 0 }}>
-            出典: 総務省「地方財政状況調査」「主要財政指標一覧」。
-            人口・就労・インフラ・安全の各統計は総務省・国土交通省・警察庁ほか。
-            道路の国費（配分）は国土交通省 道路局「道路関係予算配分について（箇所表）」。
+            {source.name}{regionBudgets.length > 0 && `（${source.label}）`}
             団体を選ぶと詳しい出典を表示します。
           </p>
         </div>
@@ -542,11 +544,11 @@ export function Sidebar({
             <span className="region-year">{selectedRegion.fiscalYear}年度</span>
           )}
         </h3>
-        {/* 予算の流れと自治体間比較への主要導線 */}
+        {/* 決算の流れと自治体間比較への主要導線 */}
         {selectedRegion.expenditures.length > 0 && (
           <div className="budget-action-row">
             <RegionAction action="flow" onClick={onShowFlow} />
-            <RegionAction action="comparison" onClick={() => setBudgetComparisonOpen(true)} />
+            <RegionAction action="comparison" onClick={onCompare} />
           </div>
         )}
       </div>
@@ -558,7 +560,7 @@ export function Sidebar({
           {def.kind === 'category'
             ? (metricLabelValue(selectedRegion, metricKey, electionYear) ?? 'データなし')
             : heroValue !== null
-              ? formatMetricValue(heroValue, metricKey)
+              ? formatMetricValue(heroValue, metricKey, scale)
               : metricKey === 'roadFundingAnomaly' && selectedRegion.roadFunding
                 ? '対象外'
                 : 'データなし'}
@@ -586,7 +588,7 @@ export function Sidebar({
             });
           }
           // 表示階層の全団体中の順位（値が大きい順・同値は同順位）
-          if (heroValue !== null) {
+          if (!fiscal && heroValue !== null) {
             const values = regionBudgets
               .map((b) => metricValue(b, metricKey, scale, electionYear))
               .filter((v): v is number => v !== null);
@@ -601,7 +603,7 @@ export function Sidebar({
           // 就労指標と、金額指標の一人当たり表示では全団体の中央値との比較を出す
           const showMedian =
             def.category === 'labor' || (def.kind === 'money' && scale === 'perCapita');
-          if (showMedian && heroValue !== null) {
+          if (!fiscal && showMedian && heroValue !== null) {
             const median = medianOf(scale);
             if (median !== null) {
               const diff = heroValue - median;
@@ -656,13 +658,15 @@ export function Sidebar({
             </div>
           );
         })()}
+        {fiscal && <PeerSummary budget={selectedRegion} metric={metricKey} scale={scale} options={peers} onTrend={onTrend} />}
+        {!fiscal && <p className="attribution">{source.name}（{source.label}）</p>}
         {/* 指標の説明は未選択時の「◯◯とは」カードとトグルのツールチップにあるため、ここには出さない */}
         {/* 就労指標に対応する款の支出（業種ごとに関連する予算が違う） */}
         {def.category === 'labor' && LABOR_RELATED_EXPENDITURES[metricKey] && (
           <SpendingWithMedian
             budget={selectedRegion}
             names={LABOR_RELATED_EXPENDITURES[metricKey]!}
-            subject="関連分野"
+            subject={selectedRegion.fiscalYear + '年度決算・関連分野'}
             averages={averages}
           />
         )}
@@ -670,7 +674,9 @@ export function Sidebar({
 
       {showChart && (
         <div className="budget-card">
-          <h3>{def.category === 'election' ? '推移（選挙ごと）' : '推移'}</h3>
+          <div className="card-head"><h3>{def.category === 'election' ? '推移（選挙ごと）' : '推移'}</h3>
+            {fiscal && <button className="text-button" onClick={() => onTrend(metricKey)}>年度推移を詳しく見る ›</button>}
+          </div>
           {/* 当選者の政党（区分）のときも推移は「地元での差」の数値で描く */}
           <TimeSeriesChart series={chartSeries} metricKey={def.kind === 'category' ? 'electionWinnerMargin' : metricKey} />
         </div>
@@ -686,8 +692,8 @@ export function Sidebar({
                 <button className="text-button" onClick={onShowFlow}>
                   収支図
                 </button>
-                <button className="text-button" onClick={() => setBudgetComparisonOpen(true)}>
-                  予算比較
+                <button className="text-button" onClick={onCompare}>
+                  決算比較
                 </button>
               </div>
             </div>
@@ -1026,14 +1032,6 @@ export function Sidebar({
         )}
       </div>
 
-      {budgetComparisonOpen && selectedRegion.expenditures.length > 0 && (
-        <BudgetComparisonModal
-          key={`${selectedRegion.code}-${selectedRegion.fiscalYear}`}
-          budget={selectedRegion}
-          candidates={comparisonBudgets}
-          onClose={() => setBudgetComparisonOpen(false)}
-        />
-      )}
     </aside>
   );
 }

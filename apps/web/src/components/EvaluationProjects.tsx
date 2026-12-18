@@ -128,6 +128,7 @@ function ProjectSearch({ dataset, code, name, search, active, onPanelChange }: {
           requestAnimationFrame(() => document.getElementById('evaluation-results-title')?.focus());
         }} />
       </> : <strong>金額未確認</strong>}
+      {!!total?.review && <small className="ev-review">歳出総額を超える{total.review}事業を除外</small>}
       {!!total?.excluded && <small>金額不一致の{total.excluded}事業を除外</small>}
     </div>}
     <CoverageSummary sources={dataset.sources} />

@@ -28,7 +28,7 @@ const { indexProjectAmounts } = interop(amountLib);
 // 事業コストの流れ: 予算額の図を優先し、なければ決算額の図（画面の既定と同じ）
 const flowYearsOf = (projects: EvaluationDataset['projects']) => {
   const budget = costFlowYears(projects, 5, 'budget');
-  return budget.length ? budget : costFlowYears(projects, 5, 'actual');
+  return budget.length ? budget : costFlowYears(projects, 5, 'actual', totals);
 };
 const { COVERAGE_LEVELS, transparencyOf } = interop(coverageLib);
 
@@ -55,7 +55,7 @@ for (const file of (await readdir(join(publicDir, 'budgets/municipal-all'))).fil
 // 事業別決算額の収録率: 年度ごとの読み取れた決算額の合計（事業コストの流れと同じ重複除去。事業数の下限なし）÷ 歳出総額（決算）
 const withTransparency = (entry: CoverageEntry, projects: EvaluationDataset['projects'] | null,
   totalsKey: string, preview: EvaluationPreviews[string]): CoverageEntry => {
-  const recorded = Object.fromEntries((projects ? costFlowYears(projects, 1, 'actual') : []).map((y) => [String(y.fiscalYear), y.total]));
+  const recorded = Object.fromEntries((projects ? costFlowYears(projects, 1, 'actual', totals) : []).map((y) => [String(y.fiscalYear), y.total]));
   const t = transparencyOf(recorded, totals[totalsKey]);
   if (t === 0) return { ...entry, transparency: 0 };
   if (t) preview.comparison = { recorded: recorded[t.year], total: totals[totalsKey][t.totalYear] };

@@ -3,11 +3,12 @@ import 'leaflet/dist/leaflet.css';
 import './globals.css';
 import './theme.css';
 import './evaluations.css';
+import './comparisons.css';
 
 const SITE_URL = 'https://ina299.github.io/local_gov_vis/';
 const TITLE = '地方自治体予算マップ';
 const DESCRIPTION =
-  '47都道府県・約1,700市区町村の歳出・歳入・人口・財政指標を地図で可視化。収支図で「どの財源が何に使われたか」を住民1人あたりの金額と全国平均との差で追えます。';
+  '47都道府県・約1,700市区町村の歳出・歳入・人口・財政指標を地図で可視化。収支図で「どの財源が何に使われたか」を住民1人あたりの金額と全国中央値との差で追えます。';
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),

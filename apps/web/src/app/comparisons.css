@@ -1,0 +1,91 @@
+/* 決算地図の選択団体と比較対象 */
+.budget-action-row .flow-cta { gap: .3rem; padding-inline: .45rem; }
+.peer-summary { margin-top: .7rem; font-size: .78rem; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.peer-tabs { display: flex; }
+.peer-tabs button { flex: 1; min-height: 34px; padding: .25rem .6rem; }
+.peer-base { margin: .55rem 0; line-height: 1.6; }
+.peer-result { display: grid; grid-template-columns: auto 1fr 1fr; gap: .3rem; font-size: .71rem; }
+.peer-result > div:not(:first-child) { text-align: right; }
+.peer-result strong { display: block; font-size: .91rem; margin-top: .2rem; }
+.peer-heading { display: flex; justify-content: space-between; align-items: baseline; padding-top: .65rem; margin: .7rem 0 .25rem; border-top: 1px solid var(--hair); font-weight: 600; color: var(--ink); }
+.peer-heading span { color: var(--ink-3); font-size: .72rem; font-weight: 400; }
+.peer-item {
+  width: 100%; display: grid; grid-template-columns: 5.4em 1fr 6.6em .6em; gap: .35rem; align-items: center;
+  min-height: 34px; padding: 0 .15rem; border: 0; background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer;
+}
+.peer-item:hover, .peer-item:focus-visible { background: var(--brand-tint); }
+.peer-item b { text-align: right; }
+.peer-item > span:last-child { font-size: 1.15rem; color: var(--brand-text); }
+.peer-bar { position: relative; height: 7px; border-radius: 2px; background: var(--surface); }
+.peer-bar::before { content: ''; position: absolute; left: 50%; width: 1px; inset-block: -3px; background: var(--line-strong); }
+.peer-bar i { position: absolute; height: 100%; border-radius: 2px; }
+.peer-summary details { margin-top: .3rem; font-size: .74rem; line-height: 1.65; }
+.peer-summary summary { cursor: pointer; color: var(--brand-text); }
+.peer-summary details p { margin-top: .3rem; }
+dialog.map-dialog.budget-comparison-modal { width: min(900px, 100% - 1rem); }
+.budget-comparison-scope { display: flex; align-items: center; gap: .7rem; margin-bottom: .7rem; flex-wrap: wrap; flex: none; color: var(--ink-2); }
+.budget-comparison-scope .peer-tabs { flex: 0 1 15rem; }
+.budget-comparison-row.focused { background: var(--brand-tint); border-left: 3px solid var(--brand); }
+.cost-review { margin: .6rem 0; padding: .55rem .75rem; border-left: 3px solid #c57a20; color: #754108; background: #fff7ea; font-size: .8rem; line-height: 1.6; overflow-wrap: anywhere; }
+.cost-review summary { cursor: pointer; font-weight: 600; }
+.cost-review .text-button {
+  display: block; width: 100%; max-width: 100%; min-width: 0; margin-top: .35rem; padding: .45rem;
+  text-align: left; white-space: normal; overflow-wrap: anywhere; line-height: 1.5;
+}
+small.ev-review { color: #8d4610; display: block; }
+
+/* 指標比較 */
+.comparison-main { overflow-y: auto; }
+.comparison-controls label { min-width: 0; }
+.comparison-controls label:nth-of-type(4) { flex: 0 0 100px; }
+.comparison-field { flex-shrink: 0; }
+.comparison-sources {
+  display: flex; flex-wrap: wrap; gap: .2rem 1.4rem; max-width: 1180px; width: 100%; margin: 0 auto .5rem;
+  color: var(--ink-2); line-height: 1.45; font-size: .76rem;
+}
+.comparison-sources b { color: var(--ink); }
+.comparison-chart-card { display: flex; flex-direction: column; min-height: 350px; }
+.comparison-chart { width: 100%; flex: 1; height: auto; min-height: 0; }
+.comparison-marker { fill: none; stroke: #a23f10; stroke-width: 2.5; pointer-events: none; }
+.comparison-readout { min-height: 2rem; padding: .35rem .55rem; font-size: .78rem; color: var(--ink-3); background: var(--surface); }
+.comparison-readout .comparison-tooltip {
+  position: static; color: var(--ink); background: none; max-width: none; width: auto; border-radius: 0;
+  flex-direction: row; flex-wrap: wrap; gap: .15rem .8rem; padding: 0; align-items: center;
+}
+.comparison-readout .comparison-tooltip span { color: var(--ink-2); }
+.comparison-tooltip strong { color: var(--brand-text); }
+
+@media (min-width: 769px) and (max-width: 1440px) {
+  .header .metric-toggle-button { padding-inline: 5px; }
+}
+@media (max-width: 1050px) {
+  .comparison-controls { flex-wrap: wrap; }
+}
+@media (max-width: 768px) {
+  .header:has(+ .comparison-main) { display: flex; flex-direction: row; align-items: center; flex-wrap: nowrap; }
+  .header:has(+ .comparison-main) .header-controls { width: auto; margin-left: auto; }
+  .comparison-heading h2 { text-wrap: balance; }
+  .budget-comparison-scope { gap: .3rem; margin-bottom: .4rem; font-size: .88rem; }
+  .budget-comparison-scope .peer-tabs { flex: 1 1 100%; }
+  .budget-comparison-controls { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .budget-comparison-select:only-of-type, .budget-comparison-toggles { grid-column: 1 / -1; }
+  .budget-comparison-select select { padding-right: .1rem; font-size: .8rem; }
+  .budget-comparison-select small { display: none; }
+  .comparison-controls { grid-template-columns: minmax(0,1fr) 34px minmax(0,1fr); }
+  .comparison-controls label:nth-of-type(4), .comparison-field { grid-column: 3; }
+  .comparison-controls label:nth-of-type(4) ~ .comparison-field,
+  .comparison-main .comparison-field:last-child:not(:only-of-type) { grid-column: 1 / -1; }
+  .comparison-field .comparison-segmented { display: flex; }
+  .comparison-field .comparison-segmented button { flex: 1; padding-inline: .15rem; }
+  .comparison-sources { font-size: .71rem; }
+  .comparison-controls select { padding-right: .1rem; font-size: .8rem; }
+  .comparison-chart-card { flex: none; min-height: 0; overflow: visible; }
+  .comparison-chart { flex: none; width: 100%; height: auto; }
+  .comparison-readout { min-height: 3.2rem; }
+}
+@media (max-width: 768px), (max-height: 620px) {
+  .peer-item, .peer-tabs button { min-height: 40px; }
+  dialog.budget-comparison-modal { overflow-y: auto; }
+  .budget-comparison-list { overflow-y: visible; flex: none; }
+  .budget-comparison-modal .modal-head { position: sticky; top: 0; background: white; z-index: 2; }
+}

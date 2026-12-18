@@ -9,6 +9,7 @@ import { loadProjectSheets, type LoadedProjects } from '@/lib/loadProjectSheets'
 import { comparisonAmounts, comparisonProjects, comparisonYears, sharedTopics } from '@/lib/projectComparison';
 import { formatEvaluationAmount, formatEvaluationYear, safeEvaluationUrl } from '@/lib/evaluations';
 import { includesTerms, normalizeSearch, searchSpellings, searchTerms } from '@/lib/projectNameSearch';
+import { needsAmountReview } from '@/lib/projectReview';
 import { prepareProjectAmounts, totalFor, type AmountFilter } from '@/lib/projectAmounts';
 import { FLOW_KIND_LABEL, type FlowKind } from '@/lib/projectCostFlow';
 import { formatFigure, populationBasis, projectFigure, type ProjectFigure } from '@/lib/projectUnits';
@@ -132,7 +133,9 @@ function TicketAmounts({ project }: { project: ProjectEvaluation }) {
     comparisonAmounts(project, kind, year).map((a, i) => <p key={`${year}-${kind}-${i}`}>
       <small>{formatEvaluationYear(year)} {kind === 'budget' && project.initialBudget ? '当初予算額' : FLOW_KIND_LABEL[kind]}</small>
       {formatEvaluationAmount(a.amountYen)}
-      {unit.scale === 'perCapita' && unit.populations && year && a.amountYen != null &&
+      {needsAmountReview(project.municipalityCode, kind, year, a.amountYen)
+        ? <small className="ev-review">歳出総額を超えるため集計外</small>
+        : unit.scale === 'perCapita' && unit.populations && year && a.amountYen != null &&
         <small>{formatFigure(projectFigure({ year, yen: a.amountYen }, project.municipalityCode, unit))}</small>}
     </p>)));
   return figures.length ? <details><summary>この票の金額</summary>{figures}</details> : null;
@@ -309,6 +312,7 @@ export function ProjectComparisonView({ selection, budgets, onChange }: Props) {
                         requestAnimationFrame(() => document.getElementById(`ev-ticket-${code}`)?.focus());
                       }} />
                     </> : <span className="ev-compare-missing">{selected[i] ? '金額未確認' : '—'}</span>}
+                    {!!total?.review && <small className="ev-review">歳出総額を超える{total.review}事業を除外</small>}
                     {!!total?.excluded && <small>金額不一致の{total.excluded}事業を除外</small>}
                   </td>;
                 })}

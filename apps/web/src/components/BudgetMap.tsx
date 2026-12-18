@@ -108,7 +108,7 @@ interface PrefectureLabel {
 }
 
 /** 地理院タイル側で都道府県名が省略される縮小時だけ補助ラベルを表示する */
-function PrefectureLabels({ labels, avoidOverlap }: { labels: PrefectureLabel[]; avoidOverlap: boolean }) {
+function PrefectureLabels({ labels }: { labels: PrefectureLabel[] }) {
   const map = useMap();
   const [zoom, setZoom] = useState(map.getZoom());
 
@@ -125,7 +125,7 @@ function PrefectureLabels({ labels, avoidOverlap }: { labels: PrefectureLabel[];
   const occupied: L.Point[] = [];
   // 縮小した全国図では隣り合う県名が地形を覆うため、ラベルの間隔を広く取る。
   const spacing = zoom < 5 ? 32 : 22;
-  const visible = !avoidOverlap ? labels : labels.filter(({ center }) => {
+  const visible = labels.filter(({ center }) => {
     const point = map.project(center, zoom);
     if (occupied.some((p) => Math.abs(p.x - point.x) < 60 && Math.abs(p.y - point.y) < spacing)) return false;
     occupied.push(point);
@@ -325,8 +325,8 @@ function fitEvaluationRegion(map: L.Map, bounds: L.LatLngBounds, maxZoom: number
 }
 
 /** 地図をパンせず、検索欄や操作ボタンを避けて吹き出しだけを移動する。 */
-function positionEvaluationPopup(map: L.Map, popup: L.Popup) {
-  const root = map.getContainer().closest('.ev-map-frame');
+function positionSelectionPopup(map: L.Map, popup: L.Popup) {
+  const root = map.getContainer().closest('.map-container');
   const element = popup.getElement();
   const location = popup.getLatLng();
   if (!root || !element || !location) return;
@@ -342,7 +342,7 @@ function positionEvaluationPopup(map: L.Map, popup: L.Popup) {
   const left = Math.max(minLeft, Math.min(point.x - width / 2, edge - width - 6));
   let top = 6;
   let bottom = frame.height - 6;
-  const controls = root.parentElement?.querySelectorAll('.search-box, .granularity-toggle, .ranking-toggle, .ev-map-tools, .legend, .leaflet-control-zoom, .leaflet-control-attribution');
+  const controls = root.querySelectorAll('.search-box, .granularity-toggle, .ranking-toggle, .ev-map-tools, .legend, .leaflet-control-zoom, .leaflet-control-attribution');
   controls?.forEach((control) => {
     const rect = control.getBoundingClientRect();
     if (rect.right < frame.left + left || rect.left > frame.left + left + width) return;
@@ -932,7 +932,7 @@ export default function BudgetMap({
     const infoText = key === 'evaluationCoverage' ? label
       : key === 'evaluationTransparency' && value === null && coverage ? RATE_BANDS[rateBand(coverage)].label
       : value !== null || label !== null
-        ? `${metricDisplayLabel(key, scaleRef.current)}: ${label ?? formatMetricValue(value!, key)}` : null;
+        ? `${metricDisplayLabel(key, scaleRef.current)}: ${label ?? formatMetricValue(value!, key, scaleRef.current)}` : null;
     if (infoText) {
       const info = document.createElement('div');
       info.className = 'drill-popup-info';
@@ -973,12 +973,12 @@ export default function BudgetMap({
   const openSelectPopup = useCallback(
     (map: L.Map, code: string, name: string, latlng: L.LatLngExpression) => {
       const popup = L.popup({ closeButton: false, autoPan: false, offset: L.point(0, -4),
-        maxWidth: metricDef(metricKeyRef.current).category === 'evaluation' ? 420 : 300 })
+        className: 'selection-popup', maxWidth: metricDef(metricKeyRef.current).category === 'evaluation' ? 420 : 300 })
         .setLatLng(latlng)
         .setContent(buildSelectContent(map, code, name))
         .openOn(map);
       selectPopupRef.current = { popup, code, name };
-      const place = () => positionEvaluationPopup(map, popup);
+      const place = () => positionSelectionPopup(map, popup);
       const resize = () => { popup.update(); place(); };
       place();
       map.on('moveend', place).on('resize', resize);
@@ -994,7 +994,7 @@ export default function BudgetMap({
     if (!map || !open || !open.popup.isOpen()) return;
     open.popup.options.maxWidth = evaluation ? 420 : 300;
     open.popup.setContent(buildSelectContent(map, open.code, open.name));
-    positionEvaluationPopup(map, open.popup);
+    positionSelectionPopup(map, open.popup);
   }, [metricKey, evaluation, scale, budgetsByCode, backgroundBudgetsByCode, buildSelectContent]);
 
   // 検索などからの自治体フォーカス
@@ -1045,7 +1045,7 @@ export default function BudgetMap({
       const label = metricLabelValue(budgetForRef.current(code), metricKeyRef.current, electionYearRef.current);
       if (label !== null) return `<strong>${name}</strong><br>${metricDisplayLabel(metricKeyRef.current, scaleRef.current)}: ${label}`;
       if (value === null) return name;
-      return `<strong>${name}</strong><br>${metricDisplayLabel(metricKeyRef.current, scaleRef.current)}: ${formatMetricValue(value, metricKeyRef.current)}`;
+      return `<strong>${name}</strong><br>${metricDisplayLabel(metricKeyRef.current, scaleRef.current)}: ${formatMetricValue(value, metricKeyRef.current, scaleRef.current)}`;
     };
 
     // 自治体の中心に被らないよう上方向にずらす
@@ -1213,7 +1213,7 @@ export default function BudgetMap({
           projectQuery={projectQuery} onCompact={setCompact} />}
         <FitView viewKey={viewKey} evaluation={evaluation} features={evaluation && selectedCode ? [] : focusFeatures ?? features} />
         {!evaluation && <BackPopup viewKey={viewKey} features={focusFeatures ?? features} onBack={onBack} />}
-        <PrefectureLabels labels={prefectureLabels} avoidOverlap={evaluation} />
+        <PrefectureLabels labels={prefectureLabels} />
         {preparedFeatures.length > 0 && (
           <GeoJSON
             key={shapeKey}

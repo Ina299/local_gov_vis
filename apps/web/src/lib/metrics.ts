@@ -324,7 +324,7 @@ export const METRICS: MetricDef[] = [
     kind: 'index',
     category: 'fiscal',
     indicatorName: '財政力指数',
-    description: '高いほど自主財源が豊か（1以上は交付税不交付）',
+    description: '基準財政需要額に対する基準財政収入額の割合の3か年平均',
     invertColor: true,
   },
   {
@@ -357,17 +357,16 @@ export const METRICS: MetricDef[] = [
     kind: 'yenPerPerson',
     category: 'labor',
     description:
-      '納税義務者1人あたりの課税対象所得（2024年中の所得。総務省「市町村税課税状況等の調」令和7年度）。豊かなほど濃い金色',
+      '納税義務者1人あたりの課税対象所得（2024年中の所得。総務省「市町村税課税状況等の調」令和7年度）',
     yearIndependent: true,
   },
-  // 医療・福祉／公務／建設は税・保険料・公共事業に支えられる「国への依存度」を示す並び
   {
     key: 'industryMedical',
     label: '医療・福祉',
     kind: 'ratio',
     category: 'labor',
     description:
-      '就業者に占める医療・福祉の割合（令和2年国勢調査）。医療・介護は保険料と公費で成り立つため、高いほど地域の雇用が公的マネーに依存している',
+      '就業者に占める医療・福祉の割合（令和2年国勢調査）',
     yearIndependent: true,
   },
   {
@@ -376,7 +375,7 @@ export const METRICS: MetricDef[] = [
     kind: 'ratio',
     category: 'labor',
     description:
-      '就業者に占める公務の割合（令和2年国勢調査）。高いほど役場・官公庁が地域雇用の柱になっている',
+      '就業者に占める公務の割合（令和2年国勢調査）',
     yearIndependent: true,
   },
   {
@@ -385,7 +384,7 @@ export const METRICS: MetricDef[] = [
     kind: 'ratio',
     category: 'labor',
     description:
-      '就業者に占める建設業の割合（令和2年国勢調査）。高いほど公共事業が地域雇用を支えている傾向',
+      '就業者に占める建設業の割合（令和2年国勢調査）',
     yearIndependent: true,
   },
   {
@@ -410,7 +409,7 @@ export const METRICS: MetricDef[] = [
     kind: 'ratio',
     category: 'labor',
     description:
-      '就業者に占める宿泊業・飲食サービス業の割合（令和2年国勢調査）。高いほど観光への依存が大きい',
+      '就業者に占める宿泊業・飲食サービス業の割合（令和2年国勢調査）',
     yearIndependent: true,
   },
   {
@@ -419,7 +418,7 @@ export const METRICS: MetricDef[] = [
     kind: 'ratio',
     category: 'labor',
     description:
-      '就業者に占める運輸業・郵便業の割合（令和2年国勢調査）。港湾・空港・物流拠点の自治体で高い',
+      '就業者に占める運輸業・郵便業の割合（令和2年国勢調査）',
     yearIndependent: true,
   },
   {
@@ -487,7 +486,7 @@ export const METRICS: MetricDef[] = [
     kind: 'per100k',
     unit: '施設',
     category: 'infra',
-    description: '人口10万人あたりの病院数（医療施設調査・各年度）。高いほど濃い＝医療施設が身近',
+    description: '人口10万人あたりの病院数（医療施設調査・各年度）',
     invertColor: true,
   },
   {
@@ -887,11 +886,11 @@ export function metricValue(
 }
 
 /** 値の表示形式（ツールチップ・凡例） */
-export function formatMetricValue(value: number, key: MapMetricKey): string {
+export function formatMetricValue(value: number, key: MapMetricKey, scale?: MapScale): string {
   const def = metricDef(key);
   switch (def.kind) {
     case 'money':
-      return formatAmount(value);
+      return scale === 'perCapita' ? Math.round(value).toLocaleString('ja-JP') + '円' : formatAmount(value);
     case 'population':
       return value >= 10_000
         ? `${(value / 10_000).toLocaleString(undefined, { maximumFractionDigits: 1 })}万人`

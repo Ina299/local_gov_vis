@@ -3,7 +3,8 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 
 /** 地図と検索結果を背後に残す。開いている間はブラウザが背景への操作を止める。 */
-export function MapDialog({ label, children, onClose }: {
+export function MapDialog({ label, children, onClose, className = 'modal-wide' }: {
+  className?: string;
   label: string;
   children: ReactNode;
   onClose: () => void;
@@ -19,7 +20,7 @@ export function MapDialog({ label, children, onClose }: {
     };
   }, []);
 
-  return <dialog className="modal modal-wide map-dialog" ref={ref} aria-label={label} aria-modal="true"
+  return <dialog className={'modal map-dialog ' + className} ref={ref} aria-label={label} aria-modal="true"
     onCancel={(e) => { e.preventDefault(); e.stopPropagation(); onClose(); }}
     onClick={(e) => {
       if (e.target !== e.currentTarget) return;

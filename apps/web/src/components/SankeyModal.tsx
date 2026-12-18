@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { LocalGovBudget } from '@/types/budget';
 import { formatAmount } from '@/lib/format';
 import dynamic from 'next/dynamic';
+import type { TrendOptions } from '@/lib/budgetYearChanges';
 import { evaluationPanel, type EvaluationPanel, type MapPanel } from '@/lib/mapPanel';
 import { BudgetYearChanges } from './BudgetYearChanges';
 import { MapDialog } from './MapDialog';
@@ -29,6 +30,8 @@ interface SankeyModalProps {
   pendingBudget: boolean;
   retryBudget?: () => void;
   panel: MapPanel;
+  initialTrend: TrendOptions;
+  fromFiscalMap: boolean;
   onPanelChange: (panel: MapPanel) => void;
   budget: LocalGovBudget;
   yearlyBudgets: LocalGovBudget[];
@@ -38,7 +41,7 @@ interface SankeyModalProps {
 
 /** 歳入内訳 → 財源区分（一般・特定） → 歳出（款） → 歳出（項）の資金フロー図 */
 export function SankeyModal({
-  budget, yearlyBudgets, pendingBudget, retryBudget, panel, onPanelChange, onClose,
+  budget, yearlyBudgets, pendingBudget, retryBudget, panel, initialTrend, fromFiscalMap, onPanelChange, onClose,
 }: SankeyModalProps) {
 
   const flowBudget = panel.tab === 'flow' && !pendingBudget ? budget : null;
@@ -159,7 +162,7 @@ export function SankeyModal({
   const isEvaluation = panel.tab !== 'flow' && panel.tab !== 'changes';
   // 一度開いた評価資料を保持する。大きな事業票の再取得とタブ移動時の位置ずれを防ぐ。
   const lastEvaluation = useRef<EvaluationPanel | null>(null);
-  const lastChanges = useRef<Extract<MapPanel, { tab: 'changes' }>>({ tab: 'changes' });
+  const lastChanges = useRef<Extract<MapPanel, { tab: 'changes' }>>({ tab: 'changes', ...initialTrend });
   useEffect(() => {
     if (panel.tab === 'changes') lastChanges.current = panel;
   }, [panel]);
@@ -173,8 +176,14 @@ export function SankeyModal({
   const tabs = ['flow', 'changes', 'evaluation'] as const;
   const switchTab = (next: typeof tabs[number]) => {
     if (next === tab) return;
-    if (next === 'evaluation') onPanelChange(evaluation ?? evaluationPanel(budget.evaluationCoverage));
-    else onPanelChange(next === 'changes' ? lastChanges.current : { tab: 'flow' });
+    if (next !== 'evaluation') {
+      onPanelChange(next === 'changes' ? lastChanges.current : { tab: 'flow' });
+      return;
+    }
+    const first = evaluationPanel(budget.evaluationCoverage);
+    onPanelChange(evaluation ?? (fromFiscalMap && first.tab === 'costs'
+      ? { tab: 'costs', kind: 'actual', fiscalYear: lastChanges.current.to ?? budget.fiscalYear }
+      : first));
   };
 
   return (

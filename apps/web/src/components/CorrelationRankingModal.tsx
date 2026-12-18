@@ -51,7 +51,7 @@ export function CorrelationRankingModal({
   const rows = useMemo(() => {
     return METRICS.filter(
       (metric) =>
-        metric.key !== xKey && (granularity === 'pref' || !metric.prefOnly)
+        metric.key !== xKey && metric.kind !== 'category' && (granularity === 'pref' ? !metric.muniOnly : !metric.prefOnly)
     )
       .map((metric) => {
         const pairs: Array<{ x: number; y: number }> = [];
