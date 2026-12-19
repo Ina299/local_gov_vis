@@ -1,0 +1,1681 @@
+{
+  "schemaVersion": 1,
+  "fiscalYear": 2025,
+  "generatedAt": "2026-12-19T19:10:20Z",
+  "municipalities": [
+    {
+      "code": "01100",
+      "name": "札幌市",
+      "sourcePageUrl": "https://www.city.sapporo.jp/s013/242600.html",
+      "evaluationYear": 2026,
+      "scope": "令和8年度行政評価外部評価報告書の対象8事業。令和7年度の決算額・事業概要を収録。",
+      "note": "外部評価の対象事業のみ。",
+      "documents": [
+        {
+          "title": "令和8年度札幌市行政評価外部評価報告書(PDF:411KB)",
+          "sourceUrl": "https://www.city.sapporo.jp/documents/242600/r8gyouseihyoukahoukokusho.pdf",
+          "sha256": "07aa2e3659293c12efab7f052f228e23102902f2a106ca5ab5d9b8cbdf36bce8",
+          "bytes": 420106,
+          "fetchedAt": "2026-12-19T18:42:35.788Z",
+          "projects": 8
+        }
+      ],
+      "expected": {
+        "sheets": 8,
+        "actual": {
+          "count": 8,
+          "zero": 0,
+          "yen": 728026000
+        },
+        "budget": {
+          "count": 0,
+          "zero": 0,
+          "yen": 0
+        },
+        "fullCost": {
+          "count": 0,
+          "zero": 0,
+          "yen": 0
+        }
+      },
+      "datasetSha256": "bafd860b3ca62bfab5c9299055f432f4e268edd6b7309cc5982daae706bc4278",
+      "rowsSha256": "98833723caf11ee97650e21dcca23759194b8008f2ed89761eaa62f543647b4e"
+    },
+    {
+      "code": "01211",
+      "name": "網走市",
+      "sourcePageUrl": "https://www.city.abashiri.hokkaido.jp/soshiki/2/1115.html",
+      "evaluationYear": null,
+      "scope": "令和7年度主要施策の成果等報告書の事業名・担当部署・決算額・取組実績・今後の方向性。重複掲載は1件。",
+      "note": "主要施策の成果報告に掲載された事業のみ。",
+      "documents": [
+        {
+          "title": "全編[PDFファイル/1.43MB]",
+          "sourceUrl": "https://www.city.abashiri.hokkaido.jp/uploaded/attachment/16650.pdf",
+          "sha256": "ba8c63fc319d36bf470ea45cf0522b224b85953727ed88ef9aec0cd41bcecb92",
+          "bytes": 1502524,
+          "fetchedAt": "2026-12-19T18:19:40.275Z",
+          "projects": 153
+        }
+      ],
+      "expected": {
+        "sheets": 153,
+        "actual": {
+          "count": 153,
+          "zero": 0,
+          "yen": 8539584000
+        },
+        "budget": {
+          "count": 0,
+          "zero": 0,
+          "yen": 0
+        },
+        "fullCost": {
+          "count": 0,
+          "zero": 0,
+          "yen": 0
+        }
+      },
+      "datasetSha256": "e97011d84d9b75258158df9908298aedb306b8cac9b5020db556d1d30aeee4ee",
+      "rowsSha256": "ff26780f83f0f17090b13fe367905cda44c1f6ab0a6cbc00e49b727ed2d6c524"
+    },
+    {
+      "code": "01213",
+      "name": "苫小牧市",
+      "sourcePageUrl": "https://www.city.tomakomai.hokkaido.jp/shisei/shisei/gyoseihyoka/review/r8jimujigyou.html",
+      "evaluationYear": null,
+      "scope": "令和7年度決算事務事業評価（主要事業レビュー）。一般会計・特別会計・企業会計の事業費（A）、評価、掲載指標の実績。",
+      "note": "人件費を別掲する場合は事業費（A）を採用。",
+      "documents": [
+        {
+          "title": "議会費",
+          "sourceUrl": "https://www.city.tomakomai.hokkaido.jp/files/00070400/00070427/20260820124526.pdf",
+          "sha256": "fba42edee43f7e8fc214d7b5bdbbee96ebdadeea946255be30f9933165e3e69f",
+          "bytes": 195391,
+          "fetchedAt": "2026-12-19T18:18:10.784Z",
+          "projects": 2
+        },
+        {
+          "title": "総務費",
+          "sourceUrl": "https://www.city.tomakomai.hokkaido.jp/files/00070400/00070427/20260820124537.pdf",
+          "sha256": "77096d4b1d744013429c2171299e6f870d5513a901eec6cb2a192b3c81d2b0a4",
+          "bytes": 1337502,
+          "fetchedAt": "2026-12-19T18:18:12.728Z",
+          "projects": 116
+        },
+        {
+          "title": "民生費",
+          "sourceUrl": "https://www.city.tomakomai.hokkaido.jp/files/00070400/00070427/20260820124548.pdf",
+          "sha256": "2f71c6c64ca6731a8a58434e8b2cb2bebb047b6d48581876024388671a91380d",
+          "bytes": 942014,
+          "fetchedAt": "2026-12-19T18:18:14.440Z",
+          "projects": 77
+        },
+        {
+          "title": "環境衛生費",
+          "sourceUrl": "https://www.city.tomakomai.hokkaido.jp/files/00070400/00070427/20260820124558.pdf",
+          "sha256": "f9fccb8fe72726a87043318befc014c79c7e100d8b2f4a35d34e30b640d21648",
+          "bytes": 709431,
+          "fetchedAt": "2026-12-19T18:18:16.395Z",
+          "projects": 41
+        },
+        {
+          "title": "労働費",
+          "sourceUrl": "https://www.city.tomakomai.hokkaido.jp/files/00070400/00070427/20260820124607.pdf",
+          "sha256": "c27b61995747d5936e3656b9d5b44c25217222027a4cfe685c23be76ac0e5291",
+          "bytes": 387802,
+          "fetchedAt": "2026-12-19T18:18:17.969Z",
+          "projects": 13
+        },
+        {
+          "title": "農水産業費",
+          "sourceUrl": "https://www.city.tomakomai.hokkaido.jp/files/00070400/00070427/20260820124617.pdf",
+          "sha256": "6eb14bda4a5f157695bf0f4355ef0bcb2b2806764fd1844dc34451994f23c131",
+          "bytes": 326221,
+          "fetchedAt": "2026-12-19T18:18:19.695Z",
+          "projects": 6
+        },
+        {
+          "title": "商工費",
+          "sourceUrl": "https://www.city.tomakomai.hokkaido.jp/files/00070400/00070427/20260820124626.pdf",
+          "sha256": "40083e9d2f3b45fd242706581296a2c6f1f472ce0db9773e5f6d2df1ed4a4ffd",
+          "bytes": 633352,
+          "fetchedAt": "2026-12-19T18:18:21.588Z",
+          "projects": 29
+        },
+        {
+          "title": "消防費",
+          "sourceUrl": "https://www.city.tomakomai.hokkaido.jp/files/00070400/00070427/20260820124646.pdf",
+          "sha256": "a5bce08b6023a8250e0ba3f51bcab61c6cfdd65930969c7bfa5ed12f27ff659b",
+          "bytes": 253125,
+          "fetchedAt": "2026-12-19T18:18:25.585Z",
+          "projects": 7
+        },
+        {
+          "title": "教育費",
+          "sourceUrl": "https://www.city.tomakomai.hokkaido.jp/files/00070400/00070427/20260820124658.pdf",
+          "sha256": "8c11312f2f4956768d1cdae9f7dc7efae1e9e4e1343123f8dd34b6a1db704d01",
+          "bytes": 737287,
+          "fetchedAt": "2026-12-19T18:18:27.695Z",
+          "projects": 47
+        },
+        {
+          "title": "諸支出金",
+          "sourceUrl": "https://www.city.tomakomai.hokkaido.jp/files/00070400/00070427/20260820124708.pdf",
+          "sha256": "ff5ee52ae1955a68c1fe1966dd045453168616da7666c029f99f231e3e3fcc52",
+          "bytes": 184431,
+          "fetchedAt": "2026-12-19T18:18:29.697Z",
+          "projects": 4
+        },
+        {
+          "title": "国民健康保険事業特別会計",
+          "sourceUrl": "https://www.city.tomakomai.hokkaido.jp/files/00070400/00070427/20260820124721.pdf",
+          "sha256": "dbaf46e42a7c92689d8cb9b34d49cc46ee7ecb08d29fe2d4479fe8db8709b71f",
+          "bytes": 253912,
+          "fetchedAt": "2026-12-19T18:18:31.284Z",
+          "projects": 5
+        },
+        {
+          "title": "介護保険事業特別会計",
+          "sourceUrl": "https://www.city.tomakomai.hokkaido.jp/files/00070400/00070427/20260820124731.pdf",
+          "sha256": "c84bc586f101527ea7c1d6f97f98fa4f7f0124d4c1e084ba6da87d763b3120cf",
+          "bytes": 200689,
+          "fetchedAt": "2026-12-19T18:18:32.886Z",
+          "projects": 4
+        },
+        {
+          "title": "後期高齢者医療特別会計",
+          "sourceUrl": "https://www.city.tomakomai.hokkaido.jp/files/00070400/00070427/20260820124743.pdf",
+          "sha256": "39afc82d0003855f2a41630903071f2f37cd30861a5784ddf57b64650fb72e49",
+          "bytes": 140152,
+          "fetchedAt": "2026-12-19T18:18:34.453Z",
+          "projects": 1
+        },
+        {
+          "title": "水道事業会計",
+          "sourceUrl": "https://www.city.tomakomai.hokkaido.jp/files/00070400/00070427/20260820124752.pdf",
+          "sha256": "59f403ace4e9c93f0a63d45fd6356b337ad59e4494ec718a99f74d61bdeaa5ce",
+          "bytes": 235890,
+          "fetchedAt": "2026-12-19T18:18:36.006Z",
+          "projects": 4
+        },
+        {
+          "title": "下水道事業会計",
+          "sourceUrl": "https://www.city.tomakomai.hokkaido.jp/files/00070400/00070427/20260820124803.pdf",
+          "sha256": "c712baac92eb4958b4a28ff6a8426a58d9b6df169c386c05cfb6a4b142dc2b2d",
+          "bytes": 242765,
+          "fetchedAt": "2026-12-19T18:18:37.684Z",
+          "projects": 4
+        },
+        {
+          "title": "市立病院事業会計",
+          "sourceUrl": "https://www.city.tomakomai.hokkaido.jp/files/00070400/00070427/20260820124814.pdf",
+          "sha256": "a338ccf76bdb278e465b8a2bdcca4bb3a32e19e83d68ca6b42df919e2811aa31",
+          "bytes": 222558,
+          "fetchedAt": "2026-12-19T18:18:39.396Z",
+          "projects": 3
+        },
+        {
+          "title": "令和7年度決算事務事業評価(主要事業レビュー)(暫定版)",
+          "sourceUrl": "https://www.city.tomakomai.hokkaido.jp/files/00070400/00070427/20260819143907.pdf",
+          "sha256": "14bcf9b1243e20be4a4afd2a14ae7cb44c27631c6bbb21174393170b05536343",
+          "bytes": 4431151,
+          "fetchedAt": "2026-12-19T18:24:36.110Z",
+          "projects": 25
+        }
+      ],
+      "excludedDuplicate": {
+        "sourceUrl": "https://www.city.tomakomai.hokkaido.jp/files/00070400/00070427/20260820124636.pdf",
+        "title": "土木費",
+        "sha256": "40083e9d2f3b45fd242706581296a2c6f1f472ce0db9773e5f6d2df1ed4a4ffd",
+        "reason": "市の土木費分冊は商工費分冊と同じファイル。土木費だけ一括版の款08を使用。"
+      },
+      "expected": {
+        "sheets": 388,
+        "actual": {
+          "count": 388,
+          "zero": 4,
+          "yen": 29685165000
+        },
+        "budget": {
+          "count": 307,
+          "zero": 1,
+          "yen": 23306356000
+        },
+        "fullCost": {
+          "count": 0,
+          "zero": 0,
+          "yen": 0
+        }
+      },
+      "datasetSha256": "18881b72b5c4562042f43c3271d7a5613a699a997df96bcfe2a6c619fdaf688b",
+      "rowsSha256": "5507dfeeaf82b351181b4bbd260ca3fc45ce43878d485f6546589ff66166c874"
+    },
+    {
+      "code": "01216",
+      "name": "芦別市",
+      "sourcePageUrl": "https://www.city.ashibetsu.hokkaido.jp/docs/3148233.html",
+      "evaluationYear": 2026,
+      "scope": "令和8年度事務事業評価。一般会計246件・特別会計69件の令和7年度決算額を、目次の所管部署・判定と照合。",
+      "note": "",
+      "documents": [
+        {
+          "title": "【R7決算成果】評価結果目次(一般会計)(PDF144KB)",
+          "sourceUrl": "https://www.city.ashibetsu.hokkaido.jp/fs/3/6/4/6/1/4/_/_R7_________________.pdf",
+          "sha256": "b1f20bc4d1329aac416ad5442753b9fe67e3c7d645fe57711ff78ecd06294391",
+          "bytes": 147666,
+          "fetchedAt": "2026-12-19T18:21:28.108Z",
+          "projects": 0,
+          "reference": true
+        },
+        {
+          "title": "一般会計【R7】決算成果1款(PDF116KB)",
+          "sourceUrl": "https://www.city.ashibetsu.hokkaido.jp/fs/3/6/4/6/2/0/_/_____R7______1_.pdf",
+          "sha256": "d792ec72a0d96d940c39781ecba4099955d654988d1753a258cb3a48aeb3c3ba",
+          "bytes": 118344,
+          "fetchedAt": "2026-12-19T18:21:30.379Z",
+          "projects": 1
+        },
+        {
+          "title": "一般会計【R7】決算成果2款(PDF1.51MB)",
+          "sourceUrl": "https://www.city.ashibetsu.hokkaido.jp/fs/3/6/4/6/2/1/_/_____R7______2_.pdf",
+          "sha256": "6d119fca8857b3e3d8ac6cbd8a0b3d8b94ffdc6d06fba817060e9e86f5b58a61",
+          "bytes": 1584682,
+          "fetchedAt": "2026-12-19T18:21:33.543Z",
+          "projects": 63
+        },
+        {
+          "title": "一般会計【R7】決算成果3款(PDF1.19MB)",
+          "sourceUrl": "https://www.city.ashibetsu.hokkaido.jp/fs/3/6/4/6/2/2/_/_____R7______3_.pdf",
+          "sha256": "5870c9f59a203126ddd3b05e87711da457c47f1d826e5050318cd7d85d2627a5",
+          "bytes": 1243982,
+          "fetchedAt": "2026-12-19T18:21:36.441Z",
+          "projects": 49
+        },
+        {
+          "title": "一般会計【R7】決算成果4款(PDF583KB)",
+          "sourceUrl": "https://www.city.ashibetsu.hokkaido.jp/fs/3/6/4/6/2/3/_/_____R7______4_.pdf",
+          "sha256": "5500b20b1cd38622a68d20114e9510e679b1ce09ea41f3974ba08cba56856a82",
+          "bytes": 596619,
+          "fetchedAt": "2026-12-19T18:21:38.452Z",
+          "projects": 19
+        },
+        {
+          "title": "一般会計【R7】決算成果5款(PDF136KB)",
+          "sourceUrl": "https://www.city.ashibetsu.hokkaido.jp/fs/3/6/4/6/2/4/_/_____R7______5_.pdf",
+          "sha256": "5bb69c652aa129e242fb69d67780e1b00612f0ab3a6d6152b844cd66913f8566",
+          "bytes": 139410,
+          "fetchedAt": "2026-12-19T18:21:40.519Z",
+          "projects": 1
+        },
+        {
+          "title": "一般会計【R7】決算成果6款(PDF499KB)",
+          "sourceUrl": "https://www.city.ashibetsu.hokkaido.jp/fs/3/6/4/6/2/5/_/_____R7______6_.pdf",
+          "sha256": "af12ea7fb295c143d315a685abecc6ada0462764fe27b18ad850d89852800efb",
+          "bytes": 511203,
+          "fetchedAt": "2026-12-19T18:21:42.578Z",
+          "projects": 16
+        },
+        {
+          "title": "一般会計【R7】決算成果7款(PDF533KB)",
+          "sourceUrl": "https://www.city.ashibetsu.hokkaido.jp/fs/3/6/4/6/2/6/_/_____R7______7_.pdf",
+          "sha256": "e1b9a3a2b9f2ae622b407e8c468346a111c1c5b003927e80fcd6996a1b745132",
+          "bytes": 546095,
+          "fetchedAt": "2026-12-19T18:21:44.619Z",
+          "projects": 15
+        },
+        {
+          "title": "一般会計【R7】決算成果8款(PDF318KB)",
+          "sourceUrl": "https://www.city.ashibetsu.hokkaido.jp/fs/3/6/4/6/2/7/_/_____R7______8_.pdf",
+          "sha256": "818cda3c399c0e1f18972ed406331b5e46778aaf75edb6314f8075d30f3fdac3",
+          "bytes": 325890,
+          "fetchedAt": "2026-12-19T18:21:46.637Z",
+          "projects": 13
+        },
+        {
+          "title": "一般会計【R7】決算成果9款(PDF351KB)",
+          "sourceUrl": "https://www.city.ashibetsu.hokkaido.jp/fs/3/6/4/6/2/8/_/_____R7______9_.pdf",
+          "sha256": "509a8a1e4e0a57681bf2ce4e4e94df292331b8c8cffffb756c878f40a041d0fd",
+          "bytes": 359703,
+          "fetchedAt": "2026-12-19T18:21:48.601Z",
+          "projects": 4
+        },
+        {
+          "title": "一般会計【R7】決算成果10款(PDF1.6MB)",
+          "sourceUrl": "https://www.city.ashibetsu.hokkaido.jp/fs/3/6/4/6/2/9/_/_____R7______10_.pdf",
+          "sha256": "a9bdb28e920f40abb7ab2e0074e8d26a39331f31de2f058f535fd7eb789c0bc8",
+          "bytes": 1682613,
+          "fetchedAt": "2026-12-19T18:21:51.708Z",
+          "projects": 59
+        },
+        {
+          "title": "一般会計【R7】決算成果11款(PDF35.5KB)",
+          "sourceUrl": "https://www.city.ashibetsu.hokkaido.jp/fs/3/6/4/6/3/0/_/_____R7______11_.pdf",
+          "sha256": "19a8db9e37beb4a216ce1ce274b65b9721e017040d7ba8077a035503f153c39d",
+          "bytes": 36349,
+          "fetchedAt": "2026-12-19T18:21:53.513Z",
+          "projects": 1
+        },
+        {
+          "title": "一般会計【R7】決算成果12款(PDF51KB)",
+          "sourceUrl": "https://www.city.ashibetsu.hokkaido.jp/fs/3/6/4/6/3/1/_/_____R7______12_.pdf",
+          "sha256": "06e29e87e6faf08c84e00b62f745597069efdeba009cd7a9e2ef5817d0002d0f",
+          "bytes": 52188,
+          "fetchedAt": "2026-12-19T18:21:55.185Z",
+          "projects": 3
+        },
+        {
+          "title": "一般会計【R7】決算成果13款(PDF59.5KB)",
+          "sourceUrl": "https://www.city.ashibetsu.hokkaido.jp/fs/3/6/4/6/3/2/_/_____R7______13_.pdf",
+          "sha256": "6d0ffa5173dd4034a351ad110e99e049267d104bf43c2345cf24be37e2524323",
+          "bytes": 60952,
+          "fetchedAt": "2026-12-19T18:21:56.869Z",
+          "projects": 2
+        },
+        {
+          "title": "【R7決算成果】評価結果目次(特別会計)(PDF57.3KB)",
+          "sourceUrl": "https://www.city.ashibetsu.hokkaido.jp/fs/3/6/4/6/1/5/_/_R7_________________.pdf",
+          "sha256": "922367452d43bc94d9b7e6d9b13b45ca9b4593da16cd3a997e0677aa6fcba49d",
+          "bytes": 58662,
+          "fetchedAt": "2026-12-19T18:21:58.530Z",
+          "projects": 0,
+          "reference": true
+        },
+        {
+          "title": "奨学資金特別会計_【R7】決算成果(PDF59.2KB)",
+          "sourceUrl": "https://www.city.ashibetsu.hokkaido.jp/fs/3/6/4/6/4/0/_/__________R7_____.pdf",
+          "sha256": "50ce5829906253866e9b49a32680f1a28addb29322f9f2a3bad85d5e3469b65c",
+          "bytes": 60670,
+          "fetchedAt": "2026-12-19T18:22:00.492Z",
+          "projects": 4
+        },
+        {
+          "title": "国民健康保険特別会計_【R7】決算成果(PDF196KB)",
+          "sourceUrl": "https://www.city.ashibetsu.hokkaido.jp/fs/3/6/4/6/3/9/_/____________R7_____.pdf",
+          "sha256": "c585db925ba39ac1c71f715f6e9d79e2ad2e767879c968180346ca35f71dc958",
+          "bytes": 200976,
+          "fetchedAt": "2026-12-19T18:22:02.365Z",
+          "projects": 23
+        },
+        {
+          "title": "介護保険事業特別会計_【R7】決算成果(PDF224KB)",
+          "sourceUrl": "https://www.city.ashibetsu.hokkaido.jp/fs/3/6/4/6/3/7/_/____________R7_____.pdf",
+          "sha256": "4f57738b174cc64a075a95b51de851b24a9269c92fccb9c4ad2fa6735905f0cc",
+          "bytes": 229412,
+          "fetchedAt": "2026-12-19T18:22:04.159Z",
+          "projects": 37
+        },
+        {
+          "title": "後期高齢者医療特別会計【R7】決算成果(PDF62.4KB)",
+          "sourceUrl": "https://www.city.ashibetsu.hokkaido.jp/fs/3/6/4/6/4/1/_/____________R7_____.pdf",
+          "sha256": "a7805f86751655e87e18694a698ed51e5ce953e949f2f3b2ee017b560bd86f05",
+          "bytes": 63872,
+          "fetchedAt": "2026-12-19T18:22:05.808Z",
+          "projects": 5
+        }
+      ],
+      "expected": {
+        "sheets": 315,
+        "actual": {
+          "count": 315,
+          "zero": 26,
+          "yen": 17397872516
+        },
+        "budget": {
+          "count": 0,
+          "zero": 0,
+          "yen": 0
+        },
+        "fullCost": {
+          "count": 0,
+          "zero": 0,
+          "yen": 0
+        }
+      },
+      "datasetSha256": "0ccecd787e1b03d69ddc37098f0374616afcfcf40939e7c03dbd81f48e66d7e9",
+      "rowsSha256": "c903c5ef7bad1bba85179588a3958587df8b7c377378aa581208690396e8abae"
+    },
+    {
+      "code": "02210",
+      "name": "平川市",
+      "sourcePageUrl": "https://www.city.hirakawa.lg.jp/kyouiku/kyouiku/iinkai/jimujigyouhyouka.html",
+      "evaluationYear": null,
+      "scope": "教育委員会の令和7年度分点検・評価結果報告書。事務事業評価表の事業費、担当部署、判定。",
+      "note": "実施報告の事業費欄を使用。教育委員会の対象事業のみ。",
+      "documents": [
+        {
+          "title": "令和7年度分(3673KB)",
+          "sourceUrl": "https://www.city.hirakawa.lg.jp/kyouiku/kyouiku/iinkai/files/houkokusho.pdf",
+          "sha256": "f5bb548b69932b21a7dca321a2f3511d629e1007410725be6552a35229bb0ba8",
+          "bytes": 3760690,
+          "fetchedAt": "2026-12-19T18:18:20.047Z",
+          "projects": 22
+        }
+      ],
+      "expected": {
+        "sheets": 22,
+        "actual": {
+          "count": 22,
+          "zero": 0,
+          "yen": 658281000
+        },
+        "budget": {
+          "count": 0,
+          "zero": 0,
+          "yen": 0
+        },
+        "fullCost": {
+          "count": 0,
+          "zero": 0,
+          "yen": 0
+        }
+      },
+      "datasetSha256": "458593bfd0b7b6fd60b957581d96550076fcf014c30d7b6f6f2a05c1c8902d10",
+      "rowsSha256": "5f210d16fc4a54ac34af8a63691e975e1986f51379ed6bf824cfc664a59f1f49"
+    },
+    {
+      "code": "03207",
+      "name": "久慈市",
+      "sourcePageUrl": "https://www.city.kuji.lg.jp/soshiki/kyoikusomu/1/4/1/2801.html",
+      "evaluationYear": 2026,
+      "scope": "令和8年度教育委員会事務点検評価書。令和7年度の取組と財源内訳表の決算額を収録。",
+      "note": "教育委員会の決算欄がある取組のみ。",
+      "documents": [
+        {
+          "title": "令和8年度教育委員会事務点検評価書(PDFファイル:1.8MB)",
+          "sourceUrl": "https://www.city.kuji.lg.jp/material/files/group/40/R8_jimutenkenhyokasyo.pdf",
+          "sha256": "82eb14b21cd65f1096fb7edb5b41869886500b4d0e678a83698484d06f6f957c",
+          "bytes": 1819746,
+          "fetchedAt": "2026-12-19T18:18:22.460Z",
+          "projects": 35
+        }
+      ],
+      "expected": {
+        "sheets": 35,
+        "actual": {
+          "count": 35,
+          "zero": 0,
+          "yen": 1706384248
+        },
+        "budget": {
+          "count": 0,
+          "zero": 0,
+          "yen": 0
+        },
+        "fullCost": {
+          "count": 0,
+          "zero": 0,
+          "yen": 0
+        }
+      },
+      "datasetSha256": "d87ef987520e4b0bcd3ee786432e83b125f9266de2f485d4a5b0f06b0c7e4a7f",
+      "rowsSha256": "313ad001c37f04b494d727fd093e81040d1770a9f7e5ba32699c2828197da541"
+    },
+    {
+      "code": "04207",
+      "name": "名取市",
+      "sourcePageUrl": "https://www.city.natori.miyagi.jp/page/47239.html",
+      "evaluationYear": 2026,
+      "scope": "令和8年度行政評価結果一覧。令和7年度実施分の人件費込み事業費・担当課・方向性。",
+      "note": "人件費込みの事業費のみ公表。総コストに収録し、決算額の集計から除外。",
+      "documents": [
+        {
+          "title": "令和8年度行政評価結果[PDFファイル/358KB]",
+          "sourceUrl": "https://www.city.natori.miyagi.jp/uploaded/attachment/26610.pdf",
+          "sha256": "fa6691c5b74df32944e20b263d610b708c57c77e6964dd8981287bdad5639d7b",
+          "bytes": 365833,
+          "fetchedAt": "2026-12-19T18:21:44.130Z",
+          "projects": 47
+        }
+      ],
+      "expected": {
+        "sheets": 47,
+        "actual": {
+          "count": 0,
+          "zero": 0,
+          "yen": 0
+        },
+        "budget": {
+          "count": 0,
+          "zero": 0,
+          "yen": 0
+        },
+        "fullCost": {
+          "count": 47,
+          "zero": 0,
+          "yen": 1677026000
+        }
+      },
+      "datasetSha256": "1a21ba1d5a3ff4e3e45fba0f8cf4c84489f8bb137ac4333af156c547bd3941e7",
+      "rowsSha256": "89ab7408409b8f536d05cad2a6568253871df9b89ab5f17a9b21953a99244435"
+    },
+    {
+      "code": "08210",
+      "name": "下妻市",
+      "sourcePageUrl": "https://www.city.shimotsuma.lg.jp/shisei/seisaku-kikaku-gyosei/gyoseihyoka/page009513.html",
+      "evaluationYear": 2026,
+      "scope": "令和8年度事務事業評価（令和7年度事業）。令和7年度事業経費・令和8年度予算・評価・主な成果指標。",
+      "note": "人件費等を別掲する総事業費のうち事業経費欄を使用。",
+      "documents": [
+        {
+          "title": "R8事務事業評価(R7事業)事業一覧[PDF形式/577.17KB]",
+          "sourceUrl": "https://www.city.shimotsuma.lg.jp/data/doc/1795667506_doc_456_0.pdf",
+          "sha256": "02692c24250ca6e83c932ab44ac83d9dffcdf182d42705d36268efb911e1035d",
+          "bytes": 591018,
+          "fetchedAt": "2026-12-19T18:19:41.697Z",
+          "projects": 0,
+          "reference": true
+        },
+        {
+          "title": "秘書課",
+          "sourceUrl": "https://www.city.shimotsuma.lg.jp/data/doc/1795667274_doc_456_0.pdf",
+          "sha256": "2375fbaa8666b490a7cc03ce6ba89551420b2a153a731837b0c911f0aeb36c35",
+          "bytes": 654154,
+          "fetchedAt": "2026-12-19T18:19:43.661Z",
+          "projects": 10
+        },
+        {
+          "title": "企画課",
+          "sourceUrl": "https://www.city.shimotsuma.lg.jp/data/doc/1795667278_doc_456_0.pdf",
+          "sha256": "e7da383fbb136dfb8cdb745b5defa17b26f8290c83a9fc6d1bad425b923088c1",
+          "bytes": 1238329,
+          "fetchedAt": "2026-12-19T18:19:45.496Z",
+          "projects": 20
+        },
+        {
+          "title": "DX推進課",
+          "sourceUrl": "https://www.city.shimotsuma.lg.jp/data/doc/1795667282_doc_456_0.pdf",
+          "sha256": "c360fdc4eb863967a35891e1601fee062a7aba0af7c3d2f6c6209ff26ab81439",
+          "bytes": 667560,
+          "fetchedAt": "2026-12-19T18:19:47.141Z",
+          "projects": 11
+        },
+        {
+          "title": "総務課",
+          "sourceUrl": "https://www.city.shimotsuma.lg.jp/data/doc/1795667286_doc_456_0.pdf",
+          "sha256": "a657b8ed91af80c3771e4377a3afdb2d6e06bf975ddd35dddae08dfd020488e7",
+          "bytes": 1174431,
+          "fetchedAt": "2026-12-19T18:19:49.070Z",
+          "projects": 21
+        },
+        {
+          "title": "消防防災課",
+          "sourceUrl": "https://www.city.shimotsuma.lg.jp/data/doc/1795667290_doc_456_0.pdf",
+          "sha256": "a6cfeb0ef2ea25fc9c2d374b1faa32e2c7a7d614ef3e33483caee0f15fd3eab7",
+          "bytes": 1615674,
+          "fetchedAt": "2026-12-19T18:19:50.829Z",
+          "projects": 28
+        },
+        {
+          "title": "財政課",
+          "sourceUrl": "https://www.city.shimotsuma.lg.jp/data/doc/1795667294_doc_456_0.pdf",
+          "sha256": "06aa61ada28ede8012eb110dac6e44a5089b5dd457ba00226fe5b2e34f7aff02",
+          "bytes": 592531,
+          "fetchedAt": "2026-12-19T18:19:52.574Z",
+          "projects": 10
+        },
+        {
+          "title": "資産経営課",
+          "sourceUrl": "https://www.city.shimotsuma.lg.jp/data/doc/1795667298_doc_456_0.pdf",
+          "sha256": "cefbd98aee3507ca8fd15c7a2b9f81e3bb6378c54dce39784dacabddf1167185",
+          "bytes": 478345,
+          "fetchedAt": "2026-12-19T18:19:54.250Z",
+          "projects": 8
+        },
+        {
+          "title": "税務課",
+          "sourceUrl": "https://www.city.shimotsuma.lg.jp/data/doc/1795667302_doc_456_0.pdf",
+          "sha256": "447e2b5ee1237260a5a32e3adf7015f156f1827b42ca2b087272d9b0f8e1301d",
+          "bytes": 540961,
+          "fetchedAt": "2026-12-19T18:19:55.873Z",
+          "projects": 10
+        },
+        {
+          "title": "収納課",
+          "sourceUrl": "https://www.city.shimotsuma.lg.jp/data/doc/1795667308_doc_456_0.pdf",
+          "sha256": "4b538e7ae4b3bfd582daf41707c2f2efba5aed79000cdfb0b0259d98fd66d48e",
+          "bytes": 741862,
+          "fetchedAt": "2026-12-19T18:19:57.529Z",
+          "projects": 13
+        },
+        {
+          "title": "市民課",
+          "sourceUrl": "https://www.city.shimotsuma.lg.jp/data/doc/1795667312_doc_456_0.pdf",
+          "sha256": "5c8b04a39c49ab2b987f390a68e255f40a24cd5902f891e169e4d31477cd776b",
+          "bytes": 1130159,
+          "fetchedAt": "2026-12-19T18:19:59.307Z",
+          "projects": 20
+        },
+        {
+          "title": "環境課",
+          "sourceUrl": "https://www.city.shimotsuma.lg.jp/data/doc/1795667316_doc_456_0.pdf",
+          "sha256": "e75d9edc4642f166a647168de88fdd85e9e5b4fd19a8c13f071c57f044e00b48",
+          "bytes": 1529646,
+          "fetchedAt": "2026-12-19T18:20:01.097Z",
+          "projects": 25
+        },
+        {
+          "title": "福祉課",
+          "sourceUrl": "https://www.city.shimotsuma.lg.jp/data/doc/1795667320_doc_456_0.pdf",
+          "sha256": "5f381415d3fdfd2e65cbdfe585a61c26cfea7d716be9daf918620d02ff0381a6",
+          "bytes": 1966055,
+          "fetchedAt": "2026-12-19T18:20:03.121Z",
+          "projects": 34
+        },
+        {
+          "title": "子育て支援課",
+          "sourceUrl": "https://www.city.shimotsuma.lg.jp/data/doc/1795667326_doc_456_0.pdf",
+          "sha256": "57a72ebf26b12a7f6605407cb8a9ad2bd282afbf7408660fea070e410a5d16c5",
+          "bytes": 1576094,
+          "fetchedAt": "2026-12-19T18:20:04.807Z",
+          "projects": 27
+        },
+        {
+          "title": "長寿支援課",
+          "sourceUrl": "https://www.city.shimotsuma.lg.jp/data/doc/1795667332_doc_456_0.pdf",
+          "sha256": "dd21ce2efabe38ea47fed04cb8dfb6110b24eb58cc5f24e668999486c002b479",
+          "bytes": 2314137,
+          "fetchedAt": "2026-12-19T18:20:06.463Z",
+          "projects": 39
+        },
+        {
+          "title": "保険年金課",
+          "sourceUrl": "https://www.city.shimotsuma.lg.jp/data/doc/1795667338_doc_456_0.pdf",
+          "sha256": "b083917ffb4cfbcc010e403deaf77f13a9851053d9e9dccef2501a115039d7a4",
+          "bytes": 1199590,
+          "fetchedAt": "2026-12-19T18:20:08.274Z",
+          "projects": 23
+        },
+        {
+          "title": "健康づくり課",
+          "sourceUrl": "https://www.city.shimotsuma.lg.jp/data/doc/1795667344_doc_456_0.pdf",
+          "sha256": "4b867c2f06a433a7086f1de527d211db70cbd6c3e3665a827872a2de08f4d6b0",
+          "bytes": 606761,
+          "fetchedAt": "2026-12-19T18:20:09.933Z",
+          "projects": 10
+        },
+        {
+          "title": "農業政策課",
+          "sourceUrl": "https://www.city.shimotsuma.lg.jp/data/doc/1795667350_doc_456_0.pdf",
+          "sha256": "1d56eec5cb0635804c49d06b39b27eeefa50478b2913e9c0903a0891fde05f5b",
+          "bytes": 942164,
+          "fetchedAt": "2026-12-19T18:20:11.540Z",
+          "projects": 15
+        },
+        {
+          "title": "農地整備課",
+          "sourceUrl": "https://www.city.shimotsuma.lg.jp/data/doc/1795667355_doc_456_0.pdf",
+          "sha256": "1628129a223ff0c9a1baec3281f010c7371cb8d5e2107880ed84eb4b87c172c1",
+          "bytes": 851725,
+          "fetchedAt": "2026-12-19T18:20:13.363Z",
+          "projects": 13
+        },
+        {
+          "title": "商工観光課",
+          "sourceUrl": "https://www.city.shimotsuma.lg.jp/data/doc/1795667359_doc_456_0.pdf",
+          "sha256": "d16c25dc548013498160e4ea11d3974288c2986498e49db7f5352a3ee39eb669",
+          "bytes": 1171224,
+          "fetchedAt": "2026-12-19T18:20:15.136Z",
+          "projects": 18
+        },
+        {
+          "title": "建設課",
+          "sourceUrl": "https://www.city.shimotsuma.lg.jp/data/doc/1795667363_doc_456_0.pdf",
+          "sha256": "565d3b593d574b89581a23cc758b61c95d3ef2ccb1be240b1ac6ccb7c6449ca1",
+          "bytes": 1007166,
+          "fetchedAt": "2026-12-19T18:20:16.947Z",
+          "projects": 16
+        },
+        {
+          "title": "都市整備課",
+          "sourceUrl": "https://www.city.shimotsuma.lg.jp/data/doc/1795667367_doc_456_0.pdf",
+          "sha256": "02a0d257fb7b44d8661123692d4e48acfb70173ff1ff9cdd86b2e9fd4ae689bf",
+          "bytes": 1325082,
+          "fetchedAt": "2026-12-19T18:20:18.858Z",
+          "projects": 20
+        },
+        {
+          "title": "上下水道課",
+          "sourceUrl": "https://www.city.shimotsuma.lg.jp/data/doc/1795667371_doc_456_0.pdf",
+          "sha256": "b265e840f6c655739547de5331a3eb414c09052c42d41b6c1e4f60b80ab472d5",
+          "bytes": 1290096,
+          "fetchedAt": "2026-12-19T18:20:20.538Z",
+          "projects": 22
+        },
+        {
+          "title": "教育総務課",
+          "sourceUrl": "https://www.city.shimotsuma.lg.jp/data/doc/1795667375_doc_456_0.pdf",
+          "sha256": "60841c2a49d6c46812fd77a0b89de7da661a18a7849fdc060b42f930607872ca",
+          "bytes": 1344223,
+          "fetchedAt": "2026-12-19T18:20:22.163Z",
+          "projects": 23
+        },
+        {
+          "title": "学校支援課",
+          "sourceUrl": "https://www.city.shimotsuma.lg.jp/data/doc/1795667379_doc_456_0.pdf",
+          "sha256": "a5f98057f67ce6ecde6a5d49be3bb221ee654562be1bd82429f0c1da1952eb45",
+          "bytes": 885867,
+          "fetchedAt": "2026-12-19T18:20:23.796Z",
+          "projects": 14
+        },
+        {
+          "title": "生涯学習課",
+          "sourceUrl": "https://www.city.shimotsuma.lg.jp/data/doc/1795667383_doc_456_0.pdf",
+          "sha256": "54be72f23028480f476ebf5ab9729990c461db1690f233d181639327f332d629",
+          "bytes": 1312956,
+          "fetchedAt": "2026-12-19T18:20:25.485Z",
+          "projects": 22
+        },
+        {
+          "title": "図書館",
+          "sourceUrl": "https://www.city.shimotsuma.lg.jp/data/doc/1795667387_doc_456_0.pdf",
+          "sha256": "d5b9004bf25f658740b1f1b65c8d9109150995916964adaa71eb14d0b0c87d57",
+          "bytes": 439947,
+          "fetchedAt": "2026-12-19T18:20:27.029Z",
+          "projects": 7
+        },
+        {
+          "title": "公民館",
+          "sourceUrl": "https://www.city.shimotsuma.lg.jp/data/doc/1795667391_doc_456_0.pdf",
+          "sha256": "cd1e688d5bdab235e2202337dfae6361555dcba4930e89dd2d79142c6af56703",
+          "bytes": 373337,
+          "fetchedAt": "2026-12-19T18:20:28.618Z",
+          "projects": 6
+        },
+        {
+          "title": "会計課",
+          "sourceUrl": "https://www.city.shimotsuma.lg.jp/data/doc/1795667395_doc_456_0.pdf",
+          "sha256": "bd5453bcf0f8bc34e8ac02993fbd57f0fecb822efc0f083ba783ae5cfb8fa770",
+          "bytes": 333813,
+          "fetchedAt": "2026-12-19T18:20:30.296Z",
+          "projects": 6
+        },
+        {
+          "title": "議会事務局",
+          "sourceUrl": "https://www.city.shimotsuma.lg.jp/data/doc/1795667399_doc_456_0.pdf",
+          "sha256": "a27ba969494378bd28252532814b4f22173545987b5558a6e779b4d231e241c4",
+          "bytes": 303584,
+          "fetchedAt": "2026-12-19T18:20:31.963Z",
+          "projects": 5
+        },
+        {
+          "title": "農業委員会事務局",
+          "sourceUrl": "https://www.city.shimotsuma.lg.jp/data/doc/1795667403_doc_456_0.pdf",
+          "sha256": "f5b6a3c71f314bec71a4f6fc9a2b5439e42cec35fc164843a7259dad87611d93",
+          "bytes": 554492,
+          "fetchedAt": "2026-12-19T18:20:33.607Z",
+          "projects": 10
+        }
+      ],
+      "expected": {
+        "sheets": 506,
+        "actual": {
+          "count": 506,
+          "zero": 115,
+          "yen": 19791451000
+        },
+        "budget": {
+          "count": 506,
+          "zero": 119,
+          "yen": 20407643000
+        },
+        "fullCost": {
+          "count": 0,
+          "zero": 0,
+          "yen": 0
+        }
+      },
+      "datasetSha256": "bf1edcc759f15fbed9fd2ac32cba818a72784e0a708d1f9b3d2c917287f6c756",
+      "rowsSha256": "51ebad0211ec6440ffb1a2afde1bf9be898c7416b268a0116a6f93219aa3fb23"
+    },
+    {
+      "code": "09407",
+      "name": "那須町",
+      "sourcePageUrl": "https://www.town.nasu.lg.jp/0257/info-0000003004-1.html",
+      "evaluationYear": 2026,
+      "scope": "令和8年度事務事業評価一覧表（評価対象年度は令和7年度）。一般会計の支出済額・事業概要・評価・翌年度の方向性。",
+      "note": "職員費等決算額の別表は合算していません。",
+      "documents": [
+        {
+          "title": "令和8年度事務事業評価一覧表〔令和8年10月30日掲載〕(pdf4.68MB)",
+          "sourceUrl": "https://www.town.nasu.lg.jp/manage/contents/upload/6ae136638741e.pdf",
+          "sha256": "d5b80ed45ece76d735cfddd02497ff9b4e78fcf9820ea550016271154ad90d2b",
+          "bytes": 4905075,
+          "fetchedAt": "2026-12-19T18:18:14.278Z",
+          "projects": 207
+        }
+      ],
+      "expected": {
+        "sheets": 207,
+        "actual": {
+          "count": 207,
+          "zero": 8,
+          "yen": 13621118000
+        },
+        "budget": {
+          "count": 0,
+          "zero": 0,
+          "yen": 0
+        },
+        "fullCost": {
+          "count": 0,
+          "zero": 0,
+          "yen": 0
+        }
+      },
+      "datasetSha256": "99030a24b5eceab00c4b34b39fa0d5714cc3d49540b092a718c8dfcb95b22102",
+      "rowsSha256": "1821d5506c00e84879d0b098b7db4a8648c0b6975b7f73b8b9d72948d2f2136f"
+    },
+    {
+      "code": "11234",
+      "name": "八潮市",
+      "sourcePageUrl": "https://www.city.yashio.lg.jp/shisei/gyosei/hyokaseido/jimujigyosesaku.html",
+      "evaluationYear": 2026,
+      "scope": "令和8年度事務事業評価シート（令和7年度実施事業）。対象外の分冊を含め、一覧と個票を照合。",
+      "note": "個票の事業費（A）を使用。",
+      "documents": [
+        {
+          "title": "令和8年度事務事業評価一覧表(PDF:1,131KB)",
+          "sourceUrl": "https://www.city.yashio.lg.jp/shisei/gyosei/hyokaseido/jimujigyosesaku.files/r8-jimu-list.pdf",
+          "sha256": "cea5c20c0bdc292ff4888f754752bb3465eab77f651e07810cd6395e4671218d",
+          "bytes": 1158322,
+          "fetchedAt": "2026-12-19T18:21:29.573Z",
+          "projects": 0,
+          "reference": true
+        },
+        {
+          "title": "令和8年度事務事業評価シート(第1章)(PDF:14,082KB)",
+          "sourceUrl": "https://www.city.yashio.lg.jp/shisei/gyosei/hyokaseido/jimujigyosesaku.files/r8-jimu-record1.pdf",
+          "sha256": "75cd7e66e09982171ed771384e6d7667bddd95bc6b629f00a654830805eb017f",
+          "bytes": 14420848,
+          "fetchedAt": "2026-12-19T18:21:32.243Z",
+          "projects": 78
+        },
+        {
+          "title": "令和8年度事務事業評価シート(第2章)(PDF:13,095KB)",
+          "sourceUrl": "https://www.city.yashio.lg.jp/shisei/gyosei/hyokaseido/jimujigyosesaku.files/r8-jimu-record2.pdf",
+          "sha256": "e80ed91c53946ab7b88b4f941196d242775b1a9049f7254f191291d06a635818",
+          "bytes": 13409423,
+          "fetchedAt": "2026-12-19T18:21:34.165Z",
+          "projects": 76
+        },
+        {
+          "title": "令和8年度事務事業評価シート(第3章)(PDF:4,439KB)",
+          "sourceUrl": "https://www.city.yashio.lg.jp/shisei/gyosei/hyokaseido/jimujigyosesaku.files/r8-jimu-record3.pdf",
+          "sha256": "4d33c2b417ce9020611be6805ec48a0e59fb899b009e3c204d8aa16545bf0181",
+          "bytes": 4545690,
+          "fetchedAt": "2026-12-19T18:21:35.888Z",
+          "projects": 24
+        },
+        {
+          "title": "令和8年度事務事業評価シート(第4章)(PDF:4,768KB)",
+          "sourceUrl": "https://www.city.yashio.lg.jp/shisei/gyosei/hyokaseido/jimujigyosesaku.files/r8-jimu-record4.pdf",
+          "sha256": "44c325859504034cfe95cd481d7a3f5254ff009a176a2a7c9a249489bec45947",
+          "bytes": 4882825,
+          "fetchedAt": "2026-12-19T18:21:37.621Z",
+          "projects": 28
+        },
+        {
+          "title": "令和8年度事務事業評価シート(第5章)(PDF:15,662KB)",
+          "sourceUrl": "https://www.city.yashio.lg.jp/shisei/gyosei/hyokaseido/jimujigyosesaku.files/r8-jimu-record5.pdf",
+          "sha256": "2eeaa90a8f923acdfb9be5890bc2fe0b51f63a0c81032625c40822b04c5ae290",
+          "bytes": 16038569,
+          "fetchedAt": "2026-12-19T18:21:39.652Z",
+          "projects": 91
+        },
+        {
+          "title": "令和8年度事務事業評価シート(第6章)(PDF:7,336KB)",
+          "sourceUrl": "https://www.city.yashio.lg.jp/shisei/gyosei/hyokaseido/jimujigyosesaku.files/r8-jimu-record6.pdf",
+          "sha256": "17f95cbef3c0f9e1b313e8a3b3f4c2d0999252f7dbe285483db1c9b24fd6f431",
+          "bytes": 7512077,
+          "fetchedAt": "2026-12-19T18:21:41.456Z",
+          "projects": 37
+        },
+        {
+          "title": "令和8年度事務事業評価シート(対象外事業)(PDF:7,353KB)",
+          "sourceUrl": "https://www.city.yashio.lg.jp/shisei/gyosei/hyokaseido/jimujigyosesaku.files/r8-jimu-record7.pdf",
+          "sha256": "cf7a57566706baa1e70b54b40f6770d49eb59df702148c2cb6b5a0086566726d",
+          "bytes": 7529934,
+          "fetchedAt": "2026-12-19T18:21:43.452Z",
+          "projects": 39
+        }
+      ],
+      "expected": {
+        "sheets": 373,
+        "actual": {
+          "count": 355,
+          "zero": 16,
+          "yen": 60419694370
+        },
+        "budget": {
+          "count": 324,
+          "zero": 12,
+          "yen": 66779527500
+        },
+        "fullCost": {
+          "count": 0,
+          "zero": 0,
+          "yen": 0
+        }
+      },
+      "datasetSha256": "54adbe1e0d1953a968207038906c29f5be725a1f33b5c313bc276d72c6fa9068",
+      "rowsSha256": "dd846203749055686a0e85f5f31391f594f955c65493c8caf5b518679999ed6d"
+    },
+    {
+      "code": "12213",
+      "name": "東金市",
+      "sourcePageUrl": "https://www.city.togane.chiba.jp/0000014893.html",
+      "evaluationYear": null,
+      "scope": "第2期まち・ひと・しごと創生総合戦略の令和7年度実績。51件中、再掲7件を除く。",
+      "note": "総合戦略の対象事業のみ。",
+      "documents": [
+        {
+          "title": "【資料-1の参考資料(2)】「東金市第2期まち・ひと・しごと創生総合戦略」における総合戦略事業の抜粋資料(目次付き)(PDF形式、4.50MB)",
+          "sourceUrl": "https://www.city.togane.chiba.jp/cmsfiles/contents/0000014/14893/sannkou2.pdf",
+          "sha256": "4f0d7490e1aecc8bb52b68b417c2a67b98fbdc6f1f66115eaa5f88fd69602303",
+          "bytes": 4718968,
+          "fetchedAt": "2026-12-19T18:20:17.314Z",
+          "projects": 44
+        }
+      ],
+      "expected": {
+        "sheets": 44,
+        "actual": {
+          "count": 36,
+          "zero": 0,
+          "yen": 7150452784
+        },
+        "budget": {
+          "count": 0,
+          "zero": 0,
+          "yen": 0
+        },
+        "fullCost": {
+          "count": 0,
+          "zero": 0,
+          "yen": 0
+        }
+      },
+      "datasetSha256": "da5a35e119eadd67d15d75daff7bc5514a00abc32ecc268c459fcfcfec5572fc",
+      "rowsSha256": "5e63651f4d98f218ad4f9176bd606f4066f89a61339847e1d2f4fe4146578162"
+    },
+    {
+      "code": "13114",
+      "name": "中野区",
+      "sourcePageUrl": "https://www.city.tokyo-nakano.lg.jp/kusei/kousou/seido/gyousei/gyouseihyouka/r8gyouseihyouka.html",
+      "evaluationYear": 2026,
+      "scope": "令和8年度行政評価別冊。主な事業の2025年度決算額・所管課・次年度の方向性。施策総額との不一致や共通経費の疑いがある額は集計外。",
+      "note": "主な事業の決算額。複数事業にまたがる委託契約等は区が按分。",
+      "documents": [
+        {
+          "title": "別冊令和8年度行政評価(令和7年度施策・事業の評価)の実施状況(PDF形式:6,585KB)",
+          "sourceUrl": "https://www.city.tokyo-nakano.lg.jp/kusei/kousou/seido/gyousei/gyouseihyouka/r8gyouseihyouka.files/r7sesakunoseika_bessatsu.pdf",
+          "sha256": "57bdfe973fd3c67dfff0411b474dc69103d15cdbf3b43314cb6ecf42bde570c1",
+          "bytes": 6743796,
+          "fetchedAt": "2026-12-19T18:20:15.985Z",
+          "projects": 441
+        }
+      ],
+      "expected": {
+        "sheets": 441,
+        "actual": {
+          "count": 331,
+          "zero": 83,
+          "yen": 27792141000
+        },
+        "budget": {
+          "count": 0,
+          "zero": 0,
+          "yen": 0
+        },
+        "fullCost": {
+          "count": 0,
+          "zero": 0,
+          "yen": 0
+        }
+      },
+      "datasetSha256": "82dd3cee4a3a1b7c632f817ab612d9e9d204e367ed6ff6b7826002f0fd4c04f6",
+      "rowsSha256": "ed1e9c1978b0f137765ead08f15dec5f7f99f9d2ffbbd8d0bb372b8a2c93cdb0"
+    },
+    {
+      "code": "21221",
+      "name": "海津市",
+      "sourcePageUrl": "https://www.city.kaizu.lg.jp/shisei/0000004807.html",
+      "evaluationYear": 2026,
+      "scope": "令和8年度行政評価報告書の個票。会計・款・項・目・事業番号別に収録し、事業名のない上下水道の会計総額は除外。",
+      "note": "予算事業の決算票単位。複数の票が評価を共有するため、市の評価件数とは異なります。",
+      "documents": [
+        {
+          "title": "1_表紙・目次、報告書、記載要領、施策評価シート表紙-p.58(PDF形式、21.29MB)",
+          "sourceUrl": "https://www.city.kaizu.lg.jp/shisei/cmsfiles/contents/0000004/4807/R8_1_hyoshi-p.58.pdf",
+          "sha256": "845bc295c6fe47be05e19e6670cb8fea20ac68c7233f9776e1cbe3b99a01a684",
+          "bytes": 22325208,
+          "fetchedAt": "2026-12-19T18:20:47.319Z",
+          "projects": 0,
+          "reference": true
+        },
+        {
+          "title": "2_事務事業評価シート(議会費)p.59-63(PDF形式、3.71MB)",
+          "sourceUrl": "https://www.city.kaizu.lg.jp/shisei/cmsfiles/contents/0000004/4807/R8_2_gikai_p.59-63.pdf",
+          "sha256": "e7197f770517241d897ac45afde5d301016caf8d48f8d6018854085bcff9b9a7",
+          "bytes": 3890983,
+          "fetchedAt": "2026-12-19T18:20:59.230Z",
+          "projects": 3
+        },
+        {
+          "title": "3-1_事務事業評価シート(総務費)p.64-97(PDF形式、36.56MB)",
+          "sourceUrl": "https://www.city.kaizu.lg.jp/shisei/cmsfiles/contents/0000004/4807/R8_3-1_somu_p.64-97_0916.pdf",
+          "sha256": "6e874692e6c5b6a1eb4380df0708caf5d778e116d601de71c20962e891cb05af",
+          "bytes": 38335149,
+          "fetchedAt": "2026-12-19T18:22:27.898Z",
+          "projects": 30
+        },
+        {
+          "title": "3-2_事務事業評価シート(総務費)p.98-133(PDF形式、39.83MB)",
+          "sourceUrl": "https://www.city.kaizu.lg.jp/shisei/cmsfiles/contents/0000004/4807/R8_3-2_somu_p.98-133_0916.pdf",
+          "sha256": "05620d56dc16614a47d9bf06fafc28835730f36c1631bfa2bb3ed07978701f7d",
+          "bytes": 41769433,
+          "fetchedAt": "2026-12-19T18:24:04.144Z",
+          "projects": 35
+        },
+        {
+          "title": "4-1_事務事業評価シート(民生費)p.134-158(PDF形式、27.36MB)",
+          "sourceUrl": "https://www.city.kaizu.lg.jp/shisei/cmsfiles/contents/0000004/4807/R8_4-1_minsei_p.134-158.pdf",
+          "sha256": "b1bb3f2d2938f149ff3897dccaec10c5f1f1a35b070f19d30ab2559b244692af",
+          "bytes": 28684647,
+          "fetchedAt": "2026-12-19T18:25:12.471Z",
+          "projects": 24
+        },
+        {
+          "title": "4-2_事務事業評価シート(民生費)p.159-182(PDF形式、26.89MB)",
+          "sourceUrl": "https://www.city.kaizu.lg.jp/shisei/cmsfiles/contents/0000004/4807/R8_4-2_minsei_p.159-182.pdf",
+          "sha256": "b47e8cf1e4e89de42d226d20321ac306c40e45f7f52f727ef4abe50ec5eeef5f",
+          "bytes": 28198262,
+          "fetchedAt": "2026-12-19T18:26:21.805Z",
+          "projects": 24
+        },
+        {
+          "title": "5_事務事業評価シート(衛生費、労働費)p.183-213(PDF形式、31.87MB)",
+          "sourceUrl": "https://www.city.kaizu.lg.jp/shisei/cmsfiles/contents/0000004/4807/R8_5_eisei.roudou_p.183-213.pdf",
+          "sha256": "e099e7d43289033d9007c49842d33debf22518ef14400b1a0d96a043dd89e91c",
+          "bytes": 33417152,
+          "fetchedAt": "2026-12-19T18:27:39.557Z",
+          "projects": 27
+        },
+        {
+          "title": "6_事務事業評価シート(農林水産費、商工費)p.214-248(PDF形式、40.55MB)",
+          "sourceUrl": "https://www.city.kaizu.lg.jp/shisei/cmsfiles/contents/0000004/4807/R8_6_nousui.syoko_p.214-248.pdf",
+          "sha256": "e06d02b7263784bc57b4ef6e4df0d4802b9cdf4f1ed51252ed3a4cdac1b74a90",
+          "bytes": 42515540,
+          "fetchedAt": "2026-12-19T18:29:10.380Z",
+          "projects": 34
+        },
+        {
+          "title": "7_事務事業評価シート(土木費、消防費)p.249-283(PDF形式、37.90MB)",
+          "sourceUrl": "https://www.city.kaizu.lg.jp/shisei/cmsfiles/contents/0000004/4807/R8_7_doboku.shobo_p.249-283.pdf",
+          "sha256": "cf8cecd8f5ab1eeb16f3d17fdf4ed8c8748e95a0bbcf46fdf6c2abceee3623e5",
+          "bytes": 39737626,
+          "fetchedAt": "2026-12-19T18:30:41.215Z",
+          "projects": 33
+        },
+        {
+          "title": "8-1_事務事業評価シート(教育費)p.284-306(PDF形式、24.94MB)",
+          "sourceUrl": "https://www.city.kaizu.lg.jp/shisei/cmsfiles/contents/0000004/4807/R8_8-1_kyoiku_p.284-306.pdf",
+          "sha256": "84ed0778ad822e2e378555ea4325d2b8762acb743f58759180102273d9e5002b",
+          "bytes": 26156564,
+          "fetchedAt": "2026-12-19T18:31:41.526Z",
+          "projects": 22
+        },
+        {
+          "title": "8-2_事務事業評価シート(教育費)p.307-331(PDF形式、27.97MB)",
+          "sourceUrl": "https://www.city.kaizu.lg.jp/shisei/cmsfiles/contents/0000004/4807/R8_8-2_kyoiku_p.307-331.pdf",
+          "sha256": "fd9d0ab205b1ab72d5eb609698df4295730b1172cd74e90b852af57cc547d9e9",
+          "bytes": 29332184,
+          "fetchedAt": "2026-12-19T18:32:51.038Z",
+          "projects": 24
+        },
+        {
+          "title": "9_事務事業評価シート(クレール平田運営特別会計~国民健康保険特別会計)p.331-357(PDF形式、25.30MB)",
+          "sourceUrl": "https://www.city.kaizu.lg.jp/shisei/cmsfiles/contents/0000004/4807/R8_9_kureru-kokuho_p.331-357.pdf",
+          "sha256": "59e6dd8b42883b41fd8e8710177c7d267a64d78bf2217b37e1d90c0f67cbc5ee",
+          "bytes": 26530290,
+          "fetchedAt": "2026-12-19T18:33:53.417Z",
+          "projects": 24
+        },
+        {
+          "title": "10_事務事業評価シート(介護保険特別会計~下水道事業会計)p.358-405(PDF形式、43.21MB)",
+          "sourceUrl": "https://www.city.kaizu.lg.jp/shisei/cmsfiles/contents/0000004/4807/R8_10_kaigo-gesuido_p.358-405.pdf",
+          "sha256": "6fe0944e3af1db037868a0ee26e7732cb17c8835b0bdad5240e94a7ff2f96cff",
+          "bytes": 45309256,
+          "fetchedAt": "2026-12-19T18:38:21.264Z",
+          "projects": 40
+        }
+      ],
+      "expected": {
+        "sheets": 320,
+        "actual": {
+          "count": 320,
+          "zero": 2,
+          "yen": 21245233000
+        },
+        "budget": {
+          "count": 0,
+          "zero": 0,
+          "yen": 0
+        },
+        "fullCost": {
+          "count": 0,
+          "zero": 0,
+          "yen": 0
+        }
+      },
+      "datasetSha256": "8100c45d1bc82811f8f2ad5db1fe5c097ebefbc79e3da77eeae817f27d7d21b4",
+      "rowsSha256": "0d6259730834afee74acc63e2b071435baee9c1122eeff9ffe2bb97a70e84b45"
+    },
+    {
+      "code": "27219",
+      "name": "和泉市",
+      "sourcePageUrl": "https://www.city.osaka-izumi.lg.jp/kakukano/kyouikubu/soumuka/kyoiku_tenken_hyouka.html",
+      "evaluationYear": 2026,
+      "scope": "令和8年度第3回教育委員会評価委員会資料。令和7年度事業の点検・評価報告書の決算額、機構改革後の担当課。",
+      "note": "評価委員会資料の記載額。百万円単位のため端数は分かりません。",
+      "documents": [
+        {
+          "title": "令和8年第3回評価委員会資料(PDFファイル:2.8MB)",
+          "sourceUrl": "https://www.city.osaka-izumi.lg.jp/material/files/group/74/R8dai3kaisiryou.pdf",
+          "sha256": "1d5002322c96787798f9ee446186daaf39b8ee60f59c340d87e61bb45171143a",
+          "bytes": 2892629,
+          "fetchedAt": "2026-12-19T18:19:40.837Z",
+          "projects": 26
+        }
+      ],
+      "expected": {
+        "sheets": 26,
+        "actual": {
+          "count": 26,
+          "zero": 0,
+          "yen": 16176000000
+        },
+        "budget": {
+          "count": 0,
+          "zero": 0,
+          "yen": 0
+        },
+        "fullCost": {
+          "count": 0,
+          "zero": 0,
+          "yen": 0
+        }
+      },
+      "datasetSha256": "90805b913e6d3d1cf8e91b969455a4577e1143f5a2a4d7ec4a328f92fbb54733",
+      "rowsSha256": "c42ae9f1dc562b804e88b7f34854aaaa7c5f59115417d6641c624fc932d6d68f"
+    },
+    {
+      "code": "28203",
+      "name": "明石市",
+      "sourcePageUrl": "https://www.city.akashi.lg.jp/zaimu/kenzenka_shitsu/shise/kaikaku/jimujigyo/r8kekka.html",
+      "evaluationYear": 2026,
+      "scope": "令和8年度事務事業総点検。令和7年度決算の事業費・令和8年度当初予算・目的・点検結果。廃止・終了分を含む。",
+      "note": "人件費を別掲する場合は事業費欄を使用。",
+      "documents": [
+        {
+          "title": "事務事業一覧表(PDF:407KB)",
+          "sourceUrl": "https://www.city.akashi.lg.jp/documents/40390/20260902112946.pdf",
+          "sha256": "08785f52078177579778806688add4333474f1af494d0245ea9af09ce3a665c5",
+          "bytes": 420350,
+          "fetchedAt": "2026-12-19T18:19:43.192Z",
+          "projects": 0,
+          "reference": true
+        },
+        {
+          "title": "政策局(PDF:2,044KB)",
+          "sourceUrl": "https://www.city.akashi.lg.jp/documents/40390/01r8seisaku.pdf",
+          "sha256": "2e3a28521773a854280f318d6412e800277d7ff29f4f73053ffb965328ad7e0e",
+          "bytes": 2096916,
+          "fetchedAt": "2026-12-19T18:19:45.302Z",
+          "projects": 35
+        },
+        {
+          "title": "総務局(PDF:3,039KB)",
+          "sourceUrl": "https://www.city.akashi.lg.jp/documents/40390/02r8soumu.pdf",
+          "sha256": "89755bcf737bb69c3d0fb01fa4fd6232269657b0c1861b94db57da50d3d3fe62",
+          "bytes": 3115328,
+          "fetchedAt": "2026-12-19T18:19:47.129Z",
+          "projects": 67
+        },
+        {
+          "title": "市民生活局(PDF:3,561KB)",
+          "sourceUrl": "https://www.city.akashi.lg.jp/documents/40390/03r8siminseikatu.pdf",
+          "sha256": "7dc3d70dbecb3ab262100e3ee7e8799a277f916d288b717fc741723a26bebd0c",
+          "bytes": 3649510,
+          "fetchedAt": "2026-12-19T18:19:48.985Z",
+          "projects": 88
+        },
+        {
+          "title": "環境産業局(PDF:2,873KB)",
+          "sourceUrl": "https://www.city.akashi.lg.jp/documents/40390/04r8kankyosangyo.pdf",
+          "sha256": "340b4ac7b6e0b6ae5261f0bfeb74b836941b8c53c7bfab11c62ec8882eaa4443",
+          "bytes": 2945003,
+          "fetchedAt": "2026-12-19T18:19:50.696Z",
+          "projects": 55
+        },
+        {
+          "title": "福祉局(PDF:5,784KB)",
+          "sourceUrl": "https://www.city.akashi.lg.jp/documents/40390/05r8fukushi.pdf",
+          "sha256": "3096de5778a6c610189520d4de839454be04603df4b9a255aad1bfa881b01968",
+          "bytes": 5926478,
+          "fetchedAt": "2026-12-19T18:19:52.585Z",
+          "projects": 222
+        },
+        {
+          "title": "こども局(PDF:2,481KB)",
+          "sourceUrl": "https://www.city.akashi.lg.jp/documents/40390/06r8kodomo.pdf",
+          "sha256": "e314a45f4e79d2689d7ec4b7579a75d2c87246f18258a2e221f2848e833b188d",
+          "bytes": 2544084,
+          "fetchedAt": "2026-12-19T18:19:54.607Z",
+          "projects": 68
+        },
+        {
+          "title": "都市局(PDF:2,834KB)",
+          "sourceUrl": "https://www.city.akashi.lg.jp/documents/40390/07r8toshi.pdf",
+          "sha256": "fd2dd4ea806c0801e2499e6c7341ac270223b8d6342f4daa62be40d7a25427ef",
+          "bytes": 2905176,
+          "fetchedAt": "2026-12-19T18:19:56.328Z",
+          "projects": 67
+        },
+        {
+          "title": "会計室(PDF:237KB)",
+          "sourceUrl": "https://www.city.akashi.lg.jp/documents/40390/08r8kaikei.pdf",
+          "sha256": "5ed9bc51af8118efa952db327c8f8469d4de8fd3b4af02708771c497246e6ec2",
+          "bytes": 246376,
+          "fetchedAt": "2026-12-19T18:19:58.185Z",
+          "projects": 1
+        },
+        {
+          "title": "上下水道局(PDF:1,110KB)",
+          "sourceUrl": "https://www.city.akashi.lg.jp/documents/40390/09r8jougesuido.pdf",
+          "sha256": "1ecd45653d0844081b4618b2308488825a845b0aeba0249f9aeb586876eae23b",
+          "bytes": 1140309,
+          "fetchedAt": "2026-12-19T18:19:59.974Z",
+          "projects": 44
+        },
+        {
+          "title": "教育委員会事務局(PDF:2,933KB)",
+          "sourceUrl": "https://www.city.akashi.lg.jp/documents/40390/10r8kyoiku.pdf",
+          "sha256": "aa65972974ef2a28b862bbefa0ac8fd27626116f05a9739ce19327303ff2ea99",
+          "bytes": 3007379,
+          "fetchedAt": "2026-12-19T18:20:01.752Z",
+          "projects": 79
+        },
+        {
+          "title": "議会局(PDF:479KB)",
+          "sourceUrl": "https://www.city.akashi.lg.jp/documents/40390/11r8gikai.pdf",
+          "sha256": "cc6e293646f2bc89c1b2c0627759d04b946fbe487f2138ccd19cf73afabae84c",
+          "bytes": 494022,
+          "fetchedAt": "2026-12-19T18:20:03.564Z",
+          "projects": 3
+        },
+        {
+          "title": "監査事務局(PDF:255KB)",
+          "sourceUrl": "https://www.city.akashi.lg.jp/documents/40390/12r8kansa.pdf",
+          "sha256": "ca00a73c52765877d1f5f84c8470e52792065521a97c9f80f6f5444b68f37e9f",
+          "bytes": 265034,
+          "fetchedAt": "2026-12-19T18:20:05.274Z",
+          "projects": 1
+        },
+        {
+          "title": "選挙管理委員会事務局(PDF:756KB)",
+          "sourceUrl": "https://www.city.akashi.lg.jp/documents/40390/13r8senkyokanri.pdf",
+          "sha256": "ae3b4f17c37ccbfbc4248c20dec27e3e80aa05fe5e520a7039b19ae062d7707f",
+          "bytes": 778226,
+          "fetchedAt": "2026-12-19T18:20:06.996Z",
+          "projects": 6
+        },
+        {
+          "title": "公平委員会事務局(PDF:231KB)",
+          "sourceUrl": "https://www.city.akashi.lg.jp/documents/40390/14r8kouhei.pdf",
+          "sha256": "041c5a1acd94304797abfaa71f19736d65f278394b1e545766dd155c672e116f",
+          "bytes": 240925,
+          "fetchedAt": "2026-12-19T18:20:08.711Z",
+          "projects": 1
+        },
+        {
+          "title": "農業委員会事務局(PDF:239KB)",
+          "sourceUrl": "https://www.city.akashi.lg.jp/documents/40390/15r8nogyoiin.pdf",
+          "sha256": "3d42b9d8289c60f72da09e5e0fd71d340e7a12b1bbcba1a614833f3897b7efd6",
+          "bytes": 249136,
+          "fetchedAt": "2026-12-19T18:20:10.567Z",
+          "projects": 1
+        },
+        {
+          "title": "消防局(PDF:2,068KB)",
+          "sourceUrl": "https://www.city.akashi.lg.jp/documents/40390/16r8syobou.pdf",
+          "sha256": "1c6c4a1322925417eb161ba3b30050ad905642f68c3bed423e39c29eba95ecf5",
+          "bytes": 2121494,
+          "fetchedAt": "2026-12-19T18:20:12.329Z",
+          "projects": 19
+        }
+      ],
+      "expected": {
+        "sheets": 757,
+        "actual": {
+          "count": 757,
+          "zero": 42,
+          "yen": 193545049000
+        },
+        "budget": {
+          "count": 738,
+          "zero": 1,
+          "yen": 222881515000
+        },
+        "fullCost": {
+          "count": 0,
+          "zero": 0,
+          "yen": 0
+        }
+      },
+      "datasetSha256": "839ec502e8e1a14a11952b20ead8b8d9aefabf3f39648115878e01d54cd99551",
+      "rowsSha256": "47a882e2e0c2559594ede3aa56839a43dfe8710fe74e34bd846bd9a2fd9ecb56"
+    },
+    {
+      "code": "34212",
+      "name": "東広島市",
+      "sourcePageUrl": "https://www.city.higashihiroshima.lg.jp/soshiki/somu/5/3/46289.html",
+      "evaluationYear": null,
+      "scope": "令和7年度目的別事業群説明書（決算）。5つの柱の「戦略を構成する事務事業」212件を各概要シートと照合。",
+      "note": "令和7年度決算額は繰越を含みます。",
+      "documents": [
+        {
+          "title": "1.仕事づくり(PDFファイル:8.3MB)",
+          "sourceUrl": "https://www.city.higashihiroshima.lg.jp/material/files/group/2/R7shigotodukuri.pdf",
+          "sha256": "11da3160d5ce2cae33df980376fee30d2325f6233bc0126fa9c9de6cdca82636",
+          "bytes": 8600812,
+          "fetchedAt": "2026-12-19T18:23:47.399Z",
+          "projects": 31
+        },
+        {
+          "title": "2.暮らしづくり(PDFファイル:11.7MB)",
+          "sourceUrl": "https://www.city.higashihiroshima.lg.jp/material/files/group/2/R7kurashidukuri.pdf",
+          "sha256": "0b8797217a2c3c2354e6e95258be54bcb79b75c9d41c23b27c2c2ad75a3ac338",
+          "bytes": 12198046,
+          "fetchedAt": "2026-12-19T18:23:54.734Z",
+          "projects": 39
+        },
+        {
+          "title": "3.人づくり(PDFファイル:11.3MB)",
+          "sourceUrl": "https://www.city.higashihiroshima.lg.jp/material/files/group/2/R7hitodukuri.pdf",
+          "sha256": "076918c49f488252fe7fb2a1752e31440056f7f0c605b08651d9b110f52990df",
+          "bytes": 11775459,
+          "fetchedAt": "2026-12-19T18:24:01.221Z",
+          "projects": 49
+        },
+        {
+          "title": "4.活力づくり(PDFファイル:9.3MB)",
+          "sourceUrl": "https://www.city.higashihiroshima.lg.jp/material/files/group/2/R7katsuryokudukuri.pdf",
+          "sha256": "1d5af79ce52cdc3dc016d4aa91e023adde92b95829be7a45c3d920e59690b5e1",
+          "bytes": 9726272,
+          "fetchedAt": "2026-12-19T18:24:08.732Z",
+          "projects": 22
+        },
+        {
+          "title": "5.安心づくり(PDFファイル:16.5MB)",
+          "sourceUrl": "https://www.city.higashihiroshima.lg.jp/material/files/group/2/R7anshindukuri.pdf",
+          "sha256": "9842436ad2cdc391290636ee8bc78ec2c8fb16dc5cc2ee473295736ed6796952",
+          "bytes": 17251038,
+          "fetchedAt": "2026-12-19T18:24:11.477Z",
+          "projects": 71
+        }
+      ],
+      "expected": {
+        "sheets": 212,
+        "actual": {
+          "count": 212,
+          "zero": 0,
+          "yen": 46681057000
+        },
+        "budget": {
+          "count": 0,
+          "zero": 0,
+          "yen": 0
+        },
+        "fullCost": {
+          "count": 0,
+          "zero": 0,
+          "yen": 0
+        }
+      },
+      "datasetSha256": "e94cd85da626efe533005bd2b8b6aabe7a1beb5ee5a411418a2daf3577cd39b0",
+      "rowsSha256": "49e4633d1c914d0486c290056a632de889af3832e52303389edf032c00128cec"
+    },
+    {
+      "code": "35206",
+      "name": "防府市",
+      "sourcePageUrl": "https://www.city.hofu.yamaguchi.jp/soshiki/3/hofu-city-gyouseihyouka.html",
+      "evaluationYear": null,
+      "scope": "令和7年度事務事業評価一覧。令和7年度事業費（決算額）、令和8年度事業費（予算額）、今後の方向性。",
+      "note": "",
+      "documents": [
+        {
+          "title": "事務事業評価一覧[PDFファイル/2.16MB]",
+          "sourceUrl": "https://www.city.hofu.yamaguchi.jp/uploaded/attachment/149776.pdf",
+          "sha256": "fd33e275bf55db205c141a8a8cbc2549c7df58721d5ec8a46256051f12d62610",
+          "bytes": 2260047,
+          "fetchedAt": "2026-12-19T18:19:39.299Z",
+          "projects": 575
+        }
+      ],
+      "expected": {
+        "sheets": 575,
+        "actual": {
+          "count": 542,
+          "zero": 0,
+          "yen": 104885913000
+        },
+        "budget": {
+          "count": 575,
+          "zero": 0,
+          "yen": 116248659000
+        },
+        "fullCost": {
+          "count": 0,
+          "zero": 0,
+          "yen": 0
+        }
+      },
+      "datasetSha256": "226d3a0a0841334d14a61299623135e2721f7bd6f221613255c01bf3895efbc9",
+      "rowsSha256": "826e6b2935add975d86b182a0080b3a3830b999f57f30bf9fde1553472b5c361"
+    },
+    {
+      "code": "36388",
+      "name": "海陽町",
+      "sourcePageUrl": "https://www.town.kaiyo.lg.jp/docs/2026091600019/",
+      "evaluationYear": 2026,
+      "scope": "令和8年度（令和7年度決算）教育委員会事務事業評価シート。事業費、一次評価、今後の方向性。",
+      "note": "教育委員会の対象事業のみ。",
+      "documents": [
+        {
+          "title": "令和7年度教育委員会事務事業点検・評価報告書[PDF:4.94MB]",
+          "sourceUrl": "https://www.town.kaiyo.lg.jp/docs/2026091600019/file_contents/r7jimujigyou.pdf",
+          "sha256": "9762adb3f72a4dd9b0955a7417a280a9876f73df016445915fa0f6fbd6a76d54",
+          "bytes": 5182048,
+          "fetchedAt": "2026-12-19T18:20:18.118Z",
+          "projects": 67
+        }
+      ],
+      "expected": {
+        "sheets": 67,
+        "actual": {
+          "count": 65,
+          "zero": 18,
+          "yen": 644572000
+        },
+        "budget": {
+          "count": 0,
+          "zero": 0,
+          "yen": 0
+        },
+        "fullCost": {
+          "count": 0,
+          "zero": 0,
+          "yen": 0
+        }
+      },
+      "datasetSha256": "2a8be0c5262537656c6bc210310d980966baae833c28a310825cf3b5b4f88ac2",
+      "rowsSha256": "e1addb4157914baf58c443da56e32a7d75c94e2cc83d3cab0a2e719d431e0683"
+    },
+    {
+      "code": "37206",
+      "name": "さぬき市",
+      "sourcePageUrl": "https://www.city.sanuki.lg.jp/soshiki/seisaku/gyomu/9/5/1/404.html",
+      "evaluationYear": null,
+      "scope": "第2次総合計画後期基本計画実施計画・事務事業評価調書（令和7年度）。6分冊のR7決算・R8当初予算・実績・方向性。",
+      "note": "複数の評価票に共通して掲載された同じ事業の経費は1回のみ集計。",
+      "documents": [
+        {
+          "title": "総務部(第2次さぬき市総合計画後期基本計画実施計画/事務事業評価調書(令和7年度))(PDFファイル:1.6MB)",
+          "sourceUrl": "https://www.city.sanuki.lg.jp/material/files/group/7/01_R7_soumu.pdf",
+          "sha256": "40ceebd9543b15d166c4876c21db21ac80d892c7233f7e2f6fe72e54459122c5",
+          "bytes": 1673099,
+          "fetchedAt": "2026-12-19T18:19:42.267Z",
+          "projects": 50
+        },
+        {
+          "title": "市民部(第2次さぬき市総合計画後期基本計画実施計画/事務事業評価調書(令和7年度))(PDFファイル:1.2MB)",
+          "sourceUrl": "https://www.city.sanuki.lg.jp/material/files/group/7/02_R7_simin.pdf",
+          "sha256": "31f4ddee0a9d11d1c340ca53485771b0300031fd220b4fc6b880716344d28720",
+          "bytes": 1205133,
+          "fetchedAt": "2026-12-19T18:37:13.785Z",
+          "projects": 32
+        },
+        {
+          "title": "健康福祉部(第2次さぬき市総合計画後期基本計画実施計画/事務事業評価調書(令和7年度))(PDFファイル:3.5MB)",
+          "sourceUrl": "https://www.city.sanuki.lg.jp/material/files/group/7/03_R7_kenkouhukusi.pdf",
+          "sha256": "ed7f3de8510fc1b87977e6adf4be17d74813ef08e79019f1705d501d321c7696",
+          "bytes": 3653860,
+          "fetchedAt": "2026-12-19T18:37:17.293Z",
+          "projects": 95
+        },
+        {
+          "title": "建設経済部(第2次さぬき市総合計画後期基本計画実施計画/事務事業評価調書(令和7年度))(PDFファイル:2.5MB)",
+          "sourceUrl": "https://www.city.sanuki.lg.jp/material/files/group/7/04_R7_kensetukeizai.pdf",
+          "sha256": "f5a00e33036b13a1261b29583feb3194284f3ef01e5c8fad767fcabd675acebc",
+          "bytes": 2573032,
+          "fetchedAt": "2026-12-19T18:37:19.774Z",
+          "projects": 70
+        },
+        {
+          "title": "教育委員会事務局(第2次さぬき市総合計画後期基本計画実施計画/事務事業評価調書(令和7年度))(PDFファイル:2.8MB)",
+          "sourceUrl": "https://www.city.sanuki.lg.jp/material/files/group/7/05_R7_kyouikuiinkai.pdf",
+          "sha256": "c413644d5fbdffb8bf3ef9a49e5487e81aec6c142073bb195f621f4112c18d8f",
+          "bytes": 2870592,
+          "fetchedAt": "2026-12-19T18:37:22.796Z",
+          "projects": 71
+        },
+        {
+          "title": "市民病院・津田診療所(第2次さぬき市総合計画後期基本計画実施計画/事務事業評価調書(令和7年度))(PDFファイル:192.5KB)",
+          "sourceUrl": "https://www.city.sanuki.lg.jp/material/files/group/7/06_R7_siminbyouin.pdf",
+          "sha256": "6336ccfe5f61227fa4d6b8ab8abb4a1f427ad1b76cbb5b1264da584a13d95926",
+          "bytes": 197114,
+          "fetchedAt": "2026-12-19T18:37:24.607Z",
+          "projects": 5
+        }
+      ],
+      "expected": {
+        "sheets": 323,
+        "actual": {
+          "count": 304,
+          "zero": 20,
+          "yen": 36972415000
+        },
+        "budget": {
+          "count": 302,
+          "zero": 15,
+          "yen": 40819297000
+        },
+        "fullCost": {
+          "count": 0,
+          "zero": 0,
+          "yen": 0
+        }
+      },
+      "datasetSha256": "cd6c472b3c632000116d97c3afce8e71c83928cd6c8161d821313b4ffde33e0a",
+      "rowsSha256": "ffdc9489cb8af1338108c493325e9ff2f3329f0e35665099b36828a49a5761d4"
+    },
+    {
+      "code": "42212",
+      "name": "西海市",
+      "sourcePageUrl": "https://www.city.saikai.nagasaki.jp/soshiki/kyoiku_somu/2/1/6/1688.html",
+      "evaluationYear": 2026,
+      "scope": "教育委員会の令和7年度事業分自己点検・評価報告書。主要事業の成果指標別の評価票を収録。",
+      "note": "教育委員会の成果指標ごとの掲載額。活動と経費が重なると判断した行は1回だけ集計。",
+      "documents": [
+        {
+          "title": "令和7年度西海市教育委員会自己点検・評価報告書(PDFファイル:6.0MB)",
+          "sourceUrl": "https://www.city.saikai.nagasaki.jp/material/files/group/29/self-assessmentreport_2025.pdf",
+          "sha256": "2ea231c1f4b6c039f16c58e9f4e39cf851e96f0bcd2573e7f5533fd66668f74a",
+          "bytes": 6231160,
+          "fetchedAt": "2026-12-19T18:18:26.617Z",
+          "projects": 98
+        }
+      ],
+      "expected": {
+        "sheets": 98,
+        "actual": {
+          "count": 39,
+          "zero": 0,
+          "yen": 810036000
+        },
+        "budget": {
+          "count": 0,
+          "zero": 0,
+          "yen": 0
+        },
+        "fullCost": {
+          "count": 0,
+          "zero": 0,
+          "yen": 0
+        }
+      },
+      "datasetSha256": "f61c7fe65513c00feca3c4e6cc354229a02aac69ebcb66318eac736b202e9a87",
+      "rowsSha256": "28f45a5ebc130e44587b664361a50931c6e2506f74621d0d5596beb4c8726c58"
+    },
+    {
+      "code": "47207",
+      "name": "石垣市",
+      "sourcePageUrl": "https://www.city.ishigaki.okinawa.jp/kurashi_gyosei/shisei/hyoka/4928.html",
+      "evaluationYear": 2026,
+      "scope": "令和8年度行政評価シート（令和7年度実施事業）。事業名・所管課・事業費・目的・内容。",
+      "note": "令和9年度の予算予定額は含めていません。",
+      "documents": [
+        {
+          "title": "令和8年度行政評価シート(令和7年度実施事業)(PDFファイル:1.3MB)",
+          "sourceUrl": "https://www.city.ishigaki.okinawa.jp/material/files/group/9/R8gyouseihyouka.pdf",
+          "sha256": "48539402fbbad69bc2643d5ea680a5f37a3d798777856224956bde42ba29d95b",
+          "bytes": 1291454,
+          "fetchedAt": "2026-12-19T18:18:20.128Z",
+          "projects": 40
+        }
+      ],
+      "expected": {
+        "sheets": 40,
+        "actual": {
+          "count": 39,
+          "zero": 0,
+          "yen": 663906000
+        },
+        "budget": {
+          "count": 40,
+          "zero": 1,
+          "yen": 957166000
+        },
+        "fullCost": {
+          "count": 0,
+          "zero": 0,
+          "yen": 0
+        }
+      },
+      "datasetSha256": "3e9ef6eb5ef87f9e391af5b59d3ec02d5e697241255756ae2a26d780e48334f5",
+      "rowsSha256": "1169bb451606cb17be4db875fcdb1521dd8f3480ef2e58ec8709f5412c4a3cda"
+    }
+  ]
+}

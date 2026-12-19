@@ -1,6 +1,7 @@
 'use client';
 
 import { projectDepartment } from '@/lib/projectAmountIndex';
+import { projectAccountLabel } from '@/lib/projectAccounts';
 import { needsAmountReview } from '@/lib/projectReview';
 import { memo, useState } from 'react';
 import {
@@ -150,7 +151,8 @@ export const ProjectCard = memo(function ProjectCard({ project, defaultOpen = fa
         <p className="evaluation-eyebrow">{project.municipalityName} <span>自治体コード {project.municipalityCode}</span></p>
         {project.extractionStatus === 'partial' && <span className="evaluation-badge evaluation-badge-partial">一部抽出</span>}
       </div>
-      <h3>{project.projectName}</h3>
+      <h3>{project.projectName}{project.amountDetail && `（${project.amountDetail}）`}</h3>
+      {project.amounts.some(a => a.includedInProjectId) && <p className="cost-brief">別の事業に含まれる内訳です。両方が該当するときは全体の額だけを合計します。</p>}
       {project.accountSummary && <p className="cost-brief">会計全体をまとめた総括票です。個別事業との重複を避けるため、事業費の合計には含めていません。</p>}
       {project.amounts.filter(review).map((a, i) => <p key={i} className="cost-review">
         {a.fiscalYear}年度決算は要確認です。原資料の「{a.rawValue} {a.rawUnit}」を円換算すると歳出総額を超えるため、集計に含めていません。
@@ -163,9 +165,12 @@ export const ProjectCard = memo(function ProjectCard({ project, defaultOpen = fa
           <span><strong>評価年度（資料表記）</strong> {formatEvaluationYear(project.evaluationYear)}</span>
           <span><strong>評価対象年度</strong> {formatEvaluationYear(project.evaluatedFiscalYear)}</span>
         </>}
-        {!project.initialBudget && <span><strong>会計</strong> {project.account
-          ? <SourceLink url={evaluationDocumentUrl({ ...project.account, format: 'pdf' })}>{project.account.label}（根拠 {project.account.page}ページ）</SourceLink>
-          : '未確認'}</span>}
+        {!project.initialBudget && <span>
+          <strong>会計</strong> {projectAccountLabel(project) ?? '未確認'}
+          {project.account && <> <span style={{ whiteSpace: 'nowrap' }}>
+            <SourceLink url={evaluationDocumentUrl({ ...project.account, format: 'pdf' })}>根拠 {project.account.page}ページ</SourceLink>
+          </span></>}
+        </span>}
         <span><strong>担当</strong> {projectDepartment(project) || '記載なし・未取得'}</span>
         {project.projectCode !== null && <span><strong>事業番号</strong> {project.projectCode}</span>}
       </div>

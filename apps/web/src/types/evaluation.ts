@@ -16,6 +16,8 @@ export interface EvaluationEvidence {
 }
 
 export interface EvaluationAmount {
+  /** This amount is an explicitly identified component of another record's same-year amount. */
+  includedInProjectId?: string;
   kind: 'budget' | 'actual' | 'personnel' | 'fullCost';
   fiscalYear: number | null;
   amountYen: number | null;
@@ -47,6 +49,8 @@ export interface EvaluationRating {
 export type AccountKind = 'ordinary' | 'general' | 'special' | 'enterprise';
 
 export interface ProjectAccount {
+  /** A separate settlement may establish the account for actual expenditure in one year only. */
+  settlementYear?: number;
   kind: AccountKind;
   label: string;
   /** Location in the original sheet or a separately matched official account statement. */
@@ -55,6 +59,8 @@ export interface ProjectAccount {
 }
 
 export interface ProjectEvaluation {
+  /** Source distinction between independently costed lines sharing a name and department. */
+  amountDetail?: string;
   account?: ProjectAccount;
   /** Keep the source sheet accessible, exclude a whole-account summary from project-level sums. */
   accountSummary?: boolean;

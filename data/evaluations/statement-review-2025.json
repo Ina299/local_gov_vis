@@ -1,0 +1,602 @@
+{
+  "schemaVersion": 1,
+  "fiscalYear": 2025,
+  "documents": {
+    "statement": {
+      "sourceUrl": "https://www.city.chitose.lg.jp/_res/projects/default_project/_page_/001/007/019/r7_____.pdf",
+      "fetchedAt": "2026-12-19T16:47:51+00:00",
+      "sha256": "4a0d8e88937551f61c107945cadbd495cbc89d0ce0b71b25873d5b0bc62bcf04",
+      "bytes": 102221814
+    },
+    "audit": {
+      "sourceUrl": "https://www.city.chitose.lg.jp/_res/projects/default_project/_page_/001/005/391/r7kessan_kigyo.pdf",
+      "fetchedAt": "2026-12-19T18:41:48.188Z",
+      "sha256": "052122798cf7793b8f66558ca8cde71898e4253dc15733d266b101c2b82ed8c3",
+      "bytes": 1921094
+    }
+  },
+  "municipalities": {
+    "01224": [
+      {
+        "id": "01224:efcf299d04cf:04246065a63ced8ffcd2a100",
+        "sourceSha256": "efcf299d04cf2deeaef5ba264110fc3d7ac867d67bccfbd79ec6882fd413b34d",
+        "page": 12,
+        "projectName": "行政情報システム再構築事業費（健康管理）",
+        "actualYen": 14251000,
+        "document": "statement",
+        "at": 491,
+        "account": "一般会計",
+        "reason": "事業名と千円未満を切り上げた事業費が一致。",
+        "statementYen": 14250500
+      },
+      {
+        "id": "01224:efcf299d04cf:c635ca1fae9c949571e6c870",
+        "sourceSha256": "efcf299d04cf2deeaef5ba264110fc3d7ac867d67bccfbd79ec6882fd413b34d",
+        "page": 28,
+        "projectName": "介護保険社会福祉法人等利用者負担軽減措置事業費",
+        "actualYen": 2039000,
+        "document": "statement",
+        "at": 403,
+        "account": "一般会計",
+        "reason": "事業名と千円未満を切り上げた事業費が一致。",
+        "statementYen": 2039000
+      },
+      {
+        "id": "01224:efcf299d04cf:3b5ac6e10481cae78a4cfd75",
+        "sourceSha256": "efcf299d04cf2deeaef5ba264110fc3d7ac867d67bccfbd79ec6882fd413b34d",
+        "page": 44,
+        "projectName": "要保護児童地域ネットワーク協議会経費",
+        "actualYen": 319000,
+        "document": "statement",
+        "at": 413,
+        "account": "一般会計",
+        "reason": "事業名と千円未満を切り上げた事業費が一致。",
+        "statementYen": 318386
+      },
+      {
+        "id": "01224:efcf299d04cf:7f56a837161f5053768ab6da",
+        "sourceSha256": "efcf299d04cf2deeaef5ba264110fc3d7ac867d67bccfbd79ec6882fd413b34d",
+        "page": 151,
+        "projectName": "市指定文化財保存伝承活動補助事業費",
+        "actualYen": 100000,
+        "document": "statement",
+        "at": 473,
+        "account": "一般会計",
+        "reason": "事業名と千円未満を切り上げた事業費が一致。",
+        "statementYen": 100000
+      },
+      {
+        "id": "01224:efcf299d04cf:3b58d9cb590b544b8bcac59e",
+        "sourceSha256": "efcf299d04cf2deeaef5ba264110fc3d7ac867d67bccfbd79ec6882fd413b34d",
+        "page": 167,
+        "projectName": "農業振興基金償還費",
+        "actualYen": 9737000,
+        "document": "statement",
+        "at": 481,
+        "account": "一般会計",
+        "reason": "事業名と千円未満を切り上げた事業費が一致。",
+        "statementYen": 9737000
+      },
+      {
+        "id": "01224:efcf299d04cf:d8c6c0b9c6ac0dd329a65867",
+        "sourceSha256": "efcf299d04cf2deeaef5ba264110fc3d7ac867d67bccfbd79ec6882fd413b34d",
+        "page": 47,
+        "projectName": "重層的支援体制整備事業費（子育て支援センター運営事業費）",
+        "actualYen": 12298000,
+        "document": "statement",
+        "at": 425,
+        "account": "一般会計",
+        "reason": "施策14と子育て支援センター運営の内容を見開きで照合。評価票と決算説明書の金額には差があり、会計だけを確認。",
+        "statementYen": 12600693
+      },
+      {
+        "id": "01224:efcf299d04cf:1dbf775290ac2aadaa60dfdc",
+        "sourceSha256": "efcf299d04cf2deeaef5ba264110fc3d7ac867d67bccfbd79ec6882fd413b34d",
+        "page": 47,
+        "projectName": "学童クラブ事業費",
+        "actualYen": 247301000,
+        "document": "statement",
+        "at": 421,
+        "account": "一般会計",
+        "reason": "施策14と学童クラブの内容を見開きで照合。評価票と決算説明書の金額には差があり、会計だけを確認。",
+        "statementYen": 246672566
+      },
+      {
+        "id": "01224:efcf299d04cf:9135aea91f8be5ea8d85acde",
+        "sourceSha256": "efcf299d04cf2deeaef5ba264110fc3d7ac867d67bccfbd79ec6882fd413b34d",
+        "page": 47,
+        "projectName": "重層的支援体制整備事業日（子育てコンシェルジュ事業費）",
+        "actualYen": 872000,
+        "document": "statement",
+        "at": 425,
+        "account": "一般会計",
+        "reason": "施策14とちとせ子育てコンシェルジュの配置の内容を見開きで照合。評価票と決算説明書の金額には差があり、会計だけを確認。",
+        "statementYen": 892660,
+        "statementName": "重層的支援体制整備事業費（子育てコンシェルジュ事業費）"
+      },
+      {
+        "id": "01224:efcf299d04cf:bb0c9e3d9fe34873353de830",
+        "sourceSha256": "efcf299d04cf2deeaef5ba264110fc3d7ac867d67bccfbd79ec6882fd413b34d",
+        "page": 47,
+        "projectName": "重層的支援体制整備事業費（つどいの広場運営経費）",
+        "actualYen": 9541000,
+        "document": "statement",
+        "at": 415,
+        "account": "一般会計",
+        "reason": "施策14と市民協働事業のつどいの広場の内容を見開きで照合。評価票と決算説明書の金額には差があり、会計だけを確認。",
+        "statementYen": 9546823
+      },
+      {
+        "id": "01224:efcf299d04cf:6b3655994e6ece83cc974dc8",
+        "sourceSha256": "efcf299d04cf2deeaef5ba264110fc3d7ac867d67bccfbd79ec6882fd413b34d",
+        "page": 47,
+        "projectName": "子育て総合支援センター施設管理経費",
+        "actualYen": 15030000,
+        "document": "statement",
+        "at": 413,
+        "account": "一般会計",
+        "reason": "施策14と子育て総合支援センターと北新子育て支援センターの施設管理の内容を見開きで照合。評価票と決算説明書の金額には差があり、会計だけを確認。",
+        "statementYen": 16694449
+      },
+      {
+        "id": "01224:efcf299d04cf:ac35e10537ae2d0dd3aa035b",
+        "sourceSha256": "efcf299d04cf2deeaef5ba264110fc3d7ac867d67bccfbd79ec6882fd413b34d",
+        "page": 47,
+        "projectName": "へき地児童クラブ運営事業費",
+        "actualYen": 3904000,
+        "document": "statement",
+        "at": 423,
+        "account": "一般会計",
+        "reason": "施策14とへき地児童クラブ運営の内容を見開きで照合。評価票と決算説明書の金額には差があり、会計だけを確認。",
+        "statementYen": 3326342
+      },
+      {
+        "id": "01224:efcf299d04cf:fabba6e41a5645b0716f46e3",
+        "sourceSha256": "efcf299d04cf2deeaef5ba264110fc3d7ac867d67bccfbd79ec6882fd413b34d",
+        "page": 156,
+        "projectName": "国際交流事業費（アイヌ文化国際交流に関する経費分）",
+        "actualYen": 6553000,
+        "document": "statement",
+        "at": 393,
+        "account": "一般会計",
+        "reason": "国際交流事業費のうちアイヌ文化国際交流に関する経費分。決算説明書394ページの姉妹都市交流に「アイヌ国際文化交流事業」の記載。",
+        "statementYen": 16707486,
+        "includedIn": "01224:efcf299d04cf:bcdbad23c4c09d9c25e6e083"
+      },
+      {
+        "id": "01224:efcf299d04cf:b693e1946b30d6bbb57291ea",
+        "sourceSha256": "efcf299d04cf2deeaef5ba264110fc3d7ac867d67bccfbd79ec6882fd413b34d",
+        "page": 29,
+        "projectName": "介護保険訪問介護利用特別対策事業費",
+        "actualYen": 0,
+        "document": "statement",
+        "at": 403,
+        "account": "一般会計",
+        "reason": "一般会計の事業名が一致。事業費欄は空欄、評価票では0千円。"
+      },
+      {
+        "id": "01224:efcf299d04cf:70cbe9ea98bbafdeb5722f94",
+        "sourceSha256": "efcf299d04cf2deeaef5ba264110fc3d7ac867d67bccfbd79ec6882fd413b34d",
+        "page": 58,
+        "projectName": "千歳アイヌ協会支援事業費",
+        "actualYen": 0,
+        "document": "statement",
+        "at": 405,
+        "account": "一般会計",
+        "reason": "一般会計の事業名が一致。事業費欄は空欄、評価票では0千円。"
+      },
+      {
+        "id": "01224:efcf299d04cf:cd2bb007c1ae84e6c178109c",
+        "sourceSha256": "efcf299d04cf2deeaef5ba264110fc3d7ac867d67bccfbd79ec6882fd413b34d",
+        "page": 37,
+        "projectName": "障がい者医療的ケア支援事業費",
+        "actualYen": 0,
+        "document": "statement",
+        "at": 411,
+        "account": "一般会計",
+        "reason": "一般会計の事業名が一致。事業費欄は空欄、評価票では0千円。"
+      },
+      {
+        "id": "01224:efcf299d04cf:5f6733f14c8c9fa90a84bd50",
+        "sourceSha256": "efcf299d04cf2deeaef5ba264110fc3d7ac867d67bccfbd79ec6882fd413b34d",
+        "page": 40,
+        "projectName": "義務教育終了者機能訓練業務経費",
+        "actualYen": 0,
+        "document": "statement",
+        "at": 413,
+        "account": "一般会計",
+        "reason": "一般会計の事業名が一致。事業費欄は空欄、評価票では0千円。"
+      },
+      {
+        "id": "01224:efcf299d04cf:063a6a33f078c36a84fc3338",
+        "sourceSha256": "efcf299d04cf2deeaef5ba264110fc3d7ac867d67bccfbd79ec6882fd413b34d",
+        "page": 51,
+        "projectName": "休日保育事業費",
+        "actualYen": 0,
+        "document": "statement",
+        "at": 419,
+        "account": "一般会計",
+        "reason": "一般会計の事業名が一致。事業費欄は空欄、評価票では0千円。"
+      },
+      {
+        "id": "01224:efcf299d04cf:124a8dff6c5b48b2ce3ba4df",
+        "sourceSha256": "efcf299d04cf2deeaef5ba264110fc3d7ac867d67bccfbd79ec6882fd413b34d",
+        "page": 51,
+        "projectName": "私立認可外保育所補助事業費",
+        "actualYen": 0,
+        "document": "statement",
+        "at": 421,
+        "account": "一般会計",
+        "reason": "一般会計の事業名が一致。事業費欄は空欄、評価票では0千円。"
+      },
+      {
+        "id": "01224:efcf299d04cf:bff448ad05d452fa49fb552e",
+        "sourceSha256": "efcf299d04cf2deeaef5ba264110fc3d7ac867d67bccfbd79ec6882fd413b34d",
+        "page": 37,
+        "projectName": "小児慢性特定疾病児童等日常生活用具給付事業費",
+        "actualYen": 0,
+        "document": "statement",
+        "at": 429,
+        "account": "一般会計",
+        "reason": "一般会計の事業名が一致。事業費欄は空欄、評価票では0千円。"
+      },
+      {
+        "id": "01224:efcf299d04cf:9964a77b14b9398288b05d22",
+        "sourceSha256": "efcf299d04cf2deeaef5ba264110fc3d7ac867d67bccfbd79ec6882fd413b34d",
+        "page": 171,
+        "projectName": "経営継承・発展等支援事業費",
+        "actualYen": 0,
+        "document": "statement",
+        "at": 441,
+        "account": "一般会計",
+        "reason": "一般会計の事業名が一致。事業費欄は空欄、評価票では0千円。"
+      },
+      {
+        "id": "01224:efcf299d04cf:a4b615d11b814ccd4236ccfa",
+        "sourceSha256": "efcf299d04cf2deeaef5ba264110fc3d7ac867d67bccfbd79ec6882fd413b34d",
+        "page": 167,
+        "projectName": "種雄豚購入事業費",
+        "actualYen": 0,
+        "document": "statement",
+        "at": 443,
+        "account": "一般会計",
+        "reason": "一般会計の事業名が一致。事業費欄は空欄、評価票では0千円。"
+      },
+      {
+        "id": "01224:efcf299d04cf:2d37d1b44afbd69ab596157a",
+        "sourceSha256": "efcf299d04cf2deeaef5ba264110fc3d7ac867d67bccfbd79ec6882fd413b34d",
+        "page": 223,
+        "projectName": "中高層建築物指導業務経費",
+        "actualYen": 0,
+        "document": "statement",
+        "at": 455,
+        "account": "一般会計",
+        "reason": "一般会計の事業名が一致。事業費欄は空欄、評価票では0千円。"
+      },
+      {
+        "id": "01224:efcf299d04cf:0e0aef115e702e925b0ff341",
+        "sourceSha256": "efcf299d04cf2deeaef5ba264110fc3d7ac867d67bccfbd79ec6882fd413b34d",
+        "page": 151,
+        "projectName": "埋蔵文化財調査業務経費",
+        "actualYen": 0,
+        "document": "statement",
+        "at": 471,
+        "account": "一般会計",
+        "reason": "一般会計の事業名が一致。事業費欄は空欄、評価票では0千円。"
+      },
+      {
+        "id": "01224:efcf299d04cf:b71ea3873188d8d3f0b9b567",
+        "sourceSha256": "efcf299d04cf2deeaef5ba264110fc3d7ac867d67bccfbd79ec6882fd413b34d",
+        "page": 297,
+        "projectName": "予備費",
+        "actualYen": 0,
+        "document": "statement",
+        "at": 481,
+        "account": "一般会計",
+        "reason": "総務部財政課の予備費と一般会計の予備費を照合。"
+      },
+      {
+        "id": "01224:efcf299d04cf:8008aad3a428a6429cb3d466",
+        "sourceSha256": "efcf299d04cf2deeaef5ba264110fc3d7ac867d67bccfbd79ec6882fd413b34d",
+        "page": 37,
+        "projectName": "障害者住宅改修資金助成事業費",
+        "actualYen": 0,
+        "document": "statement",
+        "at": 489,
+        "account": "一般会計",
+        "reason": "一般会計の事業名が一致。事業費欄は空欄、評価票では0千円。"
+      },
+      {
+        "id": "01224:efcf299d04cf:e421ae3c3c8e9e2f9d706e4b",
+        "sourceSha256": "efcf299d04cf2deeaef5ba264110fc3d7ac867d67bccfbd79ec6882fd413b34d",
+        "page": 145,
+        "projectName": "移動図書館車更新事業費",
+        "actualYen": 0,
+        "document": "statement",
+        "at": 509,
+        "account": "一般会計",
+        "reason": "一般会計の事業名が一致。事業費欄は空欄、評価票では0千円。"
+      },
+      {
+        "id": "01224:efcf299d04cf:15611bfdb0cae28be2b45307",
+        "sourceSha256": "efcf299d04cf2deeaef5ba264110fc3d7ac867d67bccfbd79ec6882fd413b34d",
+        "page": 29,
+        "projectName": "一時借入金利子",
+        "actualYen": 0,
+        "document": "statement",
+        "at": 605,
+        "account": "介護保険特別会計",
+        "reason": "保健福祉部高齢者支援課介護保険係の評価票と介護保険の歳出科目「公債費の利子」を照合。支出済額は次ページに0円と記載。",
+        "statementYen": 0
+      },
+      {
+        "id": "01224:efcf299d04cf:24732e0063d2d1fb2a69d3b0",
+        "sourceSha256": "efcf299d04cf2deeaef5ba264110fc3d7ac867d67bccfbd79ec6882fd413b34d",
+        "page": 29,
+        "projectName": "予備費",
+        "actualYen": 0,
+        "document": "statement",
+        "at": 605,
+        "account": "介護保険特別会計",
+        "reason": "保健福祉部高齢者支援課介護保険係の評価票と介護保険の歳出科目「予備費」を照合。支出済額は次ページに0円と記載。",
+        "statementYen": 0
+      },
+      {
+        "id": "01224:efcf299d04cf:4163eb594abcf055a3c4742c",
+        "sourceSha256": "efcf299d04cf2deeaef5ba264110fc3d7ac867d67bccfbd79ec6882fd413b34d",
+        "page": 63,
+        "projectName": "移送費",
+        "actualYen": 0,
+        "document": "statement",
+        "at": 531,
+        "account": "国民健康保険特別会計",
+        "reason": "市民環境部国保医療課国保給付係の評価票と国民健康保険の歳出科目「移送費」を照合。支出済額は次ページに0円と記載。",
+        "statementYen": 0
+      },
+      {
+        "id": "01224:efcf299d04cf:62ce33571b9b4267007d62ab",
+        "sourceSha256": "efcf299d04cf2deeaef5ba264110fc3d7ac867d67bccfbd79ec6882fd413b34d",
+        "page": 63,
+        "projectName": "傷病手当金",
+        "actualYen": 0,
+        "document": "statement",
+        "at": 531,
+        "account": "国民健康保険特別会計",
+        "reason": "市民環境部国保医療課国保給付係の評価票と国民健康保険の歳出科目「傷病手当金」を照合。支出済額は次ページに0円と記載。",
+        "statementYen": 0
+      },
+      {
+        "id": "01224:efcf299d04cf:afec4be975c442f533a9476a",
+        "sourceSha256": "efcf299d04cf2deeaef5ba264110fc3d7ac867d67bccfbd79ec6882fd413b34d",
+        "page": 64,
+        "projectName": "一時借入金利子",
+        "actualYen": 0,
+        "document": "statement",
+        "at": 535,
+        "account": "国民健康保険特別会計",
+        "reason": "市民環境部国保医療課国保給付係の評価票と国民健康保険の歳出科目「公債費の利子」を照合。支出済額は次ページに0円と記載。",
+        "statementYen": 0
+      },
+      {
+        "id": "01224:efcf299d04cf:58c9107db6471241acd9cd7b",
+        "sourceSha256": "efcf299d04cf2deeaef5ba264110fc3d7ac867d67bccfbd79ec6882fd413b34d",
+        "page": 64,
+        "projectName": "予備費",
+        "actualYen": 0,
+        "document": "statement",
+        "at": 535,
+        "account": "国民健康保険特別会計",
+        "reason": "市民環境部国保医療課国保給付係の評価票と国民健康保険の歳出科目「予備費」を照合。支出済額は次ページに0円と記載。",
+        "statementYen": 0
+      },
+      {
+        "id": "01224:efcf299d04cf:804ccbd16faa47d637c78ce8",
+        "sourceSha256": "efcf299d04cf2deeaef5ba264110fc3d7ac867d67bccfbd79ec6882fd413b34d",
+        "page": 64,
+        "projectName": "予備費",
+        "actualYen": 0,
+        "document": "statement",
+        "at": 619,
+        "account": "後期高齢者医療特別会計",
+        "reason": "市民環境部国保医療課医療助成係の評価票と後期高齢者医療の歳出科目「予備費」を照合。支出済額は次ページに0円と記載。",
+        "statementYen": 0
+      },
+      {
+        "id": "01224:efcf299d04cf:946001d4d4472aa036a31426",
+        "sourceSha256": "efcf299d04cf2deeaef5ba264110fc3d7ac867d67bccfbd79ec6882fd413b34d",
+        "page": 198,
+        "projectName": "予備費",
+        "actualYen": 0,
+        "document": "statement",
+        "at": 565,
+        "account": "公設地方卸売市場事業特別会計",
+        "reason": "産業振興部公設卸売市場管理係の評価票と公設地方卸売市場事業の歳出科目「予備費」を照合。支出済額は次ページに0円と記載。",
+        "statementYen": 0
+      },
+      {
+        "id": "01224:efcf299d04cf:6a8e37f774867d5a8581276a",
+        "sourceSha256": "efcf299d04cf2deeaef5ba264110fc3d7ac867d67bccfbd79ec6882fd413b34d",
+        "page": 16,
+        "projectName": "病院会計管理業務",
+        "actualYen": 0,
+        "document": "evaluation",
+        "at": 16,
+        "account": "病院事業会計",
+        "reason": "評価票の事業内容に「病院事業会計の執行」と明記。"
+      },
+      {
+        "id": "01224:efcf299d04cf:73ee340fdbb1adf56b295177",
+        "sourceSha256": "efcf299d04cf2deeaef5ba264110fc3d7ac867d67bccfbd79ec6882fd413b34d",
+        "page": 290,
+        "projectName": "土地取得事業会計管理事務費",
+        "actualYen": 0,
+        "document": "evaluation",
+        "at": 290,
+        "account": "土地取得事業特別会計",
+        "reason": "評価票の事業内容に「土地取得事業特別会計において、土地を取得する際に要する事務経費。」と明記。"
+      },
+      {
+        "id": "01224:efcf299d04cf:9ad2d52ac8b991bd0eb1b08e",
+        "sourceSha256": "efcf299d04cf2deeaef5ba264110fc3d7ac867d67bccfbd79ec6882fd413b34d",
+        "page": 15,
+        "projectName": "高度医療機器等整備事業",
+        "actualYen": 168379000,
+        "document": "audit",
+        "at": 89,
+        "account": "病院事業会計",
+        "reason": "建設改良事業の医療機器更新と168,379千円の支出が一致。"
+      },
+      {
+        "id": "01224:efcf299d04cf:6c03b0d3c55c7317c955d38b",
+        "sourceSha256": "efcf299d04cf2deeaef5ba264110fc3d7ac867d67bccfbd79ec6882fd413b34d",
+        "page": 191,
+        "projectName": "美々地区外下水道整備事業費",
+        "actualYen": 2725792000,
+        "document": "audit",
+        "at": 57,
+        "account": "下水道事業会計",
+        "reason": "美々地区の次世代半導体製造工場のための管渠敷設とポンプ場新設。繰越額は決算額に使用しない。"
+      },
+      {
+        "id": "01224:efcf299d04cf:f6ae831b4a34acfeb3d6ee8c",
+        "sourceSha256": "efcf299d04cf2deeaef5ba264110fc3d7ac867d67bccfbd79ec6882fd413b34d",
+        "page": 257,
+        "projectName": "水道施設更新事業",
+        "actualYen": 217294000,
+        "document": "audit",
+        "at": 25,
+        "account": "水道事業会計",
+        "reason": "泉沢送水ポンプ場の電気計装設備と蘭越浄水場の設備更新、配水管の布設。"
+      },
+      {
+        "id": "01224:efcf299d04cf:2be019d7f244d2cc62c7aa4b",
+        "sourceSha256": "efcf299d04cf2deeaef5ba264110fc3d7ac867d67bccfbd79ec6882fd413b34d",
+        "page": 257,
+        "projectName": "下水道施設更新事業",
+        "actualYen": 1395416000,
+        "document": "audit",
+        "at": 57,
+        "account": "下水道事業会計",
+        "reason": "下水道の合流改善と柏台地区の管更生。"
+      },
+      {
+        "id": "01224:efcf299d04cf:bf38d1209d7aa599902d954e",
+        "sourceSha256": "efcf299d04cf2deeaef5ba264110fc3d7ac867d67bccfbd79ec6882fd413b34d",
+        "page": 257,
+        "projectName": "個別排水処理施設整備業務",
+        "actualYen": 57394000,
+        "document": "audit",
+        "at": 57,
+        "account": "下水道事業会計",
+        "reason": "個別排水処理施設整備事業として合併処理浄化槽を新設。"
+      },
+      {
+        "id": "01224:efcf299d04cf:6a11a7124b4ba6e888714dda",
+        "sourceSha256": "efcf299d04cf2deeaef5ba264110fc3d7ac867d67bccfbd79ec6882fd413b34d",
+        "page": 260,
+        "projectName": "重要給水施設配水管整備事業",
+        "actualYen": 392084000,
+        "document": "audit",
+        "at": 25,
+        "account": "水道事業会計",
+        "reason": "重要給水施設配水管整備事業を事業名で照合。"
+      },
+      {
+        "id": "01224:efcf299d04cf:48a66f4787287080d1bf7413",
+        "sourceSha256": "efcf299d04cf2deeaef5ba264110fc3d7ac867d67bccfbd79ec6882fd413b34d",
+        "page": 260,
+        "projectName": "下水道施設災害対策事業",
+        "actualYen": 5302000,
+        "document": "audit",
+        "at": 57,
+        "account": "下水道事業会計",
+        "reason": "緊急輸送道路のマンホール浮上防止対策と評価票のマンホール改修。"
+      }
+    ],
+    "13114": [
+      {
+        "id": "fy2025-13114-57bdfe973fd3-35-2",
+        "sourceSha256": "57bdfe973fd3c67dfff0411b474dc69103d15cdbf3b43314cb6ecf42bde570c1",
+        "page": 35,
+        "projectName": "居住支援協議会運営支援",
+        "actualYen": 41000,
+        "detail": "施策24・子育て世帯の居住支援",
+        "reason": "同じ所管の主な事業を指標・施策と3年度の決算額で照合。"
+      },
+      {
+        "id": "fy2025-13114-57bdfe973fd3-38-2",
+        "sourceSha256": "57bdfe973fd3c67dfff0411b474dc69103d15cdbf3b43314cb6ecf42bde570c1",
+        "page": 38,
+        "projectName": "地域ケア会議運営",
+        "actualYen": 66000,
+        "detail": "施策27・孤独・孤立対策",
+        "reason": "同じ所管の主な事業を指標・施策と3年度の決算額で照合。"
+      },
+      {
+        "id": "fy2025-13114-57bdfe973fd3-39-5",
+        "sourceSha256": "57bdfe973fd3c67dfff0411b474dc69103d15cdbf3b43314cb6ecf42bde570c1",
+        "page": 39,
+        "projectName": "地域ケア会議運営",
+        "actualYen": 484000,
+        "detail": "施策28・地域ケア会議",
+        "reason": "同じ所管の主な事業を指標・施策と3年度の決算額で照合。"
+      },
+      {
+        "id": "fy2025-13114-57bdfe973fd3-55-3",
+        "sourceSha256": "57bdfe973fd3c67dfff0411b474dc69103d15cdbf3b43314cb6ecf42bde570c1",
+        "page": 55,
+        "projectName": "食育推進事業",
+        "actualYen": 1626000,
+        "detail": "食育講習会",
+        "reason": "同じ所管の主な事業を指標・施策と3年度の決算額で照合。"
+      },
+      {
+        "id": "fy2025-13114-57bdfe973fd3-55-4",
+        "sourceSha256": "57bdfe973fd3c67dfff0411b474dc69103d15cdbf3b43314cb6ecf42bde570c1",
+        "page": 55,
+        "projectName": "食育推進事業",
+        "actualYen": 135000,
+        "detail": "特定給食施設講習会",
+        "reason": "同じ所管の主な事業を指標・施策と3年度の決算額で照合。"
+      },
+      {
+        "id": "fy2025-13114-57bdfe973fd3-64-8",
+        "sourceSha256": "57bdfe973fd3c67dfff0411b474dc69103d15cdbf3b43314cb6ecf42bde570c1",
+        "page": 64,
+        "projectName": "居住支援協議会運営支援",
+        "actualYen": 762000,
+        "detail": "施策46・住まいの相談",
+        "reason": "同じ所管の主な事業を指標・施策と3年度の決算額で照合。"
+      }
+    ],
+    "37206": [
+      {
+        "id": "fy2025-37206-40ceebd9543b-91-1",
+        "sourceSha256": "40ceebd9543b15d166c4876c21db21ac80d892c7233f7e2f6fe72e54459122c5",
+        "page": 91,
+        "projectName": "公共施設一括LED化事業",
+        "actualYen": 0,
+        "detail": "財産管理費",
+        "reason": "会計・款・項・目の欄で支出科目を照合。"
+      },
+      {
+        "id": "fy2025-37206-40ceebd9543b-93-1",
+        "sourceSha256": "40ceebd9543b15d166c4876c21db21ac80d892c7233f7e2f6fe72e54459122c5",
+        "page": 93,
+        "projectName": "公共施設一括LED化事業",
+        "actualYen": 24508000,
+        "detail": "社会教育総務費",
+        "reason": "会計・款・項・目の欄で支出科目を照合。"
+      },
+      {
+        "id": "fy2025-37206-40ceebd9543b-95-1",
+        "sourceSha256": "40ceebd9543b15d166c4876c21db21ac80d892c7233f7e2f6fe72e54459122c5",
+        "page": 95,
+        "projectName": "公共施設一括LED化事業",
+        "actualYen": 159240000,
+        "detail": "学校教育総務費",
+        "reason": "会計・款・項・目の欄で支出科目を照合。"
+      }
+    ]
+  }
+}

@@ -1,4 +1,4 @@
-import type { AccountTotals } from './projectAccounts';
+import { projectAccountLabel, type AccountTotals } from './projectAccounts';
 import { needsAmountReview } from './projectReview';
 import type { MapScale } from '@/types/budget';
 import type { ProjectEvaluation } from '@/types/evaluation';
@@ -28,9 +28,11 @@ export interface AmountFilter {
 export function matchingAmounts(rows: AmountRow[], matches: ReadonlySet<number>): AmountRow[] {
   const selected: AmountRow[] = [];
   for (const row of rows) {
-    const [year, kind, yen, indices] = row;
+    const [year, kind, yen, indices, scope, includedIn] = row;
+    // 親事業も該当した場合だけ内数を除く。内訳名だけの検索ではその金額を残す。
+    if (includedIn?.some(i => matches.has(i))) continue;
     if (indices.length === 1) {
-      if (matches.has(indices[0])) selected.push(row);
+      if (matches.has(indices[0])) selected.push(includedIn ? [year, kind, yen, indices, scope] : row);
     } else {
       // 表示名と内訳の代表票も検索条件を満たすものに限る。
       const included = indices.filter((index) => matches.has(index));
@@ -44,7 +46,8 @@ export function matchingAmounts(rows: AmountRow[], matches: ReadonlySet<number>)
 export function projectTotals(rows: AmountRow[], names: string[], code: string): ProjectTotal[] {
   const totals = new Map<string, ProjectTotal>();
   const largest = new Map<string, number>();
-  for (const [year, kind, yen, [index], scope] of rows) {
+  for (const [year, kind, yen, [index], scope, includedIn] of rows) {
+    if (includedIn) continue;
     const key = year + kind;
     let total = totals.get(key);
     if (!total) {
@@ -114,7 +117,7 @@ export function prepareProjectAmounts(projects: ProjectEvaluation[], index = pro
         const project = records.map(i => projects[i]).sort(recordOrder(year))[0];
         const key = keys[positions.get(project)!];
         const name = indexedProjectName(project, key);
-        const detail = [projectDepartment(project), project.projectCode, project.account?.label ?? project.initialBudget?.account]
+        const detail = [projectDepartment(project), project.projectCode, projectAccountLabel(project, { year, kind })]
           .filter(Boolean).join('・');
         years.get(year)!.set(key, { name, detail });
       }

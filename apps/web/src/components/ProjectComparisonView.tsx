@@ -7,7 +7,7 @@ import type { ProjectComparison } from '@/lib/mapPanel';
 import { createEvaluationRequest, loadEvaluationIndex, type EvaluationLoadState } from '@/lib/evaluationLoader';
 import { loadProjectSheets, type LoadedProjects } from '@/lib/loadProjectSheets';
 import { comparisonAmounts, comparisonProjects, comparisonYears, costSegments, ratingSection, sharedTopics } from '@/lib/projectComparison';
-import { accountSummary } from '@/lib/projectAccounts';
+import { accountSummary, projectAccountLabel } from '@/lib/projectAccounts';
 import { evaluationDocumentUrl, formatEvaluationAmount, formatEvaluationYear, safeEvaluationUrl } from '@/lib/evaluations';
 import { includesTerms, normalizeSearch, searchSpellings, searchTerms } from '@/lib/projectNameSearch';
 import { needsAmountReview } from '@/lib/projectReview';
@@ -69,7 +69,7 @@ function TicketFinder({ name, choices, selected, onChoose }: {
   const filtered = useMemo(() => {
     const terms = searchTerms(keyword);
     return !open || !terms.length ? choices : choices.filter((p) => includesTerms(normalizeSearch(
-      [p.projectName, projectDepartment(p), p.projectCode, p.evaluationYear, p.evaluatedFiscalYear, p.initialBudget?.fiscalYear].join(' ')
+      [p.projectName, p.amountDetail, projectDepartment(p), p.projectCode, p.evaluationYear, p.evaluatedFiscalYear, p.initialBudget?.fiscalYear].join(' ')
     ), terms));
   }, [choices, keyword, open]);
   const close = () => { setOpen(false); setKeyword(''); setLimit(PAGE_SIZE); };
@@ -92,7 +92,7 @@ function TicketFinder({ name, choices, selected, onChoose }: {
       <div className="sankey-body ev-ticket-list">
         {filtered.slice(0, limit).map((p) => <button key={p.id} type="button" className="ev-row" aria-pressed={selected.id === p.id}
           onClick={() => { onChoose(p.id); close(); }}>
-          <span><strong>{p.projectName}</strong><small>{ticketYear(p)}　{projectDepartment(p)} {p.projectCode}</small></span>
+          <span><strong>{p.projectName}{p.amountDetail && `（${p.amountDetail}）`}</strong><small>{ticketYear(p)}　{projectDepartment(p)} {p.projectCode}</small></span>
           <b>{selected.id === p.id ? '選択中' : '選ぶ'}</b>
         </button>)}
         {!filtered.length && <p>該当する票がありません。語句を短くしてみてください。</p>}
@@ -115,7 +115,8 @@ function Ticket({ name, load, choices, selected, onChoose }: {
   if (!load.value.shard) return <>事業票が未収録です</>;
   if (!selected) return <>該当する事業票がありません</>;
   return <>
-    <strong>{selected.projectName}</strong>
+    <strong>{selected.projectName}{selected.amountDetail && `（${selected.amountDetail}）`}</strong>
+    {selected.amounts.some(a => a.includedInProjectId) && <small>他の事業の内訳・合計時の重複を除外</small>}
     <small>{ticketYear(selected)}
       {selected.evaluationYear && selected.evaluatedFiscalYear ? ` ／ 対象 ${selected.evaluatedFiscalYear}年度` : ''}
       {selected.extractionStatus === 'partial' && <> <span className="ev-partial">一部抽出</span></>}
@@ -123,14 +124,14 @@ function Ticket({ name, load, choices, selected, onChoose }: {
     {selected.department && <small>{projectDepartment(selected)}</small>}
     {selected.projectCode && <small>事業番号 {selected.projectCode}</small>}
     {!selected.initialBudget && <small>{selected.account
-      ? <Source evidence={{ ...selected.account, format: 'pdf' }}>{selected.account.label}</Source> : '会計未確認'}</small>}
+      ? <Source evidence={{ ...selected.account, format: 'pdf' }}>{projectAccountLabel(selected)}</Source> : '会計未確認'}</small>}
     {selected.accountSummary && <small className="ev-review">会計の総括票・集計外</small>}
     {selected.initialBudget && <small>{selected.initialBudget.account}・{selected.initialBudget.category}・{selected.initialBudget.item}</small>}
     {choices.length > PAGE_SIZE ? <TicketFinder name={name} selected={selected} choices={choices} onChoose={onChoose} />
       : choices.length > 1 && <label className="ev-ticket-options">
         <span>{choices.length.toLocaleString()}件から選ぶ</span>
         <select aria-label={`${name}の事業票`} value={selected.id} onChange={(e) => onChoose(e.target.value)}>
-          {choices.map((p, i) => <option value={p.id} key={p.id}>{i + 1}. {ticketYear(p)}　{p.projectName} {projectDepartment(p)}</option>)}
+          {choices.map((p, i) => <option value={p.id} key={p.id}>{i + 1}. {ticketYear(p)}　{p.projectName}{p.amountDetail && `（${p.amountDetail}）`} {projectDepartment(p)}</option>)}
         </select>
       </label>}
   </>;

@@ -4,7 +4,7 @@ import { useContext, useState } from 'react';
 import type { ProjectEvaluation } from '@/types/evaluation';
 import type { ProjectAmountItem, ProjectTotal } from '@/lib/projectAmounts';
 import { projectDepartment } from '@/lib/projectAmountIndex';
-import { ACCOUNT_LABELS, type AccountScope } from '@/lib/projectAccounts';
+import { ACCOUNT_LABELS, projectAccountLabel, type AccountScope } from '@/lib/projectAccounts';
 import { FLOW_KIND_LABEL } from '@/lib/projectCostFlow';
 import { formatEvaluationAmount } from '@/lib/evaluations';
 import { formatFigure, populationBasis, projectFigure } from '@/lib/projectUnits';
@@ -49,7 +49,7 @@ export function ProjectBreakdown({ items, total, onChoose }: {
       <div className="sankey-body ev-ticket-list ev-breakdown-list">
         {items.slice(0, limit).map(({ project, yen, label }) =>
           <button key={project.id} type="button" className="ev-row" onClick={() => { close(); onChoose(project); }}>
-            <span><strong>{label ?? project.projectName}</strong><small>{[projectDepartment(project), project.account?.label ?? project.initialBudget?.account ?? '会計未確認'].filter(Boolean).join(' · ')}</small></span>
+            <span><strong>{label ?? project.projectName}</strong><small>{[projectDepartment(project), projectAccountLabel(project, total) ?? '会計未確認'].filter(Boolean).join(' · ')}</small></span>
             <b>{figure.population && <small>{formatFigure(projectFigure({ year: total.year, yen }, code, unit))}</small>}
               {formatEvaluationAmount(yen)} ›</b>
           </button>)}

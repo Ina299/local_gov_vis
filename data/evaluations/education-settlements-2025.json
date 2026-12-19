@@ -1,0 +1,121 @@
+{
+  "schemaVersion": 1,
+  "fiscalYear": 2025,
+  "generatedAt": "2026-12-19T19:33:25Z",
+  "municipalities": [
+    {
+      "code": "05368",
+      "name": "大潟村",
+      "sourcePageUrl": "https://www.vill.ogata.akita.jp/archive/contents-106",
+      "evaluationYear": null,
+      "scope": "令和7年度教育委員会点検・評価報告書。決算表のある社会教育関係の団体補助金とスポーツ団体補助金。",
+      "note": "補助金の決算額を報告書の記載単位で収録。各種団体補助金は8団体の合計を1回計上。",
+      "documents": [
+        {
+          "title": "令和7年度教育委員会の点検・評価報告書[807KB]",
+          "sourceUrl": "https://www.vill.ogata.akita.jp/uploads/public/archive_0000000516_00/R7%E5%B9%B4%E5%BA%A6%E6%95%99%E8%82%B2%E5%A7%94%E5%93%A1%E4%BC%9A%E3%81%AE%E7%82%B9%E6%A4%9C%E3%83%BB%E8%A9%95%E4%BE%A1%E5%A0%B1%E5%91%8A%E6%9B%B8.pdf",
+          "sha256": "67eb2d21ff2abfaac3050644aa23a66a7d5356a0d1215c9c4446971da2c67543",
+          "bytes": 825658,
+          "fetchedAt": "2026-12-19T18:18:26.996Z",
+          "projects": 3
+        }
+      ],
+      "expected": {
+        "sheets": 3,
+        "actual": {
+          "count": 3,
+          "zero": 0,
+          "yen": 2430000
+        },
+        "budget": {
+          "count": 0,
+          "zero": 0,
+          "yen": 0
+        },
+        "fullCost": {
+          "count": 0,
+          "zero": 0,
+          "yen": 0
+        }
+      },
+      "datasetSha256": "e82ebc33df0dcc907c0fa872b2a2778115a1bbe134d2913088e7fc0786b5275e",
+      "rowsSha256": "92a7e1c27c4aef8dae04a7c1683224680ebc549ff0b6c9559776704e8624373f"
+    },
+    {
+      "code": "30390",
+      "name": "印南町",
+      "sourcePageUrl": "https://www.town.wakayama-inami.lg.jp/0000001246.html",
+      "evaluationYear": 2026,
+      "scope": "令和8年度教育委員会点検評価報告書。令和7年度事業評価調書の事業コスト、目的、事業内容、実績・成果。",
+      "note": "",
+      "documents": [
+        {
+          "title": "令和8年度教育委員会評価報告書(令和7年度事務事業分)",
+          "sourceUrl": "https://www.town.wakayama-inami.lg.jp/cmsfiles/contents/0000001/1246/R8kyoikuhyouka.pdf",
+          "sha256": "5994b43d3e3ab09c1b6580439a6f804cdc72fc0cc17b45efefcb0a6407e604f7",
+          "bytes": 712112,
+          "fetchedAt": "2026-12-19T18:20:16.476Z",
+          "projects": 28
+        }
+      ],
+      "expected": {
+        "sheets": 28,
+        "actual": {
+          "count": 28,
+          "zero": 0,
+          "yen": 499217204
+        },
+        "budget": {
+          "count": 0,
+          "zero": 0,
+          "yen": 0
+        },
+        "fullCost": {
+          "count": 0,
+          "zero": 0,
+          "yen": 0
+        }
+      },
+      "datasetSha256": "4197850c715db7074798970cf7fb40abcdc350bac206638e7e0e3748d15f34e5",
+      "rowsSha256": "e5968ce1199e567dd012383a050b5f6b4c302fb3ebfa28bd47f7ec2fca1995c6"
+    },
+    {
+      "code": "46223",
+      "name": "南九州市",
+      "sourcePageUrl": "https://www.city.minamikyushu.lg.jp/soshikikarasagasu/kyoikusomuka/somukakari/5904.html",
+      "evaluationYear": 2026,
+      "scope": "令和8年度教育委員会の事務の点検・評価報告書の対象5事業。令和7年度決算と8年度当初予算、担当課の有効性評価。",
+      "note": "教育委員会の抽出事業。予算は原票の繰越の記載に従う。",
+      "documents": [
+        {
+          "title": "令和8年度教育行政評価報告書(PDFファイル:3.5MB)",
+          "sourceUrl": "https://www.city.minamikyushu.lg.jp/material/files/group/32/reiwa8houkokusho.pdf",
+          "sha256": "991c20dc29aad0645e11324a5a3cce85f1c65a27798218c1947756f14a36f691",
+          "bytes": 3567973,
+          "fetchedAt": "2026-12-19T18:18:25.040Z",
+          "projects": 5
+        }
+      ],
+      "expected": {
+        "sheets": 5,
+        "actual": {
+          "count": 5,
+          "zero": 0,
+          "yen": 202357000
+        },
+        "budget": {
+          "count": 5,
+          "zero": 1,
+          "yen": 26103000
+        },
+        "fullCost": {
+          "count": 0,
+          "zero": 0,
+          "yen": 0
+        }
+      },
+      "datasetSha256": "9a050c7f385e66669374b5262c7c5aa5e65c93afc83bae640ef2b0548f9f8f4e",
+      "rowsSha256": "2b9f282286a33d25f65e4fe199678815bb9769cfe5f1c3a981e47c93bb51df92"
+    }
+  ]
+}

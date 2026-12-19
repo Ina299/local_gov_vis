@@ -62,8 +62,8 @@ export function costFlowYears(projects: ProjectEvaluation[], minimumProjects = 5
   limits?: ExpenditureLimits, index = projectAmountIndex(projects)): CostFlowYear[] {
   const byYear = new Map<number, CostFlowYear>();
   const { rows, keys } = index;
-  for (const [fiscalYear, type, amount, copies, scope] of rows) {
-    if (type !== kind || amount === 0) continue;
+  for (const [fiscalYear, type, amount, copies, scope, includedIn] of rows) {
+    if (type !== kind || amount === 0 || includedIn) continue;
     let year = byYear.get(fiscalYear);
     if (!year) {
       year = { fiscalYear, kind, total: 0, projects: [], conflicting: 0, ambiguous: 0, review: [] };

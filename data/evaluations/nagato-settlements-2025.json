@@ -1,0 +1,55 @@
+{
+  "schemaVersion": 1,
+  "fiscalYear": 2025,
+  "generatedAt": "2026-12-19T20:14:25Z",
+  "municipalities": [
+    {
+      "code": "35211",
+      "name": "長門市",
+      "sourcePageUrl": "https://www.city.nagato.yamaguchi.jp/soshiki/2/1191.html",
+      "evaluationYear": 2026,
+      "scope": "令和8年度事務事業評価の対象165事業（令和7年度実施）。一般会計158件・特別会計7件。個票の合計は15,250,936,495円で、概要表の15,250,937千円と505円の差があります。",
+      "note": "評価票の決算額を採用し、会計区分と説明は同じ事業の「主要な施策の報告書」で確認しました。",
+      "documents": [
+        {
+          "title": "令和8年度事務事業評価結果の概要",
+          "sourceUrl": "https://www.city.nagato.yamaguchi.jp/uploaded/attachment/39774.pdf",
+          "sha256": "4f125c74fd7ce562a1d9226c1dac77a66844bcacae6ffd25b65b80f3f82c484c",
+          "bytes": 34463404,
+          "fetchedAt": "2026-12-19T18:18:13.162Z",
+          "projects": 165
+        },
+        {
+          "title": "令和7年度主要な施策の報告書",
+          "sourceUrl": "https://www.city.nagato.yamaguchi.jp/uploaded/life/72285_294889_misc.pdf",
+          "sha256": "77fccf04e32597dd8893cf29ab859569a0553e41faa3e2fa440ae5f59515872c",
+          "bytes": 13357065,
+          "fetchedAt": "2026-12-19T20:11:02.801Z",
+          "projects": 0,
+          "reference": true,
+          "sourcePageUrl": "https://www.city.nagato.yamaguchi.jp/site/gikai/65430.html"
+        }
+      ],
+      "expected": {
+        "sheets": 165,
+        "actual": {
+          "count": 165,
+          "zero": 0,
+          "yen": 15250936495
+        },
+        "budget": {
+          "count": 0,
+          "zero": 0,
+          "yen": 0
+        },
+        "fullCost": {
+          "count": 0,
+          "zero": 0,
+          "yen": 0
+        }
+      },
+      "rowsSha256": "c86ab99e57a2154749313ab20cf2c1bceb3755a2bd4d995d01f1d5db0969450c",
+      "datasetSha256": "d05a60bcec41ede2749071d554160554cd8574f2921b56ab59a38e8703c31f62"
+    }
+  ]
+}

@@ -49,7 +49,7 @@ export function filterEvaluations(
     let text = searchTexts.get(project);
     if (text === undefined) {
       text = normalizeSearch([
-        project.projectName, project.projectCode, project.municipalityName, projectDepartment(project), project.account?.label,
+        project.projectName, project.projectCode, project.amountDetail, project.municipalityName, projectDepartment(project), project.account?.label,
         project.initialBudget?.category, project.initialBudget?.item, project.initialBudget?.account,
         project.purpose, project.activities, project.outcomes,
         ...project.indicators.flatMap((indicator) => [indicator.name, indicator.target, indicator.actual]),
@@ -160,8 +160,11 @@ export function parseEvaluationDataset(value: unknown): EvaluationDataset {
         && isNullableString(document.sha256) && isNullableString(document.fetchedAt)
         && isNumber(document.projectCount) && isString(document.message)))
     && isArrayOf(value.projects, (project) => isRecord(project)
+      && (project.amountDetail === undefined || isString(project.amountDetail) && !!project.amountDetail.trim())
       && isInitialBudget(project.initialBudget)
       && (project.account === undefined || (isRecord(project.account)
+        && (project.account.settlementYear === undefined || (Number.isInteger(project.account.settlementYear)
+          && Number(project.account.settlementYear) >= 1000 && Number(project.account.settlementYear) <= 9999))
         && isString(project.account.kind) && ['ordinary', 'general', 'special', 'enterprise'].includes(project.account.kind)
         && isString(project.account.label) && !!project.account.label.trim() && isString(project.account.sourceUrl)
         && !!safeEvaluationUrl(project.account.sourceUrl) && Number.isInteger(project.account.page) && Number(project.account.page) > 0))
@@ -173,6 +176,7 @@ export function parseEvaluationDataset(value: unknown): EvaluationDataset {
       && isArrayOf(project.warnings, isString) && isArrayOf(project.evidence, isEvidence)
       && isArrayOf(project.amounts, (amount) => isRecord(amount)
         && ['budget', 'actual', 'personnel', 'fullCost'].includes(String(amount.kind))
+        && (amount.includedInProjectId === undefined || isString(amount.includedInProjectId) && !!amount.includedInProjectId.trim())
         && isNullableNumber(amount.fiscalYear) && isNullableNumber(amount.amountYen)
         && isString(amount.rawValue) && isString(amount.rawUnit) && isEvidence(amount.evidence))
       && isArrayOf(project.indicators, (indicator) => isRecord(indicator)

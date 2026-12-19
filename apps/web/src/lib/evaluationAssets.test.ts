@@ -63,6 +63,19 @@ describe('local evaluation asset contract', () => {
     expect(Object.keys(search.names)).toHaveLength(entries.filter((e) => e.primaryEvaluationRecords > 0).length);
     expect(Object.keys(find('給食費 無償化')).length).toBeGreaterThan(1);
     expect(Object.keys(search.amounts ?? {}).sort()).toEqual(Object.keys(search.names).sort());
+    const actual = (query: string, code: string, year = 2025) =>
+      find(query)[code].totals!.find(t => t.kind === 'actual' && t.year === year);
+    expect(actual('国際交流事業費', '01224')).toMatchObject({ projects: 1, yen: 16_708_000 });
+    expect(actual('アイヌ文化国際交流', '01224')).toMatchObject({ projects: 1, yen: 6_553_000 });
+    expect(actual('公共施設一括LED化事業', '37206')).toMatchObject({ projects: 3, yen: 183_748_000 });
+    expect(actual('母子健康情報アプリ', '32206', 2024)?.yen).toBe(2_453_000);
+    expect(actual('母子健康情報アプリ', '32206')?.yen).toBe(1_848_000);
+    expect(actual('小学校統廃合事業', '35211')).toMatchObject({ accounts: { general: 5_915_071 } });
+    expect(actual('西袋上馬場土地区画整理事業', '11234')).toMatchObject({ accounts: { special: 806_821_172 } });
+    expect(actual('西袋上馬場土地区画整理促進事業', '11234')).toMatchObject({ accounts: { general: 489_920_000 } });
+    expect(actual('介護保険運営事業', '11234')?.yen).toBe(6_222_322_869);
+    expect(actual('介護保険運営事業', '11234')?.accounts).toBeUndefined();
+    expect(actual('競輪事業管理経費', '35206')).toMatchObject({ accounts: { special: 1_447_674_000 } });
     const houses = find('空き家対策');
     expect(houses).toEqual(find('空家対策'));
     for (const entry of entries) {

@@ -64,12 +64,24 @@ export function includesTerms(text: string, terms: (string | RegExp)[]) {
 }
 
 function validRow(row: AmountRow, count: number) {
-  if (!Array.isArray(row) || (row.length !== 4 && row.length !== 5)) return false;
-  if (row.length === 5 && !['ordinary', 'general', 'special', 'enterprise', 'summary'].includes(row[4]!)) return false;
-  const [year, kind, yen, indices] = row;
+  if (!Array.isArray(row) || row.length < 4 || row.length > 6) return false;
+  if (row.length >= 5 && !['ordinary', 'general', 'special', 'enterprise', 'summary'].includes(row[4]!)) return false;
+  const [year, kind, yen, indices, scope, includedIn] = row;
+  const validIndex = (i: number) => Number.isInteger(i) && i >= 0 && i < count;
   return Number.isInteger(year) && year >= 1000 && year <= 9999 && (kind === 'actual' || kind === 'budget')
     && (yen === null || (Number.isSafeInteger(yen) && yen >= 0))
-    && Array.isArray(indices) && indices.length > 0 && indices.every((i) => Number.isInteger(i) && i >= 0 && i < count);
+    && Array.isArray(indices) && indices.length > 0 && indices.every(validIndex)
+    && (row.length < 6 || (scope !== 'summary' && yen !== null && Array.isArray(includedIn)
+      && includedIn.length > 0 && includedIn.every(i => validIndex(i) && !indices.includes(i))));
+}
+
+/** 親が索引から漏れた場合に、内数だけが合計から消えることを防ぐ。 */
+function validAmounts(rows: AmountRow[], count: number) {
+  if (!Array.isArray(rows) || !rows.every(row => validRow(row, count))) return false;
+  return rows.every(([year, kind, yen, , scope, parent]) => !parent || rows.some(whole =>
+    whole[0] === year && whole[1] === kind && whole[4] === scope && !whole[5]
+    && whole[2] !== null && yen !== null && whole[2] >= yen
+    && parent.length === whole[3].length && parent.every((index, i) => index === whole[3][i])));
 }
 
 /** 表示階層を混ぜずに年度を決め、同じ金額を地図・一覧・比較候補へ渡す。 */
@@ -106,7 +118,7 @@ export function prepareNameSearch(data: ProjectNameIndex) {
       throw new Error('事業名の索引に不正な項目があります。');
     }
     const amounts = data.amounts?.[code];
-    if (data.amounts !== undefined && (!Array.isArray(amounts) || !amounts.every((row) => validRow(row, names.length)))) {
+    if (data.amounts !== undefined && (!amounts || !validAmounts(amounts, names.length))) {
       throw new Error('事業名の索引に不正な金額があります。');
     }
     return { code, names, normalized: names.map(normalizeSearch), amounts };

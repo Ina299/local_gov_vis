@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { EvaluationAmount, ProjectEvaluation } from '@/types/evaluation';
 import { amountBand, amountOptions, indexProjectAmounts, prepareProjectAmounts, totalFor } from './projectAmounts';
+import { costFlowYears } from './projectCostFlow';
+import { prepareNameSearch } from './projectNameSearch';
 
 const actual = { year: 2024, kind: 'actual' } as const;
 const amount = (amountYen: number | null, fiscalYear: number | null = 2024, kind: EvaluationAmount['kind'] = 'actual') =>
@@ -85,6 +87,55 @@ describe('annual project amounts', () => {
       expect(result.membership('actual').get(2024)?.size).toBe(3);
     }
     expect(summarize(summary).totals[0]).toMatchObject({ yen: null, summaries: 1, projects: 0 });
+  });
+
+  it('retains separately reviewed lines for the same department, project name and fiscal year', () => {
+    const a = ticket('講習会', [amount(80)], { id: 'a', amountDetail: '学校' });
+    const b = ticket('講習会', [amount(20)], { id: 'b', amountDetail: '施設' });
+    expect(summarize(a, b).totals[0]).toMatchObject({ yen: 100, projects: 2, excluded: 0 });
+    expect(summarize(a, b).breakdown(actual).map(x => x.label)).toEqual(['講習会（学校）', '講習会（施設）']);
+    expect(costFlowYears([a, b], 1)[0].total).toBe(100);
+    expect(summarize(a, { ...a, amounts: b.amounts }).totals[0].excluded).toBe(1);
+  });
+
+  it('counts a documented component on its own and does not add it to the parent again', () => {
+    const account = { kind: 'general' as const, label: '一般会計', page: 1, sourceUrl: 'https://example.org/a.pdf' };
+    const parent = ticket('交流費', [amount(70)], { id: 'parent', account });
+    const part = ticket('交流費（文化分）', [
+      { ...amount(30), includedInProjectId: parent.id }, amount(10, 2023),
+    ], { id: 'part', account });
+    for (const projects of [[parent, part], [part, parent]]) {
+      const sum = prepareProjectAmounts(projects);
+      expect(sum(projects).breakdown(actual).map(i => i.yen)).toEqual([70]);
+      expect(sum([part]).breakdown(actual).map(i => i.yen)).toEqual([30]);
+      expect(sum(projects).membership('actual').get(2024)?.size).toBe(1);
+      expect(costFlowYears(projects, 1).map(y => y.total)).toEqual([70, 10]);
+      const search = prepareNameSearch({ schemaVersion: 1, names: { '01224': projects.map(p => p.projectName) },
+        amounts: { '01224': indexProjectAmounts(projects) } });
+      expect(totalFor(search('文化分')['01224'].totals!, actual)?.yen).toBe(30);
+      expect(totalFor(search('交流費')['01224'].totals!, actual)?.yen).toBe(70);
+    }
+    expect(costFlowYears([part], 1)[0].total).toBe(30);
+    expect(() => prepareNameSearch({ schemaVersion: 1, names: { '01224': ['交流費'] },
+      amounts: { '01224': [[2024, 'actual', 30, [0], 'general', [0]]] } })).toThrow();
+  });
+
+  it('limits the matching account to the verified fiscal year and cost type', () => {
+    const account = { kind: 'general' as const, label: '一般会計', page: 1, sourceUrl: 'https://example.org/a.pdf', settlementYear: 2024 };
+    const item = ticket('就学支援事業', [amount(62), amount(30, 2023), amount(12, 2024, 'budget'), amount(14, 2025, 'budget')], { account });
+    expect(indexProjectAmounts([item]).map(row => row[4])).toEqual(['general', undefined, undefined, undefined]);
+  });
+
+  it('requires an in-scope parent in the same fiscal year before omitting a component', () => {
+    const invalid = (year: number, kind: 'actual' | 'budget', yen: number, account: 'general' | 'special') =>
+      () => prepareNameSearch({ schemaVersion: 1, names: { '01224': ['交流費', '交流費（文化分）'] },
+        amounts: { '01224': [[year, kind, yen, [0], account], [2024, 'actual', 30, [1], 'general', [0]]] } });
+    expect(invalid(2023, 'actual', 70, 'general')).toThrow();
+    expect(invalid(2024, 'budget', 70, 'general')).toThrow();
+    expect(invalid(2024, 'actual', 70, 'special')).toThrow();
+    expect(invalid(2024, 'actual', 20, 'general')).toThrow();
+    expect(() => prepareNameSearch({ schemaVersion: 1, names: { '01224': ['交流費', '交流費（文化分）'] },
+      amounts: { '01224': [[2024, 'actual', 30, [1], 'general', [0]]] } })).toThrow();
   });
 
   it('uses stable color bands including distinct zero and missing data', () => {

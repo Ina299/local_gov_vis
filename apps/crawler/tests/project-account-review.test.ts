@@ -53,7 +53,22 @@ test('会計の補強は担当名に混じった横浜市の予算科目を分�
   assert.equal(records('11243').projects.filter(p => p.account?.kind === 'special').length, 38);
   assert.equal(records('20202').projects.filter(p => p.account?.kind === 'enterprise').length, 13);
   const chitose = records('01224').projects;
-  assert.equal(chitose.filter(p => p.account).length, 744);
+  const current = chitose.filter(p => p.evaluatedFiscalYear === 2025);
+  assert.equal(current.length, 841);
+  assert.deepEqual(['general', 'special', 'enterprise'].map(kind => current.filter(p => p.account?.kind === kind).length),
+    [700, 79, 8]);
+  assert.equal(current.filter(p => !p.account).length, 54);
+  const differences = current.filter(p => p.warnings.some(w => w.includes('決算説明書の事業費は')));
+  assert.equal(differences.length, 6);
+  const club = differences.find(p => p.projectName === '学童クラブ事業費')!;
+  assert.equal(club.amounts.find(a => a.kind === 'actual')?.amountYen, 247_301_000);
+  assert(club.warnings.some(w => w.includes('246,672,566円')));
+  const included = current.flatMap(p => p.amounts.filter(a => a.includedInProjectId));
+  assert.equal(included.length, 1);
+  assert.equal(included[0].amountYen, 6_553_000);
+  const exchange = current.find(p => p.id === included[0].includedInProjectId)!;
+  assert.equal(exchange.projectName, '国際交流事業費');
+  assert.equal(exchange.amounts.find(a => a.kind === 'actual')?.amountYen, 16_708_000);
   assert.equal(chitose.find(p => p.projectName === '国民健康保険特別会計繰出金' && p.evaluationYear === 2026)?.account?.kind, 'general');
   assert.equal(chitose.find(p => p.projectName === '療養諸費' && p.evaluationYear === 2026)?.account?.kind, 'special');
   const input = { schemaVersion: 1, kind: 'account_review', municipalityCode: '14100', generatedAt: '2026-12-19T16:57:46Z',
