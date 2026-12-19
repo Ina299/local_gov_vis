@@ -2,6 +2,7 @@
 import { lstat, mkdir, readdir, realpath, rename, writeFile, mkdtemp, rm } from 'node:fs/promises';
 import { join, relative, sep, isAbsolute } from 'node:path';
 import type { EvaluationDataset, ProjectEvaluation, EvaluationEvidence } from '../../../web/src/types/evaluation';
+import { applyAccountReview, type AccountReview } from './account-review';
 import { applyEnrichments, type EnrichmentInput } from './enrichment';
 import { LIMITS, sha256, readBoundedFile, validateShardBytes, validateEvaluationIndex, verifyCoreIntegratedEvaluations,
   type IntegrationAssets, type EvaluationIndex, type MunicipalityIndexEntry } from './national-integration';
@@ -193,9 +194,10 @@ export function composeSupplemental(base:IntegrationAssets,batches:{generatedAt:
     check(Number.isFinite(Date.parse(batch.generatedAt)),'Invalid enrichment generatedAt');
     const inputs:SupplementalInput[]=[];const applied:{municipalityCode:string;targets:number}[]=[];
     for(const [code,bytes] of [...batch.inputs].sort(([a],[b])=>a.localeCompare(b))){
-      const input=JSON.parse(bytes.toString()) as EnrichmentInput;check(input.municipalityCode===code&&input.generatedAt===batch.generatedAt,'Enrichment input identity mismatch');
+      const input=JSON.parse(bytes.toString()) as EnrichmentInput | AccountReview;check(input.municipalityCode===code&&input.generatedAt===batch.generatedAt,'Enrichment input identity mismatch');
       const prior=rows.get(code);const shard=shards.get(code);check(prior&&shard&&prior.datasetPath,`Enrichment of a municipality without records: ${code}`);
-      const dataset=applyEnrichments(JSON.parse(shard.toString()) as EvaluationDataset,input);
+      const previous=JSON.parse(shard.toString()) as EvaluationDataset;
+      const dataset=input.kind==='account_review'?applyAccountReview(previous,input):applyEnrichments(previous,input);
       const content=json(dataset);const row={...prior,datasetPath:`evaluations-composed/${code}-${sha256(content)}.json`,datasetSha256:sha256(content),datasetBytes:content.length,
         recordsWithSourceLabelledOutcomeIndicators:dataset.projects.filter(p=>p.indicators.some(i=>i.name.includes('【成果指標】'))).length};
       validateShardBytes(row,content);rows.set(code,row);shards.set(code,content);changed.add(code);

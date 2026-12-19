@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import type { LocalGovBudget } from '@/types/budget';
 import type { ProjectMatches } from '@/lib/projectNameSearch';
-import { ProjectAmount, ProjectPeriod, type PeriodProps } from './ProjectAmount';
+import { ProjectAmount, ProjectPeriod, useProjectPreview, type PeriodProps } from './ProjectAmount';
 
 export interface ComparisonPickerProps {
   codes: string[];
@@ -16,12 +16,14 @@ export interface ComparisonPickerProps {
 }
 
 export function ProjectComparisonPicker({ codes, eligible, budgets, notice, onToggle, onOpen, onEnd, unit, keyword, matches, onRetry,
-  period, onPeriodChange }: ComparisonPickerProps & PeriodProps & {
+  period, onPeriodChange, onPreview }: ComparisonPickerProps & PeriodProps & {
   unit: string;
   keyword: string;
   matches?: ProjectMatches | null;
   onRetry: () => void;
+  onPreview: (code: string | null) => void;
 }) {
+  const preview = useProjectPreview(onPreview, period);
   const [limit, setLimit] = useState(20);
   const size = codes.length;
   const candidates = Array.from(eligible).slice(0, limit);
@@ -55,7 +57,8 @@ export function ProjectComparisonPicker({ codes, eligible, budgets, notice, onTo
         const region = budgets.get(code)!;
         const match = matches?.[code];
         const picked = codes.includes(code);
-        return <button key={code} type="button" className={match ? 'ev-row ev-money-row' : 'ev-row'} aria-pressed={picked} onClick={() => onToggle(code)}>
+        return <button key={code} type="button" className={match ? 'ev-row ev-money-row' : 'ev-row'} aria-pressed={picked}
+          {...(match && preview(code))} onClick={() => onToggle(code)}>
           <span className="ev-hit-place"><strong>{region.name}</strong>{code.length === 5 && <small> {region.prefecture}</small>}</span>
           {match ? <>
             <ProjectAmount match={match} period={period} maximum={maximum} />

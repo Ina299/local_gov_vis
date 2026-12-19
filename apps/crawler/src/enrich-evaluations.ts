@@ -12,6 +12,7 @@ import type { EvaluationDataset, EvaluationEvidence, EvaluationSourceStatus, Pro
 import type { DocumentText, MunicipalityEvidence } from '../../web/src/types/evaluationEvidence';
 import { sha256, verifyCoreIntegratedEvaluations } from './evaluations/national-integration';
 import { ENRICHMENT_INPUTS, SUPPLEMENTAL_MANIFEST, composeSupplemental, loadBatches, loadEnrichmentBatches, loadManifest, verifySupplementalDecisionProofs, verifySupplementalEvaluations } from './evaluations/supplemental-integration';
+import { ACCOUNT_REVIEW_DATE, buildAccountReview } from './evaluations/account-review';
 import { buildEnrichments, type EnrichmentInput } from './evaluations/enrichment';
 import { laterExtractors } from './evaluations/expansion/later-registries';
 import { enrichmentExtractors } from './evaluations/expansion/enrich/registry';
@@ -49,6 +50,14 @@ let trial: Record<string, { extract: (i: CachedInput, all: CachedInput[]) => Pro
 async function build(output: string, codes: string[]) {
   if (arg('--module')) trial = (await import(pathToFileURL(resolve(arg('--module')!)).href)).entries;
   const shards = await publishedBefore();
+  if (generatedAt === ACCOUNT_REVIEW_DATE && !trial) {
+    await mkdir(output, { recursive: true });
+    for (const code of codes) {
+      const dataset: EvaluationDataset = JSON.parse(shards.get(code)!.toString());
+      await writeFile(join(output, code + '.json'), json(await buildAccountReview(root, code, dataset)));
+    }
+    return;
+  }
   const evidenceDir = join(root, 'apps/web/public/evaluation-evidence');
   const index = JSON.parse(await readFile(join(evidenceDir, 'index.json'), 'utf8'));
   await mkdir(output, { recursive: true });

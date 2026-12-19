@@ -59,6 +59,8 @@ describe('evaluation coverage', () => {
     const totals = { '2023': 1000, '2024': 2000 };
     expect(transparencyOf({}, totals)).toBe(0);
     expect(transparencyOf({ '2023': 100, '2024': 100 }, totals)).toEqual({ ratio: 0.1, year: 2023, totalYear: 2023 });
+    expect(transparencyOf({ '2023': 900, '2024': 100 }, totals, new Set([2024]))).toEqual({ ratio: 0.05, year: 2024, totalYear: 2024 });
+    expect(transparencyOf({ '2024': 100, '2025': 900 }, totals, new Set([2025]))).toEqual({ ratio: 0.05, year: 2024, totalYear: 2024 });
     // 2025 has no total yet: use 2024 only when no same-year comparison exists
     expect(transparencyOf({ '2024': 100, '2025': 1000 }, totals)).toEqual({ ratio: 0.05, year: 2024, totalYear: 2024 });
     expect(transparencyOf({ '2025': 500 }, totals)).toEqual({ ratio: 0.25, year: 2025, totalYear: 2024 });

@@ -13,12 +13,14 @@ import {
 } from '@/lib/evaluationCoverage';
 import { evaluationPanel, type MapPanel } from '@/lib/mapPanel';
 import { RegionAction } from './RegionAction';
+import { ACCOUNT_LABELS } from '@/lib/projectAccounts';
 import { ProjectAmount } from './ProjectAmount';
 import { FLOW_KIND_LABEL } from '@/lib/projectCostFlow';
 import { ProjectMapSearch, type ProjectSearchProps } from './ProjectMapSearch';
 import { ProjectComparisonPicker, type ComparisonPickerProps } from './ProjectComparisonPicker';
 
 interface Props extends ProjectSearchProps {
+  allMatches: ProjectSearchProps['projectMatches'];
   picker?: ComparisonPickerProps;
   region: LocalGovBudget | null;
   regions: LocalGovBudget[];
@@ -54,15 +56,17 @@ function RecordingRate({ entry, comparison, onOpen }: {
         {reference && <span className="ev-reference">参考値・年度違い</span>}
       </strong>
       <dl className="ev-rate-amounts">
-        <div><dt>{entry.transparencyYear}年度 事業別決算額</dt><dd>{comparison && onOpen
+        <div><dt>{entry.transparencyYear}年度 {comparison?.scope === 'general' ? '一般会計の' : ''}事業別決算額</dt><dd>{comparison && onOpen
           ? <button type="button" className="ev-rate-link" aria-haspopup="dialog"
             aria-label={`${entry.transparencyYear}年度の決算額 ${formatAmount(comparison.recorded)}の内訳`}
             onClick={() => onOpen(evaluationPanel(entry, null, true))}>{formatAmount(comparison.recorded)} ›</button>
           : comparison ? formatAmount(comparison.recorded) : '—'}</dd></div>
-        <div><dt>{entry.transparencyTotalYear}年度 歳出総額</dt><dd>{comparison ? formatAmount(comparison.total) : '—'}</dd></div>
+        <div><dt>{entry.transparencyTotalYear}年度 普通会計歳出</dt><dd>{comparison ? formatAmount(comparison.total) : '—'}</dd></div>
       </dl>
+      {comparison?.scope === 'general' ? <p>一般会計の個票を普通会計歳出と比べた参考比率です。</p>
+        : !comparison?.scope && <p>会計未確認の事業費を含む参考比率です。</p>}
       <p>{reference ? '同年度の歳出総額を収録できていないため、過去の歳出総額を使っています。順位には含めません。'
-        : '同年度の歳出総額と比べられるうち、収録率が最も高い年度を表示しています。'}</p>
+        : '同年度で比較でき、会計が確認できる年度を優先し、同条件で収録率が最も高い年度を表示します。'}</p>
     </> : <>
       <strong className="ev-rate-unavailable"><i style={{ background: band.color }} />{band.label}</strong>
       <p>{reason}</p>
@@ -151,7 +155,7 @@ function MapGuide({ regions, scope, transparency, available, level, status, matc
     {(transparency || scope.kind === 'municipal') && <section className="budget-card ev-intro">
       <h3>{transparency ? '事業別決算額の収録率' : '地図から事業を探す'}</h3>
       <p>{transparency
-        ? '収録した事業別の決算額を歳出総額で割った割合です。同年度で比較できる中で最も高い割合を示し、年度が異なる場合は参考値として区別します。'
+        ? '事業別の決算額を普通会計の歳出総額で割った参考比率です。同年度で比較できる中で、会計を確認できた年度を優先します。同じ条件では最も高い割合を示します。'
         : '自治体を選ぶと、事業ごとの金額や評価票、原資料を確認できます。'}</p>
     </section>}
     <section className="budget-card ev-legend">
@@ -202,7 +206,7 @@ export function EvaluationSidebar(props: Props) {
   if (props.picker) return <aside key="compare" className="sidebar ev-sidebar ev-pick-sidebar" aria-label="事務事業評価">
     <ProjectComparisonPicker {...props.picker} unit={scope.unit} keyword={props.keyword} matches={props.projectMatches}
       period={props.period} onPeriodChange={props.onPeriodChange}
-      onRetry={props.onRetrySearch} />
+      onRetry={props.onRetrySearch} onPreview={props.onPreview} />
     {props.coverageError && <p className="ev-note" role="alert">地図の収録状況を読み込めませんでした。
       <button type="button" className="text-button" onClick={props.onRetryCoverage}>再試行</button></p>}
   </aside>;
@@ -218,7 +222,8 @@ export function EvaluationSidebar(props: Props) {
       地図の収録状況を読み込めませんでした。<button type="button" className="text-button" onClick={props.onRetryCoverage}>再試行</button>
     </p>}
     {!region && !transparency && scope.kind !== 'municipal' &&
-      <ProjectMapSearch key={props.keyword} keyword={props.keyword} projectMatches={props.projectMatches}
+      <ProjectMapSearch key={props.keyword} keyword={props.keyword} projectMatches={props.allMatches}
+        onPreview={props.onPreview}
         period={props.period} onPeriodChange={props.onPeriodChange} onStartComparison={props.onStartComparison}
         loadingMap={props.loadingMap} municipal={scope.kind === 'nationMuni'} regions={regions} onSelect={onSelect}
         onScope={props.onScope} onRetrySearch={props.onRetrySearch}
@@ -261,7 +266,7 @@ export function EvaluationSidebar(props: Props) {
         <div className="ev-preview-head"><h3>{flow.fiscalYear}年度の{flow.initial ? '当初予算' : flow.kind === 'actual' ? '決算額' : '予算額'}</h3>
           <span>収録 {flow.count.toLocaleString()}事業</span></div>
         <strong className="ev-preview-total">{formatAmount(flow.total)}</strong>
-        <p>収録した事業の合計です。{flow.count > 5 && '金額の大きい事業から5件を表示します。'}</p>
+        <p>{flow.scope === 'all' ? '全会計' : ACCOUNT_LABELS[flow.scope ?? 'unknown']} · 収録した事業の合計です。{flow.count > 5 && '金額の大きい事業から5件を表示します。'}</p>
         {flow.top.map((item) => <button key={item.id} type="button" className="ev-row ev-project"
           onClick={() => onPanelChange({ tab: 'costs', kind: flow.kind, fiscalYear: flow.fiscalYear, recordId: item.id })}
           title={item.name}>

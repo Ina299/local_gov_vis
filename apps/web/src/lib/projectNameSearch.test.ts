@@ -60,6 +60,17 @@ describe('national project name search', () => {
       2024: { '01100': 150, '01203': 1, '01204': 20 },
       2025: { '01100': 1000, '01203': 10, '01204': 25 },
     } };
+    const confirmed = projectSearchView(raw, true, { confirmedOnly: true });
+    expect(Object.keys(confirmed.matches!).sort()).toEqual(['01100', '01203', '01204']);
+    expect(confirmed.allMatches!['01202']).toBeDefined();
+    const covered = projectSearchView(raw, true, { confirmedOnly: true }, {
+      scale: 'perCapita', populations: { 2024: { '01203': 100, '01204': 40 } },
+    });
+    expect(covered.period.byKind.actual.get(2024)).toBe(2);
+    expect(covered.period.byKind.budget.get(2025)).toBe(0);
+    expect(Object.keys(covered.matches!).sort()).toEqual(['01203', '01204']);
+    expect(covered.matches!['01203'].figure.value).toBe(0);
+    expect(covered.allMatches!['01100'].total?.yen).toBe(100);
     const perCapita = projectSearchView(raw, true, {}, unit).matches!;
     expect(['01202', '01204', '01203', '01100'].sort((a, b) => rankProjects(perCapita, a, b)))
       .toEqual(['01204', '01100', '01203', '01202']);
@@ -74,7 +85,7 @@ describe('national project name search', () => {
 
   it('rejects malformed amounts, unknown kinds and references outside the local name array', () => {
     for (const row of [[2024, 'actual', 30, [1]], [2024, 'actual', 10, []], [null, 'budget', 5, [0]],
-      [2024, 'other', 3, [0]], [2024, 'budget', -1, [0]], [2024, 'actual', '100', [0]], null]) {
+      [2024, 'actual', 3, [0], 'untrusted'], [2024, 'other', 3, [0]], [2024, 'budget', -1, [0]], [2024, 'actual', '100', [0]], null]) {
       expect(() => prepareNameSearch({
         schemaVersion: 1, names: { '01': ['道路'] }, amounts: { '01': [row] },
       } as unknown as ProjectNameIndex)).toThrow();

@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { webcrypto } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { parseEvaluationIndex, validateEvaluationShard } from './evaluationLoader';
-import { costFlowYears, defaultFlowYear } from './projectCostFlow';
+import { costFlowYears, preferredFlow, scopedFlow, scopeOf } from './projectCostFlow';
 import {
   evaluationAreas, municipalityCounts, previewFlow, type BudgetTotalsFile, type EvaluationAreaIndex,
   type EvaluationCoverageFile, type EvaluationPreviews,
@@ -15,6 +15,8 @@ import { projectAmountIndex } from './projectAmountIndex';
 import { parsePopulations } from './projectUnits';
 import { formatCoverageRate } from './format';
 import { formatMetricValue } from './metrics';
+import { comparisonTrend } from './projectComparisonTrend';
+import { prepareHistory } from './projectHistory';
 import { comparisonProjects } from './projectComparison';
 
 /** Exercise the same reader against every checked-in release asset, not only synthetic fixtures. */
@@ -94,22 +96,34 @@ describe('local evaluation asset contract', () => {
           expect(items.reduce((sum, item) => sum + item.yen, 0), code).toBe(total.yen ?? 0);
         }
       }
+      if (code === '28204') {
+        const matches = comparisonProjects(projects, '防災');
+        const summary = prepareProjectAmounts(projects, index)(matches);
+        const result = comparisonTrend([summary], [code], { scale: 'total' }, 'actual', 2025);
+        const point = result.series[0].points.find(p => p.year === 2025)!;
+        expect(point.change).toEqual({ added: ['防災施設等整備事業'], removed: [] });
+        const awareness = matches.find(p => p.id === 'nishinomiya-2026-560101')!;
+        expect(prepareHistory(projects, index)(awareness).years.map(y => y.year)).toEqual([2021, 2022, 2023, 2024, 2025, 2026]);
+      }
+      const preferred = flows.map(y => scopedFlow(y));
       if (preview.comparison) {
         const { recorded, total } = preview.comparison;
         expect(total, code).toBe(totals[code][String(c.transparencyTotalYear)]);
-        const actual = flows.find(y => y.kind === 'actual' && y.fiscalYear === c.transparencyYear);
+        const actual = preferred.find(y => y.kind === 'actual' && y.fiscalYear === c.transparencyYear);
         const linked = previewFlow(preview, c, true);
         expect(linked, code).toMatchObject({ kind: 'actual', fiscalYear: c.transparencyYear, total: recorded,
           count: actual?.projects.length, top: actual?.projects.slice(0, 5).map(p => ({ name: p.name, amount: p.amount, id: p.recordIds[0] })) });
         expect(recorded, code).toBe(actual?.total);
+        expect(preview.comparison.scope ?? 'unknown', code).toBe(scopeOf(actual!));
         expect(recorded / total, code).toBeCloseTo(c.transparency!, 6);
         expect(formatCoverageRate(recorded / total), code).toBe(formatMetricValue(c.transparency!, 'evaluationTransparency'));
       }
       if (!preview.flow) continue;
       const flow = preview.flow;
       expect(flow.fiscalYear, code).toBe(coverage[code].flowYear);
-      const years = flows.filter(y => y.kind === flow.kind && y.projects.length >= 5);
-      const year = years.find((item) => item.fiscalYear === defaultFlowYear(years))!;
+      const year = preferredFlow(flows.filter(y => y.kind === 'actual'), flows.filter(y => y.kind === 'budget'))!;
+      expect(flow.kind, code).toBe(year.kind);
+      expect(flow.scope ?? 'unknown', code).toBe(scopeOf(year));
       expect(flow.fiscalYear, code).toBe(year.fiscalYear);
       expect(flow.total, code).toBe(year.total);
       expect(flow.count, code).toBe(year.projects.length);

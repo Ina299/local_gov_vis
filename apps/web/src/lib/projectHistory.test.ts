@@ -21,6 +21,19 @@ describe('個別事業の年度推移', () => {
     for (const other of others) expect(get(other).years).toHaveLength(1);
   });
 
+  it('事業番号と担当部署欄が一致すれば局名だけの票もつなぎ、方針の字間は原文に残す', () => {
+    const old = ticket('old', [[2024, 10]], { department: '都市局 道路課' });
+    const current = ticket('current', [[2025, 20]], {
+      department: '都市局', evaluationYear: 2026,
+      evidence: [{ cell: '担当部署', rawText: '都市局　道路課' } as ProjectEvaluation['evidence'][number]],
+      ratings: [{ label: '今後の方針', value: '完　了' } as ProjectEvaluation['ratings'][number]],
+    });
+    const other = ticket('other', [[2023, 50]], { department: '都市局 土木課' });
+    const history = prepareHistory([old, other, current])(current);
+    expect(history.years.map(y => y.year)).toEqual([2024, 2025]);
+    expect(historyDecisions(history)[0].rating.value).toBe('完　了');
+  });
+
   it('所管と番号を特定できない場合は同じ票に明記された範囲に限る', () => {
     const unknown = { department: null, projectCode: null };
     const a = ticket('a', [[2023, 100], [2024, 300]], unknown);

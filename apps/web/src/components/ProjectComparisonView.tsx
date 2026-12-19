@@ -2,22 +2,24 @@
 
 import { useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { LocalGovBudget } from '@/types/budget';
-import type { ProjectEvaluation } from '@/types/evaluation';
+import type { EvaluationEvidence, EvaluationIndicator, ProjectEvaluation } from '@/types/evaluation';
 import type { ProjectComparison } from '@/lib/mapPanel';
 import { createEvaluationRequest, loadEvaluationIndex, type EvaluationLoadState } from '@/lib/evaluationLoader';
 import { loadProjectSheets, type LoadedProjects } from '@/lib/loadProjectSheets';
-import { comparisonAmounts, comparisonProjects, comparisonYears, costSegments, sharedTopics } from '@/lib/projectComparison';
-import { formatEvaluationAmount, formatEvaluationYear, safeEvaluationUrl } from '@/lib/evaluations';
+import { comparisonAmounts, comparisonProjects, comparisonYears, costSegments, ratingSection, sharedTopics } from '@/lib/projectComparison';
+import { accountSummary } from '@/lib/projectAccounts';
+import { evaluationDocumentUrl, formatEvaluationAmount, formatEvaluationYear, safeEvaluationUrl } from '@/lib/evaluations';
 import { includesTerms, normalizeSearch, searchSpellings, searchTerms } from '@/lib/projectNameSearch';
 import { needsAmountReview } from '@/lib/projectReview';
 import { formatAmount, formatShare } from '@/lib/format';
-import { projectAmountIndex, type ProjectAmountIndex } from '@/lib/projectAmountIndex';
+import { projectDepartment, projectAmountIndex, type ProjectAmountIndex } from '@/lib/projectAmountIndex';
 import { prepareHistory } from '@/lib/projectHistory';
 import { ProjectCostHistory } from './ProjectCostHistory';
 import { prepareProjectAmounts, totalFor, type AmountFilter, type ProjectAmountItem, type ProjectTotal } from '@/lib/projectAmounts';
 import { FLOW_KIND_LABEL, type FlowKind } from '@/lib/projectCostFlow';
 import { formatFigure, perPerson, populationBasis, projectFigure, type ProjectFigure } from '@/lib/projectUnits';
 import { ProjectUnitContext, ProjectUnitSwitch } from './ProjectAmount';
+import { ProjectComparisonTrend } from './ProjectComparisonTrend';
 import { ProjectBreakdown } from './ProjectBreakdown';
 import { MapDialog } from './MapDialog';
 
@@ -67,7 +69,7 @@ function TicketFinder({ name, choices, selected, onChoose }: {
   const filtered = useMemo(() => {
     const terms = searchTerms(keyword);
     return !open || !terms.length ? choices : choices.filter((p) => includesTerms(normalizeSearch(
-      [p.projectName, p.department, p.projectCode, p.evaluationYear, p.evaluatedFiscalYear, p.initialBudget?.fiscalYear].join(' ')
+      [p.projectName, projectDepartment(p), p.projectCode, p.evaluationYear, p.evaluatedFiscalYear, p.initialBudget?.fiscalYear].join(' ')
     ), terms));
   }, [choices, keyword, open]);
   const close = () => { setOpen(false); setKeyword(''); setLimit(PAGE_SIZE); };
@@ -90,7 +92,7 @@ function TicketFinder({ name, choices, selected, onChoose }: {
       <div className="sankey-body ev-ticket-list">
         {filtered.slice(0, limit).map((p) => <button key={p.id} type="button" className="ev-row" aria-pressed={selected.id === p.id}
           onClick={() => { onChoose(p.id); close(); }}>
-          <span><strong>{p.projectName}</strong><small>{ticketYear(p)}　{p.department} {p.projectCode}</small></span>
+          <span><strong>{p.projectName}</strong><small>{ticketYear(p)}　{projectDepartment(p)} {p.projectCode}</small></span>
           <b>{selected.id === p.id ? '選択中' : '選ぶ'}</b>
         </button>)}
         {!filtered.length && <p>該当する票がありません。語句を短くしてみてください。</p>}
@@ -118,14 +120,17 @@ function Ticket({ name, load, choices, selected, onChoose }: {
       {selected.evaluationYear && selected.evaluatedFiscalYear ? ` ／ 対象 ${selected.evaluatedFiscalYear}年度` : ''}
       {selected.extractionStatus === 'partial' && <> <span className="ev-partial">一部抽出</span></>}
     </small>
-    {selected.department && <small>{selected.department}</small>}
+    {selected.department && <small>{projectDepartment(selected)}</small>}
     {selected.projectCode && <small>事業番号 {selected.projectCode}</small>}
+    {!selected.initialBudget && <small>{selected.account
+      ? <Source evidence={{ ...selected.account, format: 'pdf' }}>{selected.account.label}</Source> : '会計未確認'}</small>}
+    {selected.accountSummary && <small className="ev-review">会計の総括票・集計外</small>}
     {selected.initialBudget && <small>{selected.initialBudget.account}・{selected.initialBudget.category}・{selected.initialBudget.item}</small>}
     {choices.length > PAGE_SIZE ? <TicketFinder name={name} selected={selected} choices={choices} onChoose={onChoose} />
       : choices.length > 1 && <label className="ev-ticket-options">
         <span>{choices.length.toLocaleString()}件から選ぶ</span>
         <select aria-label={`${name}の事業票`} value={selected.id} onChange={(e) => onChoose(e.target.value)}>
-          {choices.map((p, i) => <option value={p.id} key={p.id}>{i + 1}. {ticketYear(p)}　{p.projectName} {p.department}</option>)}
+          {choices.map((p, i) => <option value={p.id} key={p.id}>{i + 1}. {ticketYear(p)}　{p.projectName} {projectDepartment(p)}</option>)}
         </select>
       </label>}
   </>;
@@ -146,20 +151,61 @@ function TicketAmounts({ project }: { project: ProjectEvaluation }) {
   return figures.length ? <details><summary>この票の金額</summary>{figures}</details> : null;
 }
 
-function Ratings({ project }: { project: ProjectEvaluation }) {
-  return project.ratings.length ? project.ratings.map((r, i) => <div className="ev-compare-rating" key={i}>
-    <small>{r.kind === 'external' ? '外部評価' : '自己評価'} ・ {r.label}</small>
+type DocumentLocation = Pick<EvaluationEvidence, 'sourceUrl' | 'format' | 'page'>;
+
+function Source({ evidence, children }: { evidence: DocumentLocation; children: ReactNode }) {
+  const url = safeEvaluationUrl(evaluationDocumentUrl(evidence));
+  const page = evidence.format === 'pdf' && evidence.page ? ' ' + evidence.page + 'ページ' : '';
+  return url ? <a className="ev-field-source" href={url} rel="noopener noreferrer" target="_blank"
+    title={'原資料' + page + 'を開く'}>{children} ↗</a> : <>{children}</>;
+}
+
+type RatingSection = ReturnType<typeof ratingSection>;
+
+function Ratings({ project, section }: { project: ProjectEvaluation; section: RatingSection }) {
+  const ratings = project.ratings.filter(r => ratingSection(r) === section);
+  return ratings.length ? ratings.map((r, i) => <div className="ev-compare-rating" key={i}>
+    <small>{r.kind === 'external' ? '外部評価' : '自己評価'} ・ <Source evidence={r.evidence}>{r.label}</Source></small>
     <strong>{r.value}</strong>
     {r.scale && <small>尺度　{r.scale}</small>}
   </div>) : <Missing />;
 }
 
-function Sources({ project }: { project: ProjectEvaluation }) {
-  const urls = new Set(project.evidence.map((e) => safeEvaluationUrl(e.sourceUrl)).filter((url): url is string => !!url));
+function Indicator({ ind }: { ind: EvaluationIndicator }) {
+  return <p>
+    <Source evidence={ind.evidence}>{ind.name}</Source>
+    <small>目標 {ind.target ?? '未取得'}{ind.target != null && ind.unit}
+      {ind.targetYear && <>（{ind.targetYear}）</>}</small>
+    <small>実績 {ind.actual ?? '未取得'}{ind.actual != null && ind.unit}（{formatEvaluationYear(ind.fiscalYear)}）</small>
+  </p>;
+}
+
+function Indicators({ project, year }: { project: ProjectEvaluation; year: number | 'all' }) {
+  if (!project.indicators.length) return <Missing />;
+  const matching = project.indicators.filter(ind => year === 'all' || ind.fiscalYear === year);
+  const other = project.indicators.filter(ind => year !== 'all' && ind.fiscalYear !== year)
+    .sort((a, b) => (b.fiscalYear ?? 0) - (a.fiscalYear ?? 0));
   return <>
-    {urls.size ? Array.from(urls).map((url, i) => <a href={url} key={url} rel="noopener noreferrer" target="_blank">
-      原資料{urls.size > 1 && ` ${i + 1}`} ↗
-    </a>) : <Missing />}
+    {matching.length ? matching.map((ind, i) => <Indicator ind={ind} key={i} />)
+      : <span className="ev-compare-missing">{year}年度は未取得</span>}
+    {other.length > 0 && <details>
+      <summary>他年度・年度不明の指標 {other.length}件</summary>
+      {other.map((ind, i) => <Indicator ind={ind} key={i} />)}
+    </details>}
+  </>;
+}
+
+function Sources({ project }: { project: ProjectEvaluation }) {
+  const documents = new Map<string, EvaluationEvidence>();
+  for (const evidence of project.evidence) {
+    const url = safeEvaluationUrl(evaluationDocumentUrl(evidence));
+    if (url && !documents.has(url)) documents.set(url, evidence);
+  }
+  return <>
+    {documents.size ? Array.from(documents, ([url, evidence], i) => <div key={url}>
+      <Source evidence={evidence}>原資料{documents.size > 1 && ' ' + (i + 1)}
+        {evidence.format === 'pdf' && evidence.page ? '（' + evidence.page + 'ページ）' : null}</Source>
+    </div>) : <Missing />}
     {project.warnings.length > 0 && <details><summary>抽出時の注意 {project.warnings.length}件</summary>
       {project.warnings.map((warning, i) => <p key={i}>{warning}</p>)}
     </details>}
@@ -247,6 +293,19 @@ function HistoryLink({ projects, project, year, index }: {
   </>;
 }
 
+/** 自治体ごとに長さが異なる記述欄は冒頭をそろえ、必要な欄だけ展開できるようにする。 */
+function Narrative({ text }: { text: string | null }) {
+  const [open, setOpen] = useState(false);
+  if (!text) return <Missing />;
+  const chars = Array.from(text);
+  if (chars.length <= 110) return <p>{text}</p>;
+  return <>
+    <p>{open ? text : chars.slice(0, 90).join('') + '…'}</p>
+    <button type="button" className="text-button ev-read-more" aria-expanded={open}
+      onClick={() => setOpen(!open)}>{open ? '折りたたむ' : '全文を見る'}</button>
+  </>;
+}
+
 function Missing() {
   return <span className="ev-compare-missing">未取得</span>;
 }
@@ -271,7 +330,9 @@ export function ProjectComparisonView({ selection, budgets, onChange }: Props) {
   const measure = useMemo(() => groups.map((ps, i) => prepareProjectAmounts(ps, indices[i])), [groups, indices]);
   const summaries = useMemo(() => choices.map((ps, i) => measure[i](ps)), [choices, measure]);
   const { options, year, kind } = useMemo(() =>
-    comparisonYears(summaries.map((s) => s.totals), selection.year, selection.kind), [summaries, selection.year, selection.kind]);
+    comparisonYears(summaries.map((s) => s.totals), selection.year, selection.kind,
+      unit.scale === 'perCapita' && unit.populations ? (t, i) => projectFigure(t, codes[i], unit).value !== null : undefined),
+  [summaries, selection.year, selection.kind, codes, unit]);
   const rows = useMemo(() => {
     const kinds: FlowKind[] = kind === 'actual' ? ['actual', 'budget'] : ['budget', 'actual'];
     const years = year === 'all' ? options : [year];
@@ -306,6 +367,10 @@ export function ProjectComparisonView({ selection, budgets, onChange }: Props) {
     })}
   </tr>;
 
+  const ratings = (label: string, section: RatingSection) =>
+    selected.some(p => p?.ratings.some(r => ratingSection(r) === section)) &&
+    row(label, p => <Ratings project={p} section={section} />);
+
   return <>
     <div className="ev-compare-tools">
       <form key={query} role="search" aria-label="比較する事業名を検索"
@@ -339,6 +404,8 @@ export function ProjectComparisonView({ selection, budgets, onChange }: Props) {
       </div>}
     </div>
     <div key={query} className="sankey-body ev-compare-body" tabIndex={0} aria-label="事業の比較表">
+      {query && !loading && found > 0 && <ProjectComparisonTrend codes={codes} name={name} summaries={summaries}
+        year={year} kind={kind} onChange={(type, fy) => onChange({ ...selection, kind: type, year: fy })} />}
       <table className="ev-compare-table" aria-label="事業費と評価内容" data-size={codes.length}>
         <thead><tr>
           <th scope="col">自治体</th>
@@ -372,12 +439,16 @@ export function ProjectComparisonView({ selection, budgets, onChange }: Props) {
                   const { total, figure, items } = cells[i];
                   return <td key={code}>
                     {total?.yen != null ? <>
-                      <div className="ev-figure"><ComparisonAmount yen={total.yen} year={fy} figure={figure} /></div>
+                      <div className="ev-figure">
+                        <ComparisonAmount yen={total.yen} year={fy} figure={figure} />
+                        <small>{accountSummary(total.accounts)}</small>
+                      </div>
                       <Composition items={items} total={total} figure={figure} maximum={maximum} onChoose={(p) => {
                         choose(code, p.id);
                         requestAnimationFrame(() => document.getElementById(`ev-ticket-${code}`)?.focus());
                       }} />
                     </> : <span className="ev-figure ev-compare-missing">{selected[i] ? '金額未確認' : '—'}</span>}
+                    {!!total?.summaries && <small>会計総括{total.summaries}票を除外</small>}
                     {!!total?.review && <small className="ev-review">歳出総額を超える{total.review}事業を除外</small>}
                     {!!total?.excluded && <small>金額不一致の{total.excluded}事業を除外</small>}
                   </td>;
@@ -387,7 +458,7 @@ export function ProjectComparisonView({ selection, budgets, onChange }: Props) {
               {rows.length ? '事業名が一致し、金額を確認できた分だけを合計しました。未確認は0円と区別しています。'
                 : '年度と金額を確認できた事業がありません。'}
               {perCapita && '1人当たりは各年度内の1月1日の住民基本台帳人口で算出しています。'}
-              下の事業票を切り替えても合計は変わりません。
+              下の事業票を切り替えても合計は変わりません。評価の基準と目標年度は自治体ごとに異なります。
             </td></tr>}
             <tr><th scope="row">事業票の詳細</th>{codes.map((code, i) => <td key={code} tabIndex={-1} id={`ev-ticket-${code}`}>
               <Ticket load={loads[code]} name={name(code)} choices={choices[i]} selected={selected[i]}
@@ -398,14 +469,13 @@ export function ProjectComparisonView({ selection, budgets, onChange }: Props) {
               </>}
             </td>)}</tr>
             {found > 0 && <>
-              {row('自治体の評価', (p) => <Ratings project={p} />)}
-              {row('目的・内容', (p) => p.purpose || p.activities
-                ? <>{p.purpose && <p>{p.purpose}</p>}{p.activities && <p>{p.activities}</p>}</> : <Missing />)}
-              {row('成果・指標', (p) => p.outcomes || p.indicators.length
-                ? <>{p.outcomes && <p>{p.outcomes}</p>}{p.indicators.map((ind, i) => <p key={i}>
-                  {ind.name}（{formatEvaluationYear(ind.fiscalYear)}）
-                  <small>目標 {ind.target ?? '未取得'} ／ 実績 {ind.actual ?? '未取得'} {ind.unit}</small>
-                </p>)}</> : <Missing />)}
+              {selected.some(p => p?.purpose) && row('目的', p => <Narrative key={p.id} text={p.purpose} />)}
+              {selected.some(p => p?.activities) && row('事業内容', p => <Narrative key={p.id} text={p.activities} />)}
+              {selected.some(p => p?.outcomes) && row('成果・課題', p => <Narrative key={p.id} text={p.outcomes} />)}
+              {selected.some(p => p?.indicators.length) && row('指標・目標と実績', p => <Indicators key={p.id + year} project={p} year={year} />)}
+              {ratings('達成状況', 'achievement')}
+              {ratings('今後の方針', 'direction')}
+              {ratings('その他の評価', 'other')}
               {row('出典', (p) => <Sources project={p} />)}
             </>}
           </>}

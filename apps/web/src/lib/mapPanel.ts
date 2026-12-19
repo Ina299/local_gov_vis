@@ -1,5 +1,5 @@
 import type { TrendOptions } from './budgetYearChanges';
-import type { FlowKind } from './projectCostFlow';
+import type { FlowKind, FlowScope } from './projectCostFlow';
 import type { AmountFilter } from './projectAmounts';
 import type { CoverageEntry, EvaluationPreview } from './evaluationCoverage';
 import { COST_FLOW_ANCHOR } from './evaluationCoverage';
@@ -19,11 +19,14 @@ export function readAmountFilter(params: URLSearchParams): AmountFilter {
   const year = params.get('amountYear');
   return {
     kind: kind === 'budget' || kind === 'actual' ? kind : undefined,
+    ...(params.get('amountOnly') === '1' ? { confirmedOnly: true } : {}),
     year: year && /^[12]\d{3}$/.test(year) ? Number(year) : undefined,
   };
 }
 
 export function writeAmountFilter(params: URLSearchParams, filter: AmountFilter) {
+  for (const key of ['amountOnly', 'amountKind', 'amountYear']) params.delete(key);
+  if (filter.confirmedOnly) params.set('amountOnly', '1');
   if (filter.kind) params.set('amountKind', filter.kind);
   if (filter.year) params.set('amountYear', String(filter.year));
 }
@@ -66,7 +69,7 @@ export function writeProjectComparison(params: URLSearchParams, comparison: Proj
 export type MapPanel =
   | { tab: 'flow' }
   | ({ tab: 'changes' } & TrendOptions)
-  | { tab: 'costs'; recordId?: string; kind?: FlowKind; fiscalYear?: number }
+  | { tab: 'costs'; recordId?: string; kind?: FlowKind; fiscalYear?: number; account?: FlowScope }
   | { tab: 'projects'; query?: string; nameOnly?: boolean; evaluationYear?: string; fiscalYear?: string }
   | { tab: 'sources'; source?: string };
 
@@ -111,8 +114,10 @@ export function readMapPanel(params: URLSearchParams, hash = ''): MapPanel | nul
     case 'costs': {
       const kind = params.get('kind');
       const year = params.get('fy') ?? '';
+      const account = params.get('account');
       return {
         tab: 'costs', recordId: params.get('record') || undefined,
+        ...(account && /^(all|ordinary|general|special|enterprise|unknown)$/.test(account) ? { account: account as FlowScope } : {}),
         kind: kind === 'budget' || kind === 'actual' ? kind : undefined,
         fiscalYear: /^\d{4}$/.test(year) ? Number(year) : undefined,
       };
@@ -152,6 +157,7 @@ export function writeMapPanel(params: URLSearchParams, panel: MapPanel) {
     if (panel.fiscalYear) params.set('fy', panel.fiscalYear);
   }
   if (panel.tab === 'costs') {
+    if (panel.account) params.set('account', panel.account);
     if (panel.recordId) params.set('record', panel.recordId);
     if (panel.kind) params.set('kind', panel.kind);
     if (panel.fiscalYear) params.set('fy', String(panel.fiscalYear));

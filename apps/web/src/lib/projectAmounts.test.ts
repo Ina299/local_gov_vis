@@ -72,9 +72,24 @@ describe('annual project amounts', () => {
     expect(amountOptions([[], []]).year).toBeUndefined();
   });
 
+  it('separates known accounts, retains unconfirmed amounts and leaves summaries out of every view', () => {
+    const account = { kind: 'general' as const, label: '一般会計', page: 1, sourceUrl: 'https://example.org/a.pdf' };
+    const general = ticket('庶務費', [amount(70)], { account });
+    const special = ticket('庶務費', [amount(30)], { account: { ...account, kind: 'special', label: '介護保険' } });
+    const summary = ticket('会計総括', [amount(300)], { accountSummary: true });
+    const unclear = ticket('繰出金', [amount(10)]);
+    for (const group of [[general, special, summary, unclear], [unclear, summary, general, special]]) {
+      const result = summarize(...group);
+      expect(result.totals[0]).toMatchObject({ yen: 110, projects: 3, summaries: 1, accounts: { general: 70, special: 30, unknown: 10 } });
+      expect(result.breakdown(actual).map(item => item.yen)).toEqual([70, 30, 10]);
+      expect(result.membership('actual').get(2024)?.size).toBe(3);
+    }
+    expect(summarize(summary).totals[0]).toMatchObject({ yen: null, summaries: 1, projects: 0 });
+  });
+
   it('uses stable color bands including distinct zero and missing data', () => {
-    const colors = [null, 0, 1, 1e6, 1e7, 1e8].map((n) => amountBand(n).color);
-    expect(new Set(colors).size).toBe(6);
+    const colors = [null, 0, 1, 1e6, 1e7, 3e7, 5e7, 1e8, 1e9].map((n) => amountBand(n).color);
+    expect(new Set(colors).size).toBe(9);
     expect(amountBand(undefined)).toBe(amountBand(null));
     expect(amountBand(999_999)).toBe(amountBand(1));
   });

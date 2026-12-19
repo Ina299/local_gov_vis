@@ -8,7 +8,7 @@ export interface HistoryAmount {
   kind: FlowKind;
   year: number;
   yen: number | null;
-  excluded?: '金額不一致' | '要確認';
+  excluded?: '金額不一致' | '要確認' | '会計総括';
 }
 
 export interface HistoryYear {
@@ -40,7 +40,7 @@ export function prepareHistory(projects: ProjectEvaluation[], index: ProjectAmou
     groups.get(key)!.records.push(p);
     return key;
   });
-  for (const [year, kind, yen, copies] of index.rows) {
+  for (const [year, kind, yen, copies, scope] of index.rows) {
     const order = recordOrder(year);
     for (const i of copies) {
       const project = projects[i];
@@ -52,7 +52,7 @@ export function prepareHistory(projects: ProjectEvaluation[], index: ProjectAmou
       }
       const prev = row[kind];
       if (prev && order(prev.project, project) <= 0) continue;
-      const excluded = yen === null ? '金額不一致'
+      const excluded = scope === 'summary' ? '会計総括' : yen === null ? '金額不一致'
         : needsAmountReview(project.municipalityCode, kind, year, yen) ? '要確認' : undefined;
       row[kind] = { project, year, kind, yen: excluded ? null : yen, excluded };
     }
@@ -82,7 +82,7 @@ export function historyRows(history: ProjectHistory, unit: ProjectUnit) {
 /** 金額が途切れても新規・終了は推定しない。自治体が示す事業の方向性を、資料の年度・表現のまま返す。 */
 export function historyDecisions(history: ProjectHistory) {
   return history.records.flatMap(project => project.ratings.flatMap(rating =>
-    /新規|継続|廃止|終了|完了|休止/.test(rating.value) && rating.value.length <= 40
+    /新規|継続|廃止|終了|完了|休止/.test(rating.value.replace(/\s+/g, '')) && rating.value.length <= 40
       ? [{ project, rating, year: project.evaluationYear ?? project.evaluatedFiscalYear }] : [])
   ).sort((a, b) => (b.year ?? 0) - (a.year ?? 0));
 }

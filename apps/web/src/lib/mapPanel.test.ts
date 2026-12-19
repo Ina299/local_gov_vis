@@ -30,6 +30,8 @@ describe('project comparisons on the map', () => {
     expect(readAmountFilter(new URLSearchParams('amountYear=20&amountKind=fullCost'))).toEqual({});
     const sheet = new URLSearchParams();
     writeMapPanel(sheet, { tab: 'projects', fiscalYear: '2022' });
+    writeAmountFilter(sheet, { kind: 'budget', year: 2025, confirmedOnly: true });
+    expect(readAmountFilter(sheet)).toEqual({ kind: 'budget', year: 2025, confirmedOnly: true });
     writeAmountFilter(sheet, { kind: 'actual', year: 2024 });
     expect(readMapPanel(sheet)).toMatchObject({ tab: 'projects', fiscalYear: '2022' });
     expect(readAmountFilter(sheet)).toEqual({ kind: 'actual', year: 2024 });
@@ -92,6 +94,7 @@ describe('evaluation links on the map', () => {
       { tab: 'projects', query: '学校 予算', evaluationYear: '2024', fiscalYear: 'unknown' },
       { tab: 'projects', query: '給食費 無償化', nameOnly: true },
       { tab: 'costs', kind: 'actual', fiscalYear: 2019, recordId: 'source-2019' },
+      { tab: 'costs', kind: 'actual', fiscalYear: 2025, account: 'special' },
     ];
     for (const panel of cases) {
       const params = new URLSearchParams('v=03&sel=03203&m=evaluationCoverage');

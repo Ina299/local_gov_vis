@@ -3,6 +3,7 @@
  * 評価の事業別金額は決算書の款・項・目と結びつかないため、収支図とは独立した図にする。
  * 合計は「収録できた事業の決算額（予算額）」であり、歳出総額ではない。決算額と予算額は別の図として切り替える（混ぜない）。
  */
+import type { AccountScope } from './projectAccounts';
 import { historyKey } from './projectHistory';
 import { needsAmountReview, type ExpenditureLimits } from './projectReview';
 import type { ProjectEvaluation } from '@/types/evaluation';
@@ -12,6 +13,7 @@ export type { FlowKind } from './projectAmountIndex';
 export const FLOW_KIND_LABEL: Record<FlowKind, string> = { actual: '決算額', budget: '予算額' };
 
 export interface FlowProject {
+  account?: AccountScope;
   key: string;
   name: string;
   department: string;
@@ -28,6 +30,7 @@ export interface CostFlowYear {
   total: number;
   /** 同じ事業の再掲で金額が食い違い、集計から外した事業数 */
   conflicting: number;
+  summaries?: number;
   /** 同年度の歳出総額を単独で上回り、確認まで合計に含めない事業。 */
   review?: FlowProject[];
   /** 1 つの記録に同じ年度・同じ区分の金額が複数あり、どれか決められず外した記録数 */
@@ -59,12 +62,16 @@ export function costFlowYears(projects: ProjectEvaluation[], minimumProjects = 5
   limits?: ExpenditureLimits, index = projectAmountIndex(projects)): CostFlowYear[] {
   const byYear = new Map<number, CostFlowYear>();
   const { rows, keys } = index;
-  for (const [fiscalYear, type, amount, copies] of rows) {
+  for (const [fiscalYear, type, amount, copies, scope] of rows) {
     if (type !== kind || amount === 0) continue;
     let year = byYear.get(fiscalYear);
     if (!year) {
       year = { fiscalYear, kind, total: 0, projects: [], conflicting: 0, ambiguous: 0, review: [] };
       byYear.set(fiscalYear, year);
+    }
+    if (scope === 'summary') {
+      year.summaries = (year.summaries ?? 0) + 1;
+      continue;
     }
     if (amount === null) {
       if (copies.length === 1) year.ambiguous++;
@@ -79,7 +86,7 @@ export function costFlowYears(projects: ProjectEvaluation[], minimumProjects = 5
     const item: FlowProject = {
       key: keys[source], name: indexedProjectName(p, keys[source]), department,
       group: p.initialBudget ? `${p.initialBudget.category}（款）` : departmentGroup(department),
-      amount, records: records.length, recordIds: records.map(r => r.id),
+      ...(scope && { account: scope }), amount, records: records.length, recordIds: records.map(r => r.id),
     };
     if (needsAmountReview(p.municipalityCode, kind, fiscalYear, amount, limits)) {
       year.review!.push(item);
@@ -93,10 +100,51 @@ export function costFlowYears(projects: ProjectEvaluation[], minimumProjects = 5
   return years.sort((a, b) => b.fiscalYear - a.fiscalYear);
 }
 
-/** 図を出せる区分（予算額を優先）。どちらもなければ null */
+export type FlowScope = AccountScope | 'all';
+
+export function costScopes(year: CostFlowYear) {
+  const scopes = new Set(year.projects.map(p => p.account ?? 'unknown'));
+  return (['ordinary', 'general', 'special', 'enterprise', 'unknown'] as const).filter(key => scopes.has(key));
+}
+
+export function scopeOf(year: CostFlowYear): FlowScope {
+  const keys = costScopes(year);
+  return keys.length === 1 ? keys[0] : 'all';
+}
+
+/** 普通会計決算との参考比較には一般会計の個票を優先し、他の会計や未確認分を足さない。 */
+export function scopedFlow(year: CostFlowYear, selected?: FlowScope): CostFlowYear {
+  const allowed = costScopes(year);
+  if (allowed.length < 2 || selected === 'all') return year;
+  const scope = selected && allowed.includes(selected) ? selected : allowed.find(k => k === 'ordinary' || k === 'general');
+  if (!scope) return year;
+  const projects = year.projects.filter(p => (p.account ?? 'unknown') === scope);
+  return { ...year, projects, total: projects.reduce((sum, p) => sum + p.amount, 0) };
+}
+
+/** 会計欄を抽出できていない資料は「会計未確認」の参考比率とする。 */
+export function canCompareExpenditure(year: CostFlowYear) {
+  const scope = scopeOf(year);
+  return scope === 'ordinary' || scope === 'general' || scope === 'unknown';
+}
+
+/** 地図のプレビューと開いた直後の図で、会計・区分・年度を一致させる。 */
+export function preferredFlow(actual: CostFlowYear[], budget: CostFlowYear[]) {
+  const eligible = (years: CostFlowYear[]) => years.map(y => scopedFlow(y)).filter(y => y.projects.length >= 5);
+  const results = eligible(actual);
+  // 決算は会計を確認できた最新年度から。会計未確認の資料では従来どおり予算を優先する。
+  const verified = results.find(y => scopeOf(y) === 'ordinary' || scopeOf(y) === 'general');
+  if (verified) return verified;
+  const plans = eligible(budget);
+  const years = plans.length ? plans : results;
+  const year = defaultFlowYear(years);
+  return years.find(y => y.fiscalYear === year);
+}
+
 export function defaultFlowKind(projects: ProjectEvaluation[]): FlowKind | null {
-  if (costFlowYears(projects, 5, 'budget').length) return 'budget';
-  return costFlowYears(projects, 5, 'actual').length ? 'actual' : null;
+  const index = projectAmountIndex(projects);
+  return preferredFlow(costFlowYears(projects, 5, 'actual', undefined, index),
+    costFlowYears(projects, 5, 'budget', undefined, index))?.kind ?? null;
 }
 
 /** 区分をまたいで同じ年度が選べれば維持する。なければ事業数が最多の年度（同数なら新しい年度）。 */
@@ -126,7 +174,7 @@ export interface FlowLayout { filters: FlowFilter[]; nodes: FlowNode[]; ribbons:
 /** 横方向は viewBox の比率、縦方向は CSS px。最小行高は棒・ラベル・操作領域で共通。 */
 export const FLOW = { width: 1000, top: 4, row: 24, gap: 4, nodeW: 12, x: [12, 245, 586] as const };
 
-export interface ExpenditureShare { total: number; ratio: number }
+export interface ExpenditureShare { total: number; ratio: number; approximate?: boolean }
 
 /** 歳出総額のうち収録できた事業の割合。比べられない（未収録・収録額が上回る）ときは null */
 export function budgetContext(recordedTotal: number, totalExpenditure: number | undefined): ExpenditureShare | null {

@@ -82,7 +82,7 @@ export interface CoverageEntry {
   level: number;
   flowYear?: number;
   /**
-   * 事業別決算額の収録率: 評価資料から事業別に読み取れた決算額の合計 ÷ 歳出総額（決算）。比べられる年度のうち最も高い年度の値。
+   * 事業別決算額の収録率: 評価資料から事業別に読み取れた決算額の合計 ÷ 歳出総額（決算）。同年度・会計確認済みの順に優先し、同条件では最も高い割合。
    * 0 は読み取れた決算額がない。省略は比べられない（決算額はあるが歳出総額の収録年度と重ならない等）
    */
   transparency?: number;
@@ -92,11 +92,12 @@ export interface CoverageEntry {
 }
 
 /**
- * 事業別決算額の収録率を計算する: 年度ごとの「読み取れた決算額の合計」を歳出総額（決算）で割り、比べられる年度のうち最も高い値を返す。
+ * 事業別決算額の収録率を計算する: 年度ごとの「読み取れた決算額の合計」を歳出総額（決算）で割り、同年度、会計確認済み、割合の順で選ぶ。
  * その年度の歳出総額が未収録（決算の公表待ち）なら、2 年以内の直近の年度の歳出総額で代える（totalYear に残す）。
  * 0 は読み取れた決算額がない。null は比べられない（歳出総額がない・収録額が歳出総額を上回る）
  */
-export function transparencyOf(recordedByYear: Record<string, number>, totalsByYear: Record<string, number> | undefined): { ratio: number; year: number; totalYear: number } | null | 0 {
+export function transparencyOf(recordedByYear: Record<string, number>, totalsByYear: Record<string, number> | undefined,
+  verified?: ReadonlySet<number>): { ratio: number; year: number; totalYear: number } | null | 0 {
   const years = Object.keys(recordedByYear).filter((y) => recordedByYear[y] > 0);
   if (!years.length) return 0;
   let best: { ratio: number; year: number; totalYear: number } | null = null;
@@ -107,11 +108,12 @@ export function transparencyOf(recordedByYear: Record<string, number>, totalsByY
     // 収録額が歳出総額を上回る年度は、年度の対応がずれている可能性があるため比べない
     if (recordedByYear[y] > total) continue;
     const ratio = recordedByYear[y] / total;
-    // 同じ年度の歳出総額で割れる年度を優先し、その中で割合が高い（同じなら新しい）年度
-    const rank = (c: { ratio: number; year: number; totalYear: number }) => [Number(c.totalYear === c.year), c.ratio, c.year];
+    // 同年度の比較を優先し、次に会計を確認できた年度を選ぶ。
+    const rank = (c: { year: number; totalYear: number }) =>
+      Number(c.totalYear === c.year) * 2 + Number(verified?.has(c.year) ?? false);
     const cand = { ratio, year: Number(y), totalYear };
-    const [a1, a2, a3] = rank(cand); const [b1, b2, b3] = best ? rank(best) : [-1, -1, -1];
-    if (a1 > b1 || (a1 === b1 && (a2 > b2 || (a2 === b2 && a3 > b3)))) best = cand;
+    if (!best || rank(cand) > rank(best) || (rank(cand) === rank(best) &&
+      (ratio > best.ratio || (ratio === best.ratio && cand.year > best.year)))) best = cand;
   }
   return best;
 }
@@ -155,9 +157,10 @@ export interface EvaluationPreview {
   otherTexts: number;
   pages: number;
   records: number;
-  comparison?: { recorded: number; total: number; flow?: EvaluationPreview['flow'] };
+  comparison?: { recorded: number; total: number; scope?: import('./projectCostFlow').FlowScope; flow?: EvaluationPreview['flow'] };
   flow?: {
     kind: FlowKind;
+    scope?: import('./projectCostFlow').FlowScope;
     fiscalYear: number;
     total: number;
     count: number;

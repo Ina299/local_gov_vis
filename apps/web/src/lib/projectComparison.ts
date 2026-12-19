@@ -1,4 +1,4 @@
-import type { ProjectEvaluation } from '@/types/evaluation';
+import type { EvaluationRating, ProjectEvaluation } from '@/types/evaluation';
 import { EMPTY_EVALUATION_FILTERS, filterEvaluations } from './evaluations';
 import { amountOptions, prepareProjectAmounts, totalFor, type ProjectAmountItem, type ProjectTotal } from './projectAmounts';
 import type { FlowKind } from './projectCostFlow';
@@ -40,6 +40,14 @@ export function comparisonAmounts(project: ProjectEvaluation, kind: FlowKind, ye
   return project.amounts.filter((a) => a.kind === kind && a.fiscalYear === year && a.amountYen !== null);
 }
 
+/** 原文の見出しで配置だけを決める。評価値から達成度や今後の判断を推定しない。 */
+export function ratingSection(rating: EvaluationRating) {
+  const label = rating.label.normalize('NFKC').replace(/\s/g, '');
+  if (/方向性|改善方向|事業の方向|方針|今後の進め方|次年度の見通し|今後の取組|継続の可否/.test(label)) return 'direction';
+  if (/達成|進捗状況|進捗度/.test(label)) return 'achievement';
+  return 'other';
+}
+
 export interface CostSegment {
   label: string;
   yen: number;
@@ -59,11 +67,12 @@ export function costSegments(items: ProjectAmountItem[], total: number): CostSeg
 }
 
 /** 明示された金額年度は金額が未確認でも保つ。共通年度がなければ年度ごとに分けて表示する。 */
-export function comparisonYears(groups: ProjectTotal[][], selected?: number | 'all', kind?: FlowKind) {
+export function comparisonYears(groups: ProjectTotal[][], selected?: number | 'all', kind?: FlowKind,
+  comparable?: (total: ProjectTotal, index: number) => boolean) {
   const years = new Set(groups.flatMap((totals) => totals.map((t) => t.year)));
   if (typeof selected === 'number') years.add(selected);
   const options = Array.from(years).sort((a, b) => b - a);
-  const period = amountOptions(groups, { kind });
+  const period = amountOptions(groups, { kind }, comparable);
   const overlap = period.year && period.byKind[period.kind].get(period.year);
   const year = selected ?? (overlap && overlap > 1 ? period.year : 'all');
   return { options, year, kind: period.kind };

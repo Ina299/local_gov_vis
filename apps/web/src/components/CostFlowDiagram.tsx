@@ -61,7 +61,7 @@ export const CostFlowDiagram = memo(function CostFlowDiagram({ layout, context, 
       {compact ? <div className="cost-compact-totals">
         {context && <>
           <span>歳出総額（決算）<b>{formatAmount(context.total)}</b></span>
-          <span>{kind === 'budget' ? '参考比率' : 'うち収録'}<b>{formatCoverageRate(context.ratio)}</b></span>
+          <span>{context.approximate || kind === 'budget' ? '参考比率' : 'うち収録'}<b>{formatCoverageRate(context.ratio)}</b></span>
         </>}
         <span>{root.count.toLocaleString()}事業の{kind === 'budget' ? '予算額' : '決算額'}<b>{formatAmount(root.amount)}</b></span>
       </div> : <div className="cost-columns" style={{ gridTemplateColumns: `${header.join(' ')} 1fr` }}>
@@ -95,7 +95,7 @@ export const CostFlowDiagram = memo(function CostFlowDiagram({ layout, context, 
         {context && <>
           {!compact && <div className="cost-budget-label" style={{ left: xPercent(budgetX), top: root.y }}>
             <b>{formatAmount(context.total)}</b>
-            <span>{kind === 'budget' ? '参考比率' : 'うち収録'} <strong>{formatCoverageRate(context.ratio)}</strong></span>
+            <span>{context.approximate || kind === 'budget' ? '参考比率' : 'うち収録'} <strong>{formatCoverageRate(context.ratio)}</strong></span>
           </div>}
           {context.ratio < 1 && <span className="cost-zoom" aria-hidden="true" style={{
             left: xPercent((budgetX + FLOW.nodeW + x[0]) / 2), top: root.y + (root.h + slice) / 4,

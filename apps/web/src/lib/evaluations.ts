@@ -5,6 +5,7 @@ import type {
   EvaluationSourceStatus,
   ProjectEvaluation,
 } from '@/types/evaluation';
+import { projectDepartment } from './projectAmountIndex';
 import { includesTerms, normalizeSearch, searchTerms } from './projectNameSearch';
 
 export const EVALUATION_STATUS_LABELS: Record<AcquisitionStatus, string> = {
@@ -48,7 +49,7 @@ export function filterEvaluations(
     let text = searchTexts.get(project);
     if (text === undefined) {
       text = normalizeSearch([
-        project.projectName, project.projectCode, project.municipalityName, project.department,
+        project.projectName, project.projectCode, project.municipalityName, projectDepartment(project), project.account?.label,
         project.initialBudget?.category, project.initialBudget?.item, project.initialBudget?.account,
         project.purpose, project.activities, project.outcomes,
         ...project.indicators.flatMap((indicator) => [indicator.name, indicator.target, indicator.actual]),
@@ -108,7 +109,7 @@ export function formatEvaluationTimestamp(value: string | null): string {
 
 /** Treat source links as untrusted data, even when rendered from a local static file. */
 /** 既存のページ指定やビューア固有のフラグメントを保ち、PDFで原典ページが確定した場合だけ移動する。 */
-export function evaluationDocumentUrl({ sourceUrl, format, page }: EvaluationEvidence) {
+export function evaluationDocumentUrl({ sourceUrl, format, page }: Pick<EvaluationEvidence, 'format' | 'sourceUrl' | 'page'>) {
   return format === 'pdf' && page != null && Number.isSafeInteger(page) && page > 0 && !sourceUrl.includes('#')
     ? sourceUrl + '#page=' + page : sourceUrl;
 }
@@ -160,6 +161,11 @@ export function parseEvaluationDataset(value: unknown): EvaluationDataset {
         && isNumber(document.projectCount) && isString(document.message)))
     && isArrayOf(value.projects, (project) => isRecord(project)
       && isInitialBudget(project.initialBudget)
+      && (project.account === undefined || (isRecord(project.account)
+        && isString(project.account.kind) && ['ordinary', 'general', 'special', 'enterprise'].includes(project.account.kind)
+        && isString(project.account.label) && !!project.account.label.trim() && isString(project.account.sourceUrl)
+        && !!safeEvaluationUrl(project.account.sourceUrl) && Number.isInteger(project.account.page) && Number(project.account.page) > 0))
+      && (project.accountSummary === undefined || typeof project.accountSummary === 'boolean')
       && ['id', 'municipalityCode', 'municipalityName', 'projectName'].every((key) => isString(project[key]))
       && ['projectCode', 'department', 'purpose', 'activities', 'outcomes'].every((key) => isNullableString(project[key]))
       && isNullableNumber(project.evaluationYear) && isNullableNumber(project.evaluatedFiscalYear)
@@ -172,6 +178,7 @@ export function parseEvaluationDataset(value: unknown): EvaluationDataset {
       && isArrayOf(project.indicators, (indicator) => isRecord(indicator)
         && isString(indicator.name) && isNullableNumber(indicator.fiscalYear)
         && ['target', 'actual', 'unit'].every((key) => isNullableString(indicator[key]))
+        && (indicator.targetYear === undefined || isString(indicator.targetYear))
         && isEvidence(indicator.evidence))
       && isArrayOf(project.ratings, (rating) => isRecord(rating)
         && ['self', 'external'].includes(String(rating.kind))

@@ -87,6 +87,7 @@ interface BudgetMapProps {
   highlighted?: ReadonlySet<string> | null;
   projectQuery?: string;
   projectMatches?: ProjectMatches;
+  projectPreview?: string | null;
   projectPeriod: AmountOptions;
   picks?: string[];
   onStartComparison?: () => void;
@@ -427,6 +428,48 @@ function ProjectMarkers({ features, matches, onSelect }: {
   return null;
 }
 
+/** 検索行の一時強調。既存の地図を描き直さず、選択や拡大率を変えない。 */
+function ProjectPreview({ code, features, match }: { code: string; features: GeoFeature[]; match: ProjectMatch }) {
+  const map = useMap();
+  useEffect(() => {
+    const targets = features.filter(f => f.properties.code === code);
+    const { center, name } = targets[0]?.properties ?? {};
+    if (!center) return;
+    const layer = L.layerGroup().addTo(map);
+    for (const target of targets) {
+      L.geoJSON(target as GeoJSON.Feature, {
+        interactive: false, style: { color: '#102d4b', fillColor: '#ffce41', fillOpacity: 0.74, weight: 2 },
+      }).addTo(layer);
+    }
+    const point = center as [number, number];
+    L.circleMarker(point, { radius: 12, fill: false, weight: 5, color: '#fff', interactive: false }).addTo(layer);
+    L.circleMarker(point, { radius: 12, fill: false, weight: 3, color: '#163962', interactive: false }).addTo(layer);
+    const label = document.createElement('span');
+    const city = document.createElement('strong');
+    city.textContent = name ?? code;
+    label.append(city);
+    if (match.total) {
+      const period = document.createElement('small');
+      period.textContent = match.total.year + '年度 ' + FLOW_KIND_LABEL[match.total.kind];
+      label.append(period);
+    }
+    const amount = document.createElement('b');
+    amount.textContent = match.total?.yen != null && match.figure ? formatFigure(match.figure) : '金額未確認';
+    label.append(amount);
+    const below = map.latLngToContainerPoint(point).y < 90;
+    const tooltip = L.tooltip({ className: 'ev-preview-label', direction: below ? 'bottom' : 'top',
+      offset: [0, below ? 14 : -14], interactive: false })
+      .setLatLng(point).setContent(label).addTo(layer);
+    return () => {
+      // Leaflet は通常の吹き出しをフェードアウトする。行を移る際は前の名称を残さない。
+      const label = tooltip.getElement();
+      layer.remove();
+      label?.remove();
+    };
+  }, [map, code, features, match]);
+  return null;
+}
+
 /** 全国図では隣接する市区町村が同じ点に集まる。番号だけずらし引出線で地図と結ぶ。 */
 function ComparisonPins({ codes, features }: { codes: string[]; features: GeoFeature[] }) {
   const map = useMap();
@@ -717,6 +760,7 @@ export default function BudgetMap({
   highlighted = null,
   projectQuery,
   projectMatches,
+  projectPreview,
   projectPeriod,
   picks,
   onStartComparison,
@@ -735,7 +779,8 @@ export default function BudgetMap({
   // 自治体名から別の団体を直接選んだときはその地形も表示する。
   const hitsOnly = viewKey === 'nation-muni' && !!projectQuery;
   const additionalCode = hitsOnly && selectedCode && !projectMatches?.[selectedCode] ? selectedCode : '';
-  const shapeKey = hitsOnly ? JSON.stringify([viewKey, projectQuery, !!projectMatches, additionalCode]) : viewKey;
+  // React Leaflet は GeoJSON の data を差し替えない。表示対象そのものが変わる場合だけ再作成。
+  const shapeKey = hitsOnly ? JSON.stringify([viewKey, projectQuery, projectMatches && Object.keys(projectMatches), additionalCode]) : viewKey;
   const visibleFeatures = useMemo(() => hitsOnly
     ? features.filter(({ properties: { code } }) => projectMatches?.[code] || code === additionalCode)
     : features, [features, hitsOnly, projectMatches, additionalCode]);
@@ -1120,6 +1165,18 @@ export default function BudgetMap({
     fill: false, color: thinBorders ? '#435a4e' : '#333333', weight: thinBorders ? 0.65 : 2,
   }), [thinBorders]);
 
+  const bandCounts = useMemo(() => {
+    if (!projectQuery || !projectMatches) return null;
+    const count = new Map<string, number>();
+    for (const code of Array.from(budgetsByCode.keys())) {
+      const hit = projectMatches[code];
+      if (!hit) continue;
+      const { color } = amountBand(hit.figure?.value, projectPeriod.scale);
+      count.set(color, (count.get(color) ?? 0) + 1);
+    }
+    return count;
+  }, [projectQuery, projectMatches, projectPeriod.scale, budgetsByCode]);
+
   // 凡例の階級ラベルを生成
   const legendItems = useMemo(() => {
     if (projectQuery) return amountBands(projectPeriod.scale);
@@ -1232,6 +1289,8 @@ export default function BudgetMap({
         )}
         {compact && viewKey === 'nation-muni' && projectMatches && !selectedCode &&
           <ProjectMarkers features={preparedFeatures} matches={projectMatches} onSelect={onSelectCode} />}
+        {projectPreview && !selectedCode && projectMatches?.[projectPreview] &&
+          <ProjectPreview code={projectPreview} features={preparedFeatures} match={projectMatches[projectPreview]} />}
         {picks && <ComparisonPins codes={picks} features={preparedFeatures} />}
       </MapContainer>
       {evaluation && <div className="ev-map-tools">
@@ -1242,7 +1301,7 @@ export default function BudgetMap({
           : <button type="button" onClick={() => { if (mapRef.current) fitJapan(mapRef.current); }}>全国表示</button>}
       </div>}
       {legendItems.length > 0 && (
-        <div className="legend" role="group" aria-label="凡例">
+        <div className={projectQuery ? 'legend ev-money-legend' : 'legend'} role="group" aria-label="凡例">
           <div className="legend-title" title={legendTitle}>
             <span>{legendTitle}</span>
             {evaluation && !projectQuery && <span className="ev-short-label">
@@ -1256,6 +1315,7 @@ export default function BudgetMap({
               {evaluation && <span className="ev-short-label">
                 {projectQuery ? amountBands(projectPeriod.scale)[index].short : metricKey === 'evaluationTransparency' ? compactRates[index] : compactCoverage[index]}
               </span>}
+              {bandCounts && <b className="ev-band-count">{bandCounts.get(color) ?? 0}<span>団体</span></b>}
             </div>
           ))}
           {!evaluation && <div className="legend-item">

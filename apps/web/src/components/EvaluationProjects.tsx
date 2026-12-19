@@ -6,6 +6,7 @@ import { evaluationYearOptions, filterEvaluations, formatEvaluationAmount, forma
 import { readSelectedProjects } from '@/lib/evaluationSelection';
 import type { LoadedProjects } from '@/lib/loadProjectSheets';
 import type { EvaluationPanel } from '@/lib/mapPanel';
+import { accountSummary } from '@/lib/projectAccounts';
 import { prepareProjectAmounts, totalFor } from '@/lib/projectAmounts';
 import { FLOW_KIND_LABEL } from '@/lib/projectCostFlow';
 import { ProjectBreakdown } from './ProjectBreakdown';
@@ -126,6 +127,7 @@ function ProjectSearch({ dataset, code, name, search, active, onPanelChange }: {
       <span>{mapPeriod.year}年度 {FLOW_KIND_LABEL[mapPeriod.kind]}{unit.scale === 'total' ? '合計' : '・1人当たり'}</span>
       {total?.yen != null ? <>
         <strong>{formatFigure(figure)}</strong>
+        <small>{accountSummary(total.accounts)}</small>
         {unit.scale === 'perCapita' && <small>総額 {formatEvaluationAmount(total.yen)}
           {figure.population && ' ／ ' + populationBasis(total.year, figure.population)}</small>}
         <ProjectBreakdown items={items} total={total} onChoose={(project) => {
@@ -133,6 +135,7 @@ function ProjectSearch({ dataset, code, name, search, active, onPanelChange }: {
           requestAnimationFrame(() => document.getElementById('evaluation-results-title')?.focus());
         }} />
       </> : <strong>金額未確認</strong>}
+      {!!total?.summaries && <small>会計総括{total.summaries}票を除外</small>}
       {!!total?.review && <small className="ev-review">歳出総額を超える{total.review}事業を除外</small>}
       {!!total?.excluded && <small>金額不一致の{total.excluded}事業を除外</small>}
     </div>}

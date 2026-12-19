@@ -121,10 +121,11 @@ export default function Home({ initialView = 'map', initialMetric = 'expenditure
   const [keyword, setKeyword] = useState('');
   const projectQuery = view.level !== 'municipal' && metricKey === 'evaluationCoverage' ? keyword : '';
   const [amountFilter, setAmountFilter] = useState<AmountFilter>({});
+  const [projectPreview, setProjectPreview] = useState<string | null>(null);
   const projectUnit = useProjectUnit();
   const { setScale: setProjectScale } = projectUnit;
   const { matches: searchHits, retry: retryProjectSearch } = useProjectNameSearch(projectQuery);
-  const { matches: projectMatches, period } = useMemo(() =>
+  const { matches: projectMatches, allMatches, period } = useMemo(() =>
     projectSearchView(searchHits, view.level === 'nationMuni', amountFilter, projectUnit), [searchHits, view.level, amountFilter, projectUnit]);
   useEffect(() => {
     if (!loadingDrilldown) {
@@ -321,6 +322,8 @@ export default function Home({ initialView = 'map', initialMetric = 'expenditure
       ? projectQuery ? projectMatches?.[code] : matchesAvailability(coverage?.[code], 'projects')
       : eligible.has(code));
   }, [eligible, searchEntries, chooseLevel, projectQuery, projectMatches, coverage]);
+  const canPickProjects = !projectQuery || (!!projectMatches && (!period.confirmedOnly ||
+    (period.year != null && (period.byKind[period.kind].get(period.year) ?? 0) >= 2)));
   const startComparison = () => {
     pushHistory.current = true;
     setSelectedCode(null);
@@ -1053,10 +1056,11 @@ export default function Home({ initialView = 'map', initialMetric = 'expenditure
             selectedCode={selectedCode}
             onSelectCode={projectComparison ? togglePick : handleSelectCode}
             picks={projectComparison?.codes}
-            onStartComparison={!loadingDrilldown && coverage && (!projectQuery || projectMatches) ? startComparison : undefined}
+            onStartComparison={!loadingDrilldown && coverage && canPickProjects ? startComparison : undefined}
             highlighted={category === 'evaluation' ? eligible ?? highlighted : null}
             projectQuery={projectQuery}
             projectMatches={projectMatches ?? undefined}
+            projectPreview={projectPreview}
             projectPeriod={period}
             onDrillDown={prefOnly ? undefined : drillDown}
             onBack={view.level === 'municipal' ? backToNation : undefined}
@@ -1173,6 +1177,8 @@ export default function Home({ initialView = 'map', initialMetric = 'expenditure
             available={localFilter}
             keyword={projectQuery}
             projectMatches={projectMatches}
+            allMatches={allMatches}
+            onPreview={setProjectPreview}
             period={period}
             onPeriodChange={(filter) => {
               setAmountFilter(filter);

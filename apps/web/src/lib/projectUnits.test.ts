@@ -26,8 +26,8 @@ describe('project amounts per resident', () => {
     expect(formatFigure(projectFigure({ ...total, yen: 0 }, '01100', unit))).toBe('0円/人');
     expect(perPerson(1 / 1000)).toBe('0.01円/人未満');
     expect(perPerson(0.01)).toBe('0.01円/人');
-    expect([null, 0, 0.001, 99.9999, 100, 1000, 10000].map((v) => amountBand(v, 'perCapita').short))
-      .toEqual(['算出不可', '0円', '100円未満', '100円未満', '百〜千円', '千〜1万円', '1万円以上']);
+    expect([null, 0, 0.001, 99.9999, 100, 300, 500, 1000, 10000].map((v) => amountBand(v, 'perCapita').short))
+      .toEqual(['算出不可', '0円', '100円未満', '100円未満', '100〜300円', '300〜500円', '500〜千円', '千〜1万円', '1万円以上']);
   });
 
   it('validates version, fiscal year, codes and positive integral counts before any division', () => {

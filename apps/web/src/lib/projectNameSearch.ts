@@ -64,7 +64,8 @@ export function includesTerms(text: string, terms: (string | RegExp)[]) {
 }
 
 function validRow(row: AmountRow, count: number) {
-  if (!Array.isArray(row) || row.length !== 4) return false;
+  if (!Array.isArray(row) || (row.length !== 4 && row.length !== 5)) return false;
+  if (row.length === 5 && !['ordinary', 'general', 'special', 'enterprise', 'summary'].includes(row[4]!)) return false;
   const [year, kind, yen, indices] = row;
   return Number.isInteger(year) && year >= 1000 && year <= 9999 && (kind === 'actual' || kind === 'budget')
     && (yen === null || (Number.isSafeInteger(yen) && yen >= 0))
@@ -75,13 +76,19 @@ function validRow(row: AmountRow, count: number) {
 export function projectSearchView(raw: ProjectMatches | null | undefined, municipal: boolean, filter: AmountFilter,
   unit: ProjectUnit = { scale: 'total' }) {
   const entries = Object.entries(raw ?? {});
-  const groups = entries.filter(([code]) => (code.length === 5) === municipal).map(([, hit]) => hit.totals ?? []);
-  const period = { ...amountOptions(groups, filter), scale: unit.scale };
-  const matches = raw && Object.fromEntries(entries.map(([code, hit]) => {
+  const active = entries.filter(([code]) => (code.length === 5) === municipal);
+  const groups = active.map(([, hit]) => hit.totals ?? []);
+  const compare = unit.scale === 'perCapita' && unit.populations
+    ? (t: ProjectTotal, i: number) => projectFigure(t, active[i][0], unit).value !== null : undefined;
+  const period = { ...amountOptions(groups, filter, compare), scale: unit.scale, confirmedOnly: !!filter.confirmedOnly };
+  const allMatches = raw && Object.fromEntries(entries.map(([code, hit]) => {
     const total = totalFor(hit.totals, period);
     return [code, { ...hit, total, figure: projectFigure(total, code, unit) }];
   }));
-  return { matches, period };
+  const matches = allMatches && filter.confirmedOnly
+    ? Object.fromEntries(Object.entries(allMatches).filter(([, hit]) => hit.figure.value != null))
+    : allMatches;
+  return { matches, allMatches, period };
 }
 
 export function rankProjects(matches: ProjectMatches, a: string, b: string) {

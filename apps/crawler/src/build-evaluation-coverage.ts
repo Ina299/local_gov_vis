@@ -23,7 +23,7 @@ import { readdir } from 'node:fs/promises';
 
 // web 側は CommonJS として読み込まれるため、名前付き export は default 経由になることがある
 const interop = <T,>(m: T) => ((m as { default?: unknown }).default ?? m) as T;
-const { costFlowYears, defaultFlowYear } = interop(flowLib);
+const { costFlowYears, preferredFlow, scopedFlow, scopeOf, canCompareExpenditure } = interop(flowLib);
 const { projectAmountIndex } = interop(amountLib);
 const { COVERAGE_LEVELS, transparencyOf } = interop(coverageLib);
 
@@ -49,6 +49,7 @@ for (const file of (await readdir(join(publicDir, 'budgets/municipal-all'))).fil
 }
 function flowPreview(year: flowLib.CostFlowYear, initial = false): NonNullable<EvaluationPreviews[string]['flow']> {
   return {
+    ...(scopeOf(year) !== 'unknown' && { scope: scopeOf(year) }),
     kind: year.kind, fiscalYear: year.fiscalYear, total: year.total, count: year.projects.length, initial,
     top: year.projects.slice(0, 5).map(p => ({ name: p.name, amount: p.amount, id: p.recordIds[0] })),
   };
@@ -57,11 +58,14 @@ function flowPreview(year: flowLib.CostFlowYear, initial = false): NonNullable<E
 // 収録率には事業数の下限なし。通常のプレビューと異なるときだけ、その決算の上位事業も配信する。
 const withTransparency = (entry: CoverageEntry, actual: flowLib.CostFlowYear[],
   totalsKey: string, preview: EvaluationPreviews[string]): CoverageEntry => {
-  const recorded = Object.fromEntries(actual.map(y => [String(y.fiscalYear), y.total]));
-  const t = transparencyOf(recorded, totals[totalsKey]);
+  const recorded = Object.fromEntries(actual.filter(canCompareExpenditure).map(y => [String(y.fiscalYear), y.total]));
+  const verified = new Set(actual.filter(y => scopeOf(y) === 'ordinary' || scopeOf(y) === 'general').map(y => y.fiscalYear));
+  const t = transparencyOf(recorded, totals[totalsKey], verified);
   if (t === 0) return { ...entry, transparency: 0 };
   if (t) {
-    preview.comparison = { recorded: recorded[t.year], total: totals[totalsKey][t.totalYear] };
+    const scope = scopeOf(actual.find(y => y.fiscalYear === t.year)!);
+    preview.comparison = { recorded: recorded[t.year], total: totals[totalsKey][t.totalYear],
+      ...(scope !== 'unknown' && { scope }) };
     if (preview.flow?.kind !== 'actual' || preview.flow.fiscalYear !== t.year) {
       preview.comparison.flow = flowPreview(actual.find(y => y.fiscalYear === t.year)!);
     }
@@ -93,11 +97,10 @@ const addRegion = async (entry: EvidenceIndex['municipalities'][number], code: s
       names[code] = projects.map(p => p.projectName);
       amounts[code] = index.rows;
     }
-    actual = costFlowYears(projects, 1, 'actual', totals, index);
-    const budget = costFlowYears(projects, 5, 'budget', totals, index);
-    const years = budget.length ? budget : actual.filter(y => y.projects.length >= 5);
-    flowYear = defaultFlowYear(years) ?? undefined;
-    const year = years.find(y => y.fiscalYear === flowYear);
+    actual = costFlowYears(projects, 1, 'actual', totals, index).map(y => scopedFlow(y));
+    const budget = costFlowYears(projects, 1, 'budget', totals, index);
+    const year = preferredFlow(actual, budget);
+    flowYear = year?.fiscalYear;
     if (year) {
       const initial = year.kind === 'budget' && projects.some(p => p.initialBudget?.fiscalYear === year.fiscalYear);
       preview.flow = flowPreview(year, initial);

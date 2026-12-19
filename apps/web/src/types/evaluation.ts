@@ -28,6 +28,8 @@ export interface EvaluationIndicator {
   name: string;
   fiscalYear: number | null;
   target: string | null;
+  /** Official label, e.g. 毎年度 or 令和10年度. A final target need not refer to the reported year. */
+  targetYear?: string;
   actual: string | null;
   unit: string | null;
   evidence: EvaluationEvidence;
@@ -42,7 +44,20 @@ export interface EvaluationRating {
   evidence: EvaluationEvidence;
 }
 
+export type AccountKind = 'ordinary' | 'general' | 'special' | 'enterprise';
+
+export interface ProjectAccount {
+  kind: AccountKind;
+  label: string;
+  /** Location in the original sheet or a separately matched official account statement. */
+  page: number;
+  sourceUrl: string;
+}
+
 export interface ProjectEvaluation {
+  account?: ProjectAccount;
+  /** Keep the source sheet accessible, exclude a whole-account summary from project-level sums. */
+  accountSummary?: boolean;
   /** Initial-budget line, separate from an evaluation sheet. Categories are not departments. */
   initialBudget?: { fiscalYear: number; account: string; category: string; item: string };
   id: string;

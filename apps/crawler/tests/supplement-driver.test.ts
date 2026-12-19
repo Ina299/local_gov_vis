@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
 import test from 'node:test';
 import { sha256 } from '../src/evaluations/national-integration';
+import { extractNishinomiya } from '../src/evaluations/nishinomiya-2026';
 import { extractKomoroBudget, type BudgetSnapshot } from '../src/evaluations/komoro-budget';
 import { SUPPLEMENTAL_MANIFEST, type SupplementalManifest, type SupplementalInput } from '../src/evaluations/supplemental-integration';
 import type { EvaluationDataset } from '../../web/src/types/evaluation';
@@ -55,6 +56,15 @@ test('published supplemental inputs reproduce byte-for-byte from every hash-chec
     assert.equal(sha256(bytes),input.sha256,`Stored SHA: ${input.municipalityCode}`);
     const saved=JSON.parse(bytes.toString()) as EvaluationDataset;
     assert.ok(Number.isFinite(Date.parse(saved.generatedAt)),'Input extraction timestamp must be valid');
+    if (saved.sources.some(source => source.id === 'nishinomiya-evaluation-2026')) {
+      assert.equal(input.municipalityCode, '28204');
+      const snapshot = readFileSync(join(root, 'data/evaluations/nishinomiya-2026.json'));
+      assert.equal(sha256(snapshot), '66b1cddd7a34a684c7776e180026858eaf61d73958a179636b1c7480dff10d47');
+      const reproduced = Buffer.from(JSON.stringify(extractNishinomiya(JSON.parse(snapshot.toString()))) + '\n');
+      assert.deepEqual(reproduced, bytes, 'Input differs: Nishinomiya 2026');
+      verified++;
+      continue;
+    }
     // 小諸市の当初予算は評価資料の本文ではなく、予算書の座標付きスナップショットから作る。
     if (saved.sources.some(source => source.id === 'komoro-initial-budget-2026')) {
       assert.equal(input.municipalityCode, '20208');
