@@ -1,4 +1,8 @@
+import React from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
+import { ProjectCard } from '@/components/NormalizedEvaluationDetails';
+import { projectScope } from './evaluationCoverage';
 import type { EvaluationDataset, EvaluationEvidence, EvaluationSourceStatus, ProjectEvaluation } from '@/types/evaluation';
 import {
   EMPTY_EVALUATION_FILTERS,
@@ -49,6 +53,45 @@ const dataset: EvaluationDataset = {
   sources: [baseSource, { ...baseSource, id: 'source-2', municipalityCode: '11237', municipalityName: '三郷市', status: 'failed', extractedProjects: 0 }],
 };
 const filters = { ...EMPTY_EVALUATION_FILTERS };
+
+describe('事業票の表示', () => {
+  const relief: ProjectEvaluation = {
+    ...baseProject, sourceScope: 'price-relief', evaluationYear: null, purpose: null,
+    department: null, activities: null, outcomes: '学校給食費の負担を軽減した。',
+    indicators: [], ratings: [], amounts: [], warnings: ['事業全体の支出が不明のため金額は集計対象外です。'],
+  };
+  const render = (project: ProjectEvaluation) =>
+    renderToStaticMarkup(React.createElement(ProjectCard, { project, defaultOpen: true }));
+
+  it('金額がない票でも実績・効果を読め、0円や空の費用欄、評価欄を表示しない', () => {
+    const html = render(relief);
+    for (const s of ['実績・効果', relief.outcomes!, '2024年度', '金額を集計しない理由', '支出が不明']) {
+      expect(html).toContain(s);
+    }
+    for (const s of ['evaluation-cost-grid', '事業目的は未取得', '年度不明', '自治体の評価', '記載なし・未取得']) {
+      expect(html).not.toContain(s);
+    }
+  });
+
+  it('1つのPDFに複数の掲載ページがあるときは各ページに直接移動できる', () => {
+    const html = render({ ...baseProject, evidence: [evidence, { ...evidence, page: 428 }, evidence] });
+    expect(html.match(/href="https:\/\/example\.lg\.jp\/evaluation\.pdf#page=\d+"/g)).toEqual([
+      'href="https://example.lg.jp/evaluation.pdf#page=4"',
+      'href="https://example.lg.jp/evaluation.pdf#page=428"',
+    ]);
+  });
+
+  it('確認済みの決算額と出典を表示し、通常の事業票のコスト欄も保つ', () => {
+    const actual = { ...baseProject.amounts[0], amountYen: 132_000, rawValue: '132',
+      evidence: { ...evidence, rawText: '132', cell: '総事業費' } };
+    const html = render({ ...relief, amounts: [actual], warnings: [], evidence: [actual.evidence] });
+    expect(html).toContain('132,000円');
+    expect(html).toContain('総事業費 · PDF · 4ページ');
+    expect(html).not.toContain('フルコスト');
+    expect(html).not.toContain('金額を集計しない理由');
+    expect(render(baseProject)).toContain('フルコスト');
+  });
+});
 
 // These fixtures exercise the web contract, independent of parser-specific examples.
 describe('evaluation filtering', () => {
@@ -158,6 +201,14 @@ describe('evaluation asset validation', () => {
   it('accepts the complete version-one dataset and preserves original data', () => {
     expect(parseEvaluationDataset(dataset)).toBe(dataset);
     expect(parseEvaluationDataset(dataset).projects[0].amounts[0].amountYen).toBe(0);
+  });
+  it('labels a grant-only selection and leaves mixed and empty datasets unmarked', () => {
+    const grant = { ...baseProject, sourceScope: 'price-relief' as const };
+    const parsed = parseEvaluationDataset({ ...dataset, projects: [grant] });
+    expect(projectScope(parsed.projects)).toBe('price-relief');
+    expect(projectScope([grant, baseProject])).toBeUndefined();
+    expect(projectScope([])).toBeUndefined();
+    expect(() => parseEvaluationDataset({ ...dataset, projects: [{ ...grant, sourceScope: 'other' }] })).toThrow('形式');
   });
   it('accepts an empty but valid dataset', () => {
     expect(parseEvaluationDataset({ schemaVersion: 1, generatedAt: '', sources: [], projects: [] }).projects).toHaveLength(0);

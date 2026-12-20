@@ -9,7 +9,8 @@ import { createEvidenceLoader, isPrefectureEvaluationCode, type LoadedEvidence }
 import { sourceAcquisitionLabel, DISCOVERY_LABELS, EVALUATION_TYPE_LABELS, ROLE_LABELS, TEXT_LABELS, YEAR_LABELS, evidenceHref, findTextMatches, safeEvidenceUrl } from '@/lib/evaluationEvidence';
 import { formatEvaluationTimestamp } from '@/lib/evaluations';
 import type { DocumentText, DocumentTextContinuation, EvidenceIndex, EvidenceSource, IndexEntry, MunicipalityEvidence, OfficialLink } from '@/types/evaluationEvidence';
-import { readSelectedIndex, readSelectedSources } from '@/lib/evaluationSelection';
+import type { LoadedProjects } from '@/lib/loadProjectSheets';
+import { readSelectedIndex, readSelectedProjects, readSelectedSources } from '@/lib/evaluationSelection';
 import { MunicipalityEvaluations } from './EvaluationProjects';
 
 export { preloadEvaluation } from '@/lib/evaluationSelection';
@@ -124,8 +125,8 @@ export function SourceDetail({ code, source, loader, onBack }: { code: string; s
   </article>;
 }
 
-function MunicipalitySources({ entry, sourceId, loader, onSource }: {
-  entry: IndexEntry; sourceId: string; loader: Loader; onSource: (id: string) => void;
+function MunicipalitySources({ entry, sourceId, loader, onSource, relief }: {
+  entry: IndexEntry; sourceId: string; loader: Loader; relief: boolean; onSource: (id: string) => void;
 }) {
   const lastLink = useRef<HTMLAnchorElement | null>(null);
   const previousSource = useRef(sourceId);
@@ -169,17 +170,17 @@ function MunicipalitySources({ entry, sourceId, loader, onSource }: {
             <button type="button" className="text-button" onClick={() => onSource('')}>資料一覧へ戻る</button>
           </div>)}
       <div hidden={!!sourceId}>
-        <details className="evaluation-disclosure" open={!data.sources.length || entry.evidenceStatus === 'official_fallback_only' || entry.evidenceStatus === 'no_verified_sources'}>
+        <details className="evaluation-disclosure" open={!relief && (!data.sources.length || entry.evidenceStatus === 'official_fallback_only' || entry.evidenceStatus === 'no_verified_sources')}>
           <summary>公式サイト・探索状況・評価の案内（{data.evaluationPages.length}件）</summary>
           <OfficialLinks homepage={entry.officialHomepage} fallback={entry.officialFallback} />
       {isPrefectureEvaluationCode(entry.municipalityCode) ? <div className="evaluation-discovery"><p><strong>都道府県の評価資料の探索（2026年10月）</strong></p><p className="evaluation-muted">都道府県の公式ページに掲載された評価資料のリンクを確認し、原資料を保存しました。事務事業評価がない都道府県では、施策評価や「主要施策の成果」など、事業ごとの実績・金額が分かる公式資料を載せています。全資料の網羅は未確認で、資料区分は探索時の判断です。</p></div> : <div className="evaluation-discovery"><p><strong>旧収集台帳の探索記録：{DISCOVERY_LABELS[data.discovery.status]}</strong> ／ 検索試行の記録 {data.discovery.searchAttemptsCount.toLocaleString()}回</p><p className="evaluation-muted">全事業に対する収録割合・最新年度の網羅性は未確認です。{data.discovery.status === 'searched_not_found' ? '限られた検索条件で見つからなかった記録です。資料の未公開とは判断していません。' : data.discovery.status === 'blocked' ? '取得時にアクセス制約がありました。未対応形式や未公開とは区別しています。' : data.discovery.status === 'unsupported' ? '取得・内容確認に未対応・保留の記録があります。アクセス制約や未公開とは区別しています。' : ''}</p>{data.discovery.omittedRejectedSources > 0 && <p className="evaluation-warning-text">他自治体など出典が一致しない候補 {data.discovery.omittedRejectedSources.toLocaleString()}件を除外しています。旧台帳の取得記録があっても、この自治体の資料として確認できないものは表示しません。</p>}</div>}
       {data.evaluationPages.length > 0 && <section className="evaluation-entrypoints"><h3>確認済みの評価案内・索引</h3><p className="evaluation-muted">各自治体が公開する評価資料への入口です。案内ページの件数を評価報告書の件数とは数えません。</p><ul>{data.evaluationPages.map((id) => { const source = data.sources.find((item) => item.id === id)!; return <li key={id}><SourceLink url={source.url}>{source.title}</SourceLink></li>; })}</ul></section>}
         </details>
-      <section className="evaluation-source-browser" aria-label="資料一覧">
-        <div className="evaluation-section-heading"><h3 ref={listHeading} tabIndex={-1}>資料・ページを選ぶ</h3><p>{entry.substantiveTextDocumentCount.toLocaleString()}件の評価資料本文 ／ {Math.max(0, entry.textDocumentCount - entry.substantiveTextDocumentCount).toLocaleString()}件のその他の公式テキスト</p></div>
+      {(!relief || data.sources.length > 0) && <section className="evaluation-source-browser" aria-label="資料一覧">
+        <div className="evaluation-section-heading"><h3 ref={listHeading} tabIndex={-1}>{relief ? 'その他の資料・ページ' : '資料・ページを選ぶ'}</h3><p>{entry.substantiveTextDocumentCount.toLocaleString()}件の評価資料本文 ／ {Math.max(0, entry.textDocumentCount - entry.substantiveTextDocumentCount).toLocaleString()}件のその他の公式テキスト</p></div>
         <form className="evaluation-filters evaluation-source-filters" role="search" aria-label="選択中の自治体の資料名を検索" onSubmit={(e) => e.preventDefault()}><label>資料名・記載年・形式<input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="例：令和、2024、PDF" /></label><label className="evaluation-checkbox"><input type="checkbox" checked={onlyText} onChange={(e) => setOnlyText(e.target.checked)} />取得テキストがある資料のみ</label><p className="evaluation-filter-help">資料名の検索です。本文を検索するには、資料を選んで「取得テキスト内を検索」を使ってください。</p></form>
         <p className="evaluation-directory-count" role="status">{matches.length.toLocaleString()}件{matches.length > limit && `中 ${limit}件を表示`}</p>
-        {!matches.length && <div className="evaluation-state"><h4>{data.sources.length ? '条件に一致する資料がありません' : '表示できる資料の記録はありません'}</h4><p>評価の未実施・未公開とは判断していません。上の探索状況と公式サイト案内を確認してください。</p>{(query || onlyText) && <button className="evaluation-text-button" onClick={() => { setQuery(''); setOnlyText(false); }}>資料の条件をリセット</button>}</div>}
+        {!matches.length && <div className="evaluation-state"><h4>{data.sources.length ? '条件に一致する資料がありません' : 'この一覧に収録した資料はありません'}</h4><p>評価の未実施・未公開とは判断していません。上の探索状況と公式サイト案内を確認してください。</p>{(query || onlyText) && <button className="evaluation-text-button" onClick={() => { setQuery(''); setOnlyText(false); }}>資料の条件をリセット</button>}</div>}
         <div className="evaluation-source-list">{matches.slice(0, limit).map((source) => <article key={source.id} className={`evaluation-source-card${source.id === sourceId ? ' evaluation-source-card-selected' : ''}`}>
           <div className="evaluation-card-title"><h4><a href={dataUrl(evidenceHref(entry.municipalityCode, source.id))} onClick={(event) => open(event, source.id)} aria-current={source.id === sourceId ? 'true' : undefined}>{source.title}</a></h4><span className="evaluation-badge">{ROLE_LABELS[source.role]}</span></div>
           <p className="evaluation-source-meta"><span>{source.format.toUpperCase()}</span><span>{EVALUATION_TYPE_LABELS[source.evaluationType]}</span><span>{sourceAcquisitionLabel(source)}</span><span className={`evaluation-badge${source.text.status === 'available' ? ' evaluation-badge-ok' : ''}`}>{TEXT_LABELS[source.text.status]}</span>{source.text.truncated && <span className="evaluation-badge evaluation-badge-partial">{source.text.continuations ? `全文を${source.text.continuations.length + 1}部に分けて配信` : 'テキストは一部省略'}</span>}</p>
@@ -189,14 +190,46 @@ function MunicipalitySources({ entry, sourceId, loader, onSource }: {
           <div className="evaluation-inline-links"><a href={dataUrl(evidenceHref(entry.municipalityCode, source.id))} onClick={(event) => open(event, source.id)}>{source.text.status === 'available' ? '取得テキストを読む・検索' : '資料の確認状況を見る'}</a><SourceLink url={source.url}>{sourceLinkLabel(source)}</SourceLink></div>
         </article>)}</div>
         {matches.length > limit && <button className="evaluation-button evaluation-more" onClick={() => setLimit((v) => v + PAGE_SIZE)}>次の{Math.min(PAGE_SIZE, matches.length - limit)}件の資料を表示</button>}
-      </section>
+      </section>}
       </div>
     </>}
   </>;
 }
 
-function Sources({ code, source, onSource }: {
-  code: string; source: string; onSource: (id: string) => void;
+function ReliefDocuments({ code }: { code: string }) {
+  const [load, setLoad] = useState<EvaluationLoadState<LoadedProjects>>({ status: 'loading' });
+  const [retry, setRetry] = useState(0);
+  useEffect(() => createEvaluationRequest<LoadedProjects>().run((signal) =>
+    readSelectedProjects(code, signal, retry > 0), setLoad), [code, retry]);
+  if (load.status === 'loading') return <p role="status">効果検証の原資料を読み込んでいます…</p>;
+  if (load.status === 'error') return <Failure message={load.message} retry={() => setRetry(retry + 1)} />;
+  const { shard } = load.value;
+  if (!shard) return null;
+  const { projects, sources } = shard.dataset;
+  return <section className="evaluation-entrypoints">
+    <h3>物価高騰対策の交付金事業の効果検証</h3>
+    <p className="evaluation-muted">事業ごとの掲載ページやExcelのセルは、事業票の出典から確認できます。</p>
+    <ul>{sources.flatMap((source) => source.documents
+      .filter((doc) => doc.format === 'pdf' || doc.format === 'xlsx')
+      .map((doc) => {
+        const years = new Set(projects.filter(p => p.evidence[0]?.sha256 === doc.sha256)
+          .map(p => p.evaluatedFiscalYear).filter(y => y !== null));
+        const period = Array.from(years).sort().join('・');
+        const format = doc.format === 'xlsx' ? 'Excel' : 'PDF';
+        const title = doc.message?.replace(/(?:\s*[(（［【\[]\s*(?:PDF|Excel|XLSX)[^）)】\]］]*[）)】\]］])+\s*$/i, '').trim();
+        return <li key={source.id + doc.url}>
+          <SourceLink url={doc.url}>{title || '効果検証資料'}（{format}）</SourceLink>
+          <div>{period && `${period}年度 `}{doc.projectCount ? `${doc.projectCount}事業` : '関連記載'}
+            {source.sourcePageUrl !== doc.url && <> ／ <SourceLink url={source.sourcePageUrl}>公表ページ</SourceLink></>}
+          </div>
+        </li>;
+      }))}</ul>
+    <IntegrityNote integrity={shard.integrity} />
+  </section>;
+}
+
+function Sources({ code, source, onSource, relief }: {
+  code: string; source: string; relief: boolean; onSource: (id: string) => void;
 }) {
   const [load, setLoad] = useState<EvaluationLoadState<EvidenceIndex>>({ status: 'loading' });
   const [loader] = useState(() => createEvidenceLoader());
@@ -208,7 +241,7 @@ function Sources({ code, source, onSource }: {
   const entry = load.value.municipalities.find((item) => item.municipalityCode === code);
   if (!entry) return <p role="status">この自治体の資料情報は未収録です。</p>;
   return <>
-    <MunicipalitySources entry={entry} sourceId={source} loader={loader} onSource={onSource} />
+    <MunicipalitySources relief={relief} entry={entry} sourceId={source} loader={loader} onSource={onSource} />
     <p className="evaluation-muted evaluation-shard-note">自治体コード {code} · 収集記録 {formatEvaluationTimestamp(load.value.snapshotAt)} · 全事業の網羅性は未確認です。</p>
   </>;
 }
@@ -251,7 +284,8 @@ export function EvaluationBrowser({ code, name, coverage, panel, firstCosts, onP
       <MunicipalityEvaluations code={evaluationCode} name={name} active={visible ? panel.tab : null} costs={costs} search={search} onPanelChange={onPanelChange} />
     </div>}
     {sources && <div className="sankey-body evaluation-content" hidden={panel.tab !== 'sources'}>
-      <Sources code={evaluationCode} source={sources.source ?? ''} onSource={(source) => onPanelChange({ tab: 'sources', source })} />
+      {coverage?.projectScope === 'price-relief' && !sources.source && <ReliefDocuments key={evaluationCode} code={evaluationCode} />}
+      <Sources code={evaluationCode} relief={coverage?.projectScope === 'price-relief'} source={sources.source ?? ''} onSource={(source) => onPanelChange({ tab: 'sources', source })} />
     </div>}
   </>;
 }

@@ -6,7 +6,7 @@ import { sha256 } from './national-integration';
 
 type SourceDocument = {
   title: string; sourceUrl: string; sha256: string; fetchedAt: string; bytes: number; projects: number;
-  reference?: boolean; sourcePageUrl?: string;
+  reference?: boolean; sourcePageUrl?: string; archive?: string;
 };
 type Totals = { count: number; zero: number; yen: number };
 interface Municipality {
@@ -32,12 +32,14 @@ type Quote = [text: string, field: string, page?: number];
 type Detail = 'purpose' | 'activities' | 'outcomes';
 type Cost = 'actual' | 'budget' | 'fullCost';
 type Cells = {
-  page: number; name: string; code?: string; department?: string;
-  label: string; unit: keyof typeof units; account?: [AccountKind, string];
+  page: number; name: string; code?: string; department?: string; amountDetail?: string;
+  label: string; unit?: keyof typeof units; account?: [AccountKind, string];
   listing?: [document: number, page: number];
   /** 事業名・主管課・決算額も一致する、別冊の施策報告書。 */
   report?: [document: number, page: number];
   extra?: Quote; repeated?: Quote[]; note?: string;
+  /** 決算欄に列記された内訳。合計と突合し、出典には元の欄をそのまま残す。 */
+  actualBreakdown?: string;
   ratings?: [label: string, value: string | null, page?: number][];
   indicators?: [name: string, unit: string | null, target: string | null, actual: string | null][];
 } & Partial<Record<Cost | Detail, string>> & Partial<Record<`${Cost | Detail}_page`, number>>;
@@ -60,13 +62,21 @@ function makeProject(city: Municipality, [index, row]: Row, ordinal: number): Pr
   for (const [kind, fiscalYear, title] of headings) {
     const rawValue = row[kind];
     if (rawValue === undefined) continue;
+    assert(row.unit, 'Missing unit on amount');
     const value = rawValue.normalize('NFKC').replace(/\s+/g, '');
     assert.match(value, /^(?:\d+|\d{1,3}(?:,\d{3})+)$/);
     const amountYen = Number(value.replace(/,/g, '')) * units[row.unit];
     assert(Number.isSafeInteger(amountYen));
     const label = `令和${fiscalYear - 2018}年度${title} ／ ${row.label}（${row.unit}）`;
-    amounts.push({ kind, fiscalYear, amountYen, rawValue, rawUnit: row.unit,
-      evidence: evidence(rawValue, label, row[`${kind}_page`]) });
+    const breakdown = kind === 'actual' && row.actualBreakdown;
+    if (breakdown) {
+      const parts = breakdown.normalize('NFKC').replace(/\s+/g, '').match(/[\d,]+/g) ?? [];
+      assert(parts.length >= 2 && parts.every(p => /^\d{1,3}(?:,\d{3})*$/.test(p)));
+      assert.equal(parts.reduce((total, n) => total + Number(n.replace(/,/g, '')), 0) * units[row.unit], amountYen);
+    }
+    const original = breakdown || rawValue;
+    amounts.push({ kind, fiscalYear, amountYen, rawValue: original, rawUnit: row.unit,
+      evidence: evidence(original, breakdown ? label + 'の内訳合計' : label, row[`${kind}_page`]) });
   }
   const quotes = [evidence(row.name, '事業名')];
   if (row.department) quotes.push(evidence(row.department, '担当部署', page, row.listing));
@@ -104,6 +114,10 @@ function makeProject(city: Municipality, [index, row]: Row, ordinal: number): Pr
     amounts, indicators, ratings, evidence: quotes, extractionStatus: 'partial',
     warnings: [city.note, row.note].filter((s): s is string => !!s),
   };
+  if (row.amountDetail) {
+    assert(quotes.some(q => q.rawText.includes(row.amountDetail!)), '内訳の名称を原典で確認できません');
+    result.amountDetail = row.amountDetail;
+  }
   if (row.account) {
     const [document, at] = row.report ?? [index, page];
     result.account = { kind: row.account[0], label: row.account[1], page: at, sourceUrl: city.documents[document].sourceUrl };
@@ -112,7 +126,7 @@ function makeProject(city: Municipality, [index, row]: Row, ordinal: number): Pr
 }
 
 export function readSettlementPlans(root: string): SettlementPlan[] {
-  return ['municipal', 'education', 'nagato'].map(name => {
+  return ['municipal', 'education', 'nagato', 'additional', 'policy'].map(name => {
     const file = join(root, 'data/evaluations', name + '-settlements-2025.json');
     const plan: SettlementPlan = JSON.parse(readFileSync(file, 'utf8'));
     assert(plan.schemaVersion === 1 && plan.fiscalYear === 2025);

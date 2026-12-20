@@ -25,7 +25,7 @@ import { readdir } from 'node:fs/promises';
 const interop = <T,>(m: T) => ((m as { default?: unknown }).default ?? m) as T;
 const { costFlowYears, preferredFlow, scopedFlow, scopeOf, canCompareExpenditure } = interop(flowLib);
 const { projectAmountIndex } = interop(amountLib);
-const { COVERAGE_LEVELS, transparencyOf } = interop(coverageLib);
+const { COVERAGE_LEVELS, transparencyOf, projectScope } = interop(coverageLib);
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
 const publicDir = join(root, 'apps/web/public');
@@ -55,7 +55,7 @@ function flowPreview(year: flowLib.CostFlowYear, initial = false): NonNullable<E
   };
 }
 
-// 収録率には事業数の下限なし。通常のプレビューと異なるときだけ、その決算の上位事業も配信する。
+// 収録率の年度は事業数で絞らない。通常のプレビューと異なるときだけ、その決算の上位事業も配信する。
 const withTransparency = (entry: CoverageEntry, actual: flowLib.CostFlowYear[],
   totalsKey: string, preview: EvaluationPreviews[string]): CoverageEntry => {
   const recorded = Object.fromEntries(actual.filter(canCompareExpenditure).map(y => [String(y.fiscalYear), y.total]));
@@ -80,6 +80,7 @@ const amounts: Record<string, amountLib.AmountRow[]> = {};
 const addRegion = async (entry: EvidenceIndex['municipalities'][number], code: string, datasetPath?: string) => {
   let level: number;
   let flowYear: number | undefined;
+  let scope: CoverageEntry['projectScope'];
   let actual: flowLib.CostFlowYear[] = [];
   const preview: EvaluationPreviews[string] = previews[code] = {
     status: entry.evidenceStatus,
@@ -91,6 +92,7 @@ const addRegion = async (entry: EvidenceIndex['municipalities'][number], code: s
   if (datasetPath) {
     const projects = (await readJson<EvaluationDataset>(join(publicDir, datasetPath))).projects;
     preview.records = projects.length;
+    scope = projectScope(projects);
     // 同名の別年度分なども残し、自治体の検索結果と事業票の件数をそろえる。
     const index = projectAmountIndex(projects);
     if (projects.length) {
@@ -110,7 +112,7 @@ const addRegion = async (entry: EvidenceIndex['municipalities'][number], code: s
   else if (entry.textDocumentCount > 0) level = 3;
   else if (entry.evaluationPageCount > 0) level = 4;
   else level = 5;
-  municipalities[code] = withTransparency(flowYear === undefined ? { level } : { level, flowYear }, actual, code, preview);
+  municipalities[code] = withTransparency({ level, flowYear, projectScope: scope }, actual, code, preview);
   return level;
 };
 

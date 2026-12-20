@@ -3,6 +3,7 @@
  * 地図の「事務事業評価」層の区分と、収支図からの遷移先（事業コストの流れ／資料一覧）の判定に使う。
  * 段階は「このアプリでどこまで読めるか」であり、自治体の評価の実施・公開状況ではない。
  */
+import type { ProjectEvaluation } from '../types/evaluation';
 import type { EvidenceStatus } from '../types/evaluationEvidence';
 import type { LocalGovBudget } from '../types/budget';
 import { fetchBoundedBytes } from './boundedFetch';
@@ -78,8 +79,14 @@ export function municipalityCounts(coverage: Record<string, CoverageEntry>, pref
   return { total, costs, projects };
 }
 
+/** 資料・本文の有無とは独立した、整理済み事業票の対象範囲。 */
+export function projectScope(projects: readonly ProjectEvaluation[]) {
+  return projects.length && projects.every(p => p.sourceScope === 'price-relief') ? 'price-relief' as const : undefined;
+}
+
 export interface CoverageEntry {
   level: number;
+  projectScope?: ProjectEvaluation['sourceScope'];
   flowYear?: number;
   /**
    * 事業別決算額の収録率: 評価資料から事業別に読み取れた決算額の合計 ÷ 歳出総額（決算）。同年度・会計確認済みの順に優先し、同条件では最も高い割合。

@@ -981,7 +981,8 @@ export default function BudgetMap({
     if (infoText) {
       const info = document.createElement('div');
       info.className = 'drill-popup-info';
-      info.textContent = infoText;
+      const limited = metricDef(key).category === 'evaluation' && coverage?.projectScope === 'price-relief';
+      info.textContent = limited ? infoText + ' · 交付金事業のみ' : infoText;
       container.appendChild(info);
     }
     const buttons = document.createElement('div');
@@ -1085,12 +1086,14 @@ export default function BudgetMap({
     const tooltipContent = () => {
       const name = feature.properties.name ?? '';
       const hit = projectMatchesRef.current?.[code];
-      if (projectMatchesRef.current) return hit ? hitLabel(name, hit) : name;
+      const limited = budgetForRef.current(code)?.evaluationCoverage?.projectScope === 'price-relief';
+      const scope = limited && metricDef(metricKeyRef.current).category === 'evaluation' ? '<br>物価高騰対策の交付金事業のみ' : '';
+      if (projectMatchesRef.current) return hit ? hitLabel(name, hit) + scope : name;
       const value = metricValue(budgetForRef.current(code), metricKeyRef.current, scaleRef.current, electionYearRef.current);
       const label = metricLabelValue(budgetForRef.current(code), metricKeyRef.current, electionYearRef.current);
-      if (label !== null) return `<strong>${name}</strong><br>${metricDisplayLabel(metricKeyRef.current, scaleRef.current)}: ${label}`;
-      if (value === null) return name;
-      return `<strong>${name}</strong><br>${metricDisplayLabel(metricKeyRef.current, scaleRef.current)}: ${formatMetricValue(value, metricKeyRef.current, scaleRef.current)}`;
+      if (label !== null) return `<strong>${name}</strong><br>${metricDisplayLabel(metricKeyRef.current, scaleRef.current)}: ${label}${scope}`;
+      if (value === null) return name + scope;
+      return `<strong>${name}</strong><br>${metricDisplayLabel(metricKeyRef.current, scaleRef.current)}: ${formatMetricValue(value, metricKeyRef.current, scaleRef.current)}${scope}`;
     };
 
     // 自治体の中心に被らないよう上方向にずらす

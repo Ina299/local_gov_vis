@@ -2,6 +2,7 @@
 
 import { useContext, useState } from 'react';
 import type { LocalGovBudget } from '@/types/budget';
+import { EvaluationScope } from './EvaluationScope';
 import { ProjectAmount, ProjectPeriod, ProjectUnitContext, useProjectPreview, type PeriodProps } from './ProjectAmount';
 import { FLOW_KIND_LABEL } from '@/lib/projectCostFlow';
 import { rankProjects, searchSpellings, type ProjectMatches } from '@/lib/projectNameSearch';
@@ -59,11 +60,11 @@ function Results({ keyword, projectMatches, regions, municipal, loadingMap, onSc
         {hits.length >= 2 && <button type="button" className="text-button" onClick={onStartComparison}>選んで比較</button>}
       </div>
       {!hits.length && !waiting && <p>この条件で比較できる団体はありません。年度や区分を変えるか、絞り込みを解除してください。</p>}
-      {hits.slice(0, limit).map(({ code, name, prefecture }) =>
+      {hits.slice(0, limit).map(({ code, name, prefecture, evaluationCoverage }) =>
         <button key={code} className="ev-row ev-money-row" type="button" aria-haspopup="dialog"
           {...preview(code)}
           onClick={() => { onPreview(null); onSelect(code); }}>
-          <span className="ev-hit-place"><strong>{name}</strong>{municipal && <small> {prefecture}</small>}</span>
+          <span className="ev-hit-place"><strong>{name}</strong>{municipal && <small> {prefecture}</small>}<EvaluationScope entry={evaluationCoverage} /></span>
           <ProjectAmount match={projectMatches[code]} period={period} maximum={maximum} />
           <span className="ev-hit-action" aria-hidden="true">›</span>
         </button>)}

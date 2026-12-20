@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { parseEvaluationIndex, validateEvaluationShard } from './evaluationLoader';
 import { costFlowYears, preferredFlow, scopedFlow, scopeOf } from './projectCostFlow';
 import {
-  evaluationAreas, municipalityCounts, previewFlow, type BudgetTotalsFile, type EvaluationAreaIndex,
+  evaluationAreas, municipalityCounts, previewFlow, projectScope, type BudgetTotalsFile, type EvaluationAreaIndex,
   type EvaluationCoverageFile, type EvaluationPreviews,
 } from './evaluationCoverage';
 import type { LocalGovBudget } from '@/types/budget';
@@ -87,9 +87,21 @@ describe('local evaluation asset contract', () => {
       expect(!!preview.comparison, code).toBe(!!c.transparency);
       if (!preview.records) continue;
       const { projects } = read<EvaluationDataset>(entry.datasetPath!);
+      expect(c.projectScope, code).toBe(projectScope(projects));
+      if (c.projectScope === 'price-relief') {
+        expect(projects.every(p => p.sourceScope === 'price-relief' && p.extractionStatus === 'partial'), code).toBe(true);
+        expect(projects.some(p => p.amounts.length), code).toBe(c.level === 0);
+        expect(projects.every(p => p.amounts.every(a => a.kind === 'actual' && a.fiscalYear === p.evaluatedFiscalYear)), code).toBe(true);
+      }
       expect(search.names[code], code).toEqual(projects.map((p) => p.projectName));
       const index = projectAmountIndex(projects);
       expect(search.amounts?.[code], code).toEqual(index.rows);
+      // 同じ名称の別事業・財源別の再掲を整理したあとに、地図の集約で決算額が消えないこと。
+      if (c.projectScope === 'price-relief' || ['21521', '24205', '26344', '32207'].includes(code)) {
+        const map = index.rows.filter(([, kind]) => kind === 'actual').map(([, , yen]) => yen);
+        const source = projects.flatMap(p => p.amounts.filter(a => a.kind === 'actual').map(a => a.amountYen));
+        expect(map.sort(), code).toEqual(source.sort());
+      }
       const all = projectTotals(index.rows, search.names[code], code);
       const flows = (['actual', 'budget'] as const).flatMap(kind => costFlowYears(projects, 1, kind, totals, index));
       for (const t of all) {

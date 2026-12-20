@@ -59,6 +59,8 @@ export interface ProjectAccount {
 }
 
 export interface ProjectEvaluation {
+  /** The project was published as an outcome report for the price relief grant. */
+  sourceScope?: 'price-relief';
   /** Source distinction between independently costed lines sharing a name and department. */
   amountDetail?: string;
   account?: ProjectAccount;

@@ -1,6 +1,7 @@
 'use client';
 
 import { useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { EvaluationScope } from './EvaluationScope';
 import type { LocalGovBudget } from '@/types/budget';
 import type { EvaluationEvidence, EvaluationIndicator, ProjectEvaluation } from '@/types/evaluation';
 import type { ProjectComparison } from '@/lib/mapPanel';
@@ -412,6 +413,7 @@ export function ProjectComparisonView({ selection, budgets, onChange }: Props) {
           <th scope="col">自治体</th>
           {codes.map((code, i) => <th key={code} scope="col">
             <b>{i + 1}</b>{name(code)}{code.length === 5 && <small>{budgets.get(code)?.prefecture}</small>}
+            <EvaluationScope entry={budgets.get(code)?.evaluationCoverage} />
           </th>)}
         </tr></thead>
         <tbody>

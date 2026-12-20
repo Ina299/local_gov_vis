@@ -1,0 +1,475 @@
+{
+  "schemaVersion": 1,
+  "fiscalYear": 2025,
+  "generatedAt": "2026-12-19T22:11:00.000Z",
+  "municipalities": [
+    {
+      "code": "01235",
+      "name": "石狩市",
+      "sourcePageUrl": "https://www.city.ishikari.hokkaido.jp/kosodate-kyoiku/kyoikuiinkai/1001891/1001972/1003419.html",
+      "evaluationYear": 2026,
+      "scope": "令和7年度 教育委員会の点検・評価報告書のうち学校教育部「主要な施策の成果」。括弧内の前年度決算額を除外。",
+      "note": "教育委員会の点検・評価報告書のうち学校教育部「主要な施策の成果」。括弧内の前年度決算額を除外。",
+      "documents": [
+        {
+          "title": "令和8年度（令和7年度実施事業）教育委員会の点検・評価報告書 （PDF 2.2 MB）",
+          "sourceUrl": "https://www.city.ishikari.hokkaido.jp/_res/projects/default_project/_page_/001/003/419/tenkennhyoukahoukokusyoreiwa7nendo.pdf",
+          "sha256": "2b84ea0c19509bb0c86da3a4ad490065cc4de354a009b6d4c57b010a1347bd07",
+          "fetchedAt": "2026-12-19T21:44:20.729Z",
+          "bytes": 2335127,
+          "projects": 24,
+          "archive": "municipal-20261220b/regular-b"
+        }
+      ],
+      "expected": {
+        "sheets": 24,
+        "actual": {
+          "count": 24,
+          "zero": 0,
+          "yen": 1798950000
+        },
+        "budget": {
+          "count": 0,
+          "zero": 0,
+          "yen": 0
+        },
+        "fullCost": {
+          "count": 0,
+          "zero": 0,
+          "yen": 0
+        }
+      },
+      "rowsSha256": "7e85db606032ac4a4a226b47c024804df73c5fc9fbc7b35324366705bd6f5c6f",
+      "datasetSha256": "d91a05ec9946316c6b0d6f0fc40dadee4abc3114aa79409e4bd21aac2c429b28"
+    },
+    {
+      "code": "01555",
+      "name": "遠軽町",
+      "sourcePageUrl": "https://engaru.jp/life/page.php?id=1366",
+      "evaluationYear": null,
+      "scope": "令和7年度 主要施策成果説明書のうち一般会計の個票。町税の別紙と特別会計全体の合計は対象外。",
+      "note": "主要施策成果説明書のうち一般会計の個票。町税の別紙と特別会計全体の合計は対象外。",
+      "documents": [
+        {
+          "title": "令和７年度 歳入歳出決算に係る主要な施策の成果説明書",
+          "sourceUrl": "https://engaru.jp/common/img/content/content_20260910_141856.pdf",
+          "sha256": "cf5d1fb773638aa6bbb9333e9e7eac6960479b04d5b4a9ee691f88ffe7f53084",
+          "fetchedAt": "2026-12-19T21:53:12.819Z",
+          "bytes": 6518781,
+          "projects": 265,
+          "archive": "municipal-20261220b/regular-c"
+        }
+      ],
+      "expected": {
+        "sheets": 265,
+        "actual": {
+          "count": 265,
+          "zero": 0,
+          "yen": 18088896080
+        },
+        "budget": {
+          "count": 0,
+          "zero": 0,
+          "yen": 0
+        },
+        "fullCost": {
+          "count": 0,
+          "zero": 0,
+          "yen": 0
+        }
+      },
+      "rowsSha256": "d31696748796b547534be64075d0f07f05b993bb99de3fbbc33f56cfc6f63ec4",
+      "datasetSha256": "cce2ab7a3c06813e309e02564b6cc1dff88dc32c9e01a9d7a0b5b2057b63de30"
+    },
+    {
+      "code": "05202",
+      "name": "能代市",
+      "sourcePageUrl": "https://www.city.noshiro.lg.jp/city/yosan-kessan/kessan/shisaku-seika/27749",
+      "evaluationYear": null,
+      "scope": "令和7年度 主要な施策の執行状況。事業別決算額を特定財源と一般財源の合計に照合し、見開きの説明を収録。",
+      "note": "主要な施策の執行状況。事業別決算額を特定財源と一般財源の合計に照合し、見開きの説明を収録。",
+      "documents": [
+        {
+          "title": "令和７年度主要な施策の成果を説明する書類",
+          "sourceUrl": "https://www.city.noshiro.lg.jp/up/files/www/city/yosan-kessan/kessan/shisaku-seika/%E4%BB%A4%E5%92%8C7%E5%B9%B4%E5%BA%A6%E4%B8%BB%E8%A6%81%E3%81%AA%E6%96%BD%E7%AD%96%E3%82%92%E8%AA%AC%E6%98%8E%E3%81%99%E3%82%8B%E6%9B%B8%E9%A1%9E%EF%BC%88%E8%A1%A8%E7%B4%99%2B%E5%86%85%E5%AE%B9%EF%BC%89.pdf",
+          "sha256": "44af93d0da53e142a3b68500a049827f6bf9eef426666ca7061109cbec76885e",
+          "fetchedAt": "2026-10-21T11:33:54.923Z",
+          "bytes": 2217952,
+          "projects": 158,
+          "archive": "source-collection-r4"
+        }
+      ],
+      "expected": {
+        "sheets": 158,
+        "actual": {
+          "count": 158,
+          "zero": 0,
+          "yen": 18032179000
+        },
+        "budget": {
+          "count": 0,
+          "zero": 0,
+          "yen": 0
+        },
+        "fullCost": {
+          "count": 0,
+          "zero": 0,
+          "yen": 0
+        }
+      },
+      "rowsSha256": "ef8356c6d245134032bee88523539710192ddee9e0a9a077fe40f3be059be1a8",
+      "datasetSha256": "9c4327a5cca9b0e7ddb0e8ce438642580466b0d6a9ca7fb07ae06d7211db69ab"
+    },
+    {
+      "code": "08542",
+      "name": "五霞町",
+      "sourcePageUrl": "https://www.town.goka.lg.jp/kurashi-machi-shigoto/gyousei/gyousei-notice/zaisei/gaiyou/page006614.html",
+      "evaluationYear": null,
+      "scope": "令和7年度 各会計別決算の主なる施策の成果に関する説明書。個票のみ収録し、各課の一覧と対前年度比を除外。",
+      "note": "各会計別決算の主なる施策の成果に関する説明書。個票のみ収録し、各課の一覧と対前年度比を除外。",
+      "documents": [
+        {
+          "title": "令和7年度五霞町各会計別決算の主なる施策の成果に関する説明書 [PDF形式／4.65MB]",
+          "sourceUrl": "https://www.town.goka.lg.jp/data/doc/1789094393_doc_9_0.pdf",
+          "sha256": "af88e0bd8eda878aa283996729e23db90566d7f57bd4293a59721854b1a86eb5",
+          "fetchedAt": "2026-12-19T21:44:18.932Z",
+          "bytes": 4873686,
+          "projects": 31,
+          "archive": "municipal-20261220b/regular-b"
+        }
+      ],
+      "expected": {
+        "sheets": 31,
+        "actual": {
+          "count": 31,
+          "zero": 0,
+          "yen": 779169169
+        },
+        "budget": {
+          "count": 0,
+          "zero": 0,
+          "yen": 0
+        },
+        "fullCost": {
+          "count": 0,
+          "zero": 0,
+          "yen": 0
+        }
+      },
+      "rowsSha256": "8c28c460596e3b36bc88753bf23047b2cc2a3cf04d942b9f1a547243bc34b1a9",
+      "datasetSha256": "a23e00aeac854a1045b820de82eb511791e072cee58e9324eed193ad8f327e5a"
+    },
+    {
+      "code": "10421",
+      "name": "中之条町",
+      "sourcePageUrl": "https://www.town.nakanojo.gunma.jp/soshiki/2/1286.html",
+      "evaluationYear": null,
+      "scope": "令和7年度 決算のあらましの一般会計から「予算の執行」の事業名称・決算額を収録。金額の単位と桁区切りが明確なものを集計。",
+      "note": "決算のあらましの一般会計から「予算の執行」の事業名称・決算額を収録。金額の単位と桁区切りが明確なものを集計。",
+      "documents": [
+        {
+          "title": "決算のあらまし 令和7年度",
+          "sourceUrl": "https://www.town.nakanojo.gunma.jp/uploaded/attachment/6560.pdf",
+          "sha256": "0e0240ea76e5190c6b6ab246319948ebcb5317e8586b9ee447a80ca8a29cf6d9",
+          "fetchedAt": "2026-10-21T09:09:29.483Z",
+          "bytes": 5019503,
+          "projects": 202,
+          "archive": "source-collection-r3"
+        }
+      ],
+      "expected": {
+        "sheets": 202,
+        "actual": {
+          "count": 200,
+          "zero": 0,
+          "yen": 6150000415
+        },
+        "budget": {
+          "count": 0,
+          "zero": 0,
+          "yen": 0
+        },
+        "fullCost": {
+          "count": 0,
+          "zero": 0,
+          "yen": 0
+        }
+      },
+      "rowsSha256": "c9b76ebf9831c5cc407badbafdd05211de6fcf538dfb3feca30f1b25028e911a",
+      "datasetSha256": "7d8bd4d2fdeb832eacb390472b4fead8db1a96a25a5bfa37c0a5a7eb7cf58d2d"
+    },
+    {
+      "code": "11211",
+      "name": "本庄市",
+      "sourcePageUrl": "https://www.city.honjo.lg.jp/shiseijoho/gyoseiunei/gyozaisei/zaisei_yosan_kessan/kessan/1505453055303.html",
+      "evaluationYear": null,
+      "scope": "令和7年度 主要な施策の実績報告書の事業別支出済額。一般会計と特別会計を含み、翌年度繰越額・不用額を除外。",
+      "note": "主要な施策の実績報告書の事業別支出済額。一般会計と特別会計を含み、翌年度繰越額・不用額を除外。",
+      "documents": [
+        {
+          "title": "令和7年度決算に係る主要な施策の実績報告書",
+          "sourceUrl": "https://www.city.honjo.lg.jp/material/files/group/4/R7_syuyouna-sesaku.pdf",
+          "sha256": "cb15726eb4b0fecb8092628973c3955cf39f0601f15b987d1fa73e5b9d67dbe9",
+          "fetchedAt": "2026-10-21T11:34:46.085Z",
+          "bytes": 3158281,
+          "projects": 347,
+          "archive": "source-collection-r4"
+        }
+      ],
+      "expected": {
+        "sheets": 347,
+        "actual": {
+          "count": 347,
+          "zero": 2,
+          "yen": 34325212474
+        },
+        "budget": {
+          "count": 0,
+          "zero": 0,
+          "yen": 0
+        },
+        "fullCost": {
+          "count": 0,
+          "zero": 0,
+          "yen": 0
+        }
+      },
+      "rowsSha256": "e5b09c8e6712129302366d0d56ee73e0a089083629a1ebb78930cf11ce2e3a2b",
+      "datasetSha256": "676db61c62d5e28cf2664c7c3143f0583aee99ee0c68825668e4542ab7a9c881"
+    },
+    {
+      "code": "11342",
+      "name": "嵐山町",
+      "sourcePageUrl": "https://www.town.ranzan.saitama.jp/0000005219.html",
+      "evaluationYear": null,
+      "scope": "令和7年度 第6次総合振興計画の検証結果から事務事業別の決算額を収録。同一課・同一名称の再掲は一件に集約。",
+      "note": "第6次総合振興計画の検証結果から事務事業別の決算額を収録。同一課・同一名称の再掲は一件に集約。",
+      "documents": [
+        {
+          "title": "第6次嵐山町総合振興計画 検証結果(令和7年度)(PDF形式、3.28MB)",
+          "sourceUrl": "https://www.town.ranzan.saitama.jp/cmsfiles/contents/0000005/5219/soushinkensyou.pdf",
+          "sha256": "f144d7071ccf23d4e345f1d666a0418ae9ab349752dd75e41b6d2c0023da5ac1",
+          "fetchedAt": "2026-12-19T21:44:20.048Z",
+          "bytes": 3436440,
+          "projects": 252,
+          "archive": "municipal-20261220b/regular-b"
+        }
+      ],
+      "expected": {
+        "sheets": 252,
+        "actual": {
+          "count": 249,
+          "zero": 17,
+          "yen": 6543008000
+        },
+        "budget": {
+          "count": 0,
+          "zero": 0,
+          "yen": 0
+        },
+        "fullCost": {
+          "count": 0,
+          "zero": 0,
+          "yen": 0
+        }
+      },
+      "rowsSha256": "c6a99287f29984d595b623bc50b8d36a78d71aa9dee536dd7005a4f4f833ea0b",
+      "datasetSha256": "a4b8c8f2fa01a78b8e6ff9bac71df57582415200d5d607b801c8f46a9172816e"
+    },
+    {
+      "code": "21521",
+      "name": "御嵩町",
+      "sourcePageUrl": "https://www.town.mitake.lg.jp/portal/town/finance/post0009641/",
+      "evaluationYear": null,
+      "scope": "令和7年度 主要な施策の成果から事業別の決算額を収録。一般会計と特別会計を含み、基金や起債の一覧を除外。",
+      "note": "主要な施策の成果から事業別の決算額を収録。一般会計と特別会計を含み、基金や起債の一覧を除外。",
+      "documents": [
+        {
+          "title": "令和７年度決算 主要な施策の成果（PDF/2MB）",
+          "sourceUrl": "https://www.town.mitake.lg.jp/wp-content/uploads/shuyousesaku.pdf",
+          "sha256": "8d4ba4e737bc378b0f793bffe1a688129b99a98a222ca0f77053bd3899e5596f",
+          "fetchedAt": "2026-12-19T21:44:17.302Z",
+          "bytes": 2477041,
+          "projects": 151,
+          "archive": "municipal-20261220b/regular-b"
+        }
+      ],
+      "expected": {
+        "sheets": 151,
+        "actual": {
+          "count": 151,
+          "zero": 3,
+          "yen": 9399776572
+        },
+        "budget": {
+          "count": 0,
+          "zero": 0,
+          "yen": 0
+        },
+        "fullCost": {
+          "count": 0,
+          "zero": 0,
+          "yen": 0
+        }
+      },
+      "rowsSha256": "688719074a2d673d304dbd38c1c737b0f08e64bb0465df490a2c11a32f6564b2",
+      "datasetSha256": "6a24d242128f9ebc053a65f32b17a155b1ff587327e9a6a7f6d8df0032288db9"
+    },
+    {
+      "code": "24205",
+      "name": "桑名市",
+      "sourcePageUrl": "https://www.city.kuwana.lg.jp/zaisei/shiseijouhou/yosanzaisei/25-47185-207-276.html",
+      "evaluationYear": null,
+      "scope": "令和7年度 一般会計の決算成果報告書。中事業別の決算額を採用し、前年度以前からの繰越分を含む。",
+      "note": "一般会計の決算成果報告書。中事業別の決算額を採用し、前年度以前からの繰越分を含む。",
+      "documents": [
+        {
+          "title": "令和7年度 決算成果報告書（主要な施策の成果）（PDF：1,016KB）",
+          "sourceUrl": "https://www.city.kuwana.lg.jp/documents/1655/r7kessan_seika.pdf",
+          "sha256": "7fa36c26e0f8f13a1caa5ae91dab8ec2ad3fc69de89a08b748ce75052a29e1f8",
+          "fetchedAt": "2026-12-19T21:44:16.916Z",
+          "bytes": 1039684,
+          "projects": 89,
+          "archive": "municipal-20261220b/regular-b"
+        }
+      ],
+      "expected": {
+        "sheets": 89,
+        "actual": {
+          "count": 89,
+          "zero": 0,
+          "yen": 15805605000
+        },
+        "budget": {
+          "count": 0,
+          "zero": 0,
+          "yen": 0
+        },
+        "fullCost": {
+          "count": 0,
+          "zero": 0,
+          "yen": 0
+        }
+      },
+      "rowsSha256": "4796c6f7418b6624d48aed0a77471d6fb9a555bf832e57ed266d01db9729f55a",
+      "datasetSha256": "9f9335dea782c9f7f734539d255b1379284fde0d5454eedac13a64333084578c"
+    },
+    {
+      "code": "26344",
+      "name": "宇治田原町",
+      "sourcePageUrl": "https://www.town.ujitawara.kyoto.jp/gyoseijoho/zaisei/kessan/1191.html",
+      "evaluationYear": null,
+      "scope": "令和7年度 主要な施策の成果から事業別決算額を収録。特別会計と上下水道の事業会計を含む。",
+      "note": "主要な施策の成果から事業別決算額を収録。特別会計と上下水道の事業会計を含む。",
+      "documents": [
+        {
+          "title": "令和7年度主要な施策の成果 (PDFファイル: 858.2KB)",
+          "sourceUrl": "https://www.town.ujitawara.kyoto.jp/material/files/group/3/r7sesaku.pdf",
+          "sha256": "2eaf3fdbd2d9729f97e9f133387ec2a5ec81e398775eb08364e1a20c67192c58",
+          "fetchedAt": "2026-12-19T21:44:18.206Z",
+          "bytes": 878796,
+          "projects": 61,
+          "archive": "municipal-20261220b/regular-b"
+        }
+      ],
+      "expected": {
+        "sheets": 61,
+        "actual": {
+          "count": 61,
+          "zero": 0,
+          "yen": 1308028205
+        },
+        "budget": {
+          "count": 0,
+          "zero": 0,
+          "yen": 0
+        },
+        "fullCost": {
+          "count": 0,
+          "zero": 0,
+          "yen": 0
+        }
+      },
+      "rowsSha256": "e186a44922b1ef86dcf4f580868415159545bb3e6c7996a3de6410553e59771e",
+      "datasetSha256": "09943b38be7a06a28d3d512ea4e7b4dbdc619d914ca23eae94033edcbb84cd66"
+    },
+    {
+      "code": "28381",
+      "name": "稲美町",
+      "sourcePageUrl": "https://www.town.hyogo-inami.lg.jp/0000000007.html",
+      "evaluationYear": null,
+      "scope": "令和7年度 主要施策の成果報告書から当年度決算額を収録。複数の科目・会計にまたがる事業を含む。",
+      "note": "主要施策の成果報告書から当年度決算額を収録。複数の科目・会計にまたがる事業を含む。",
+      "documents": [
+        {
+          "title": "◇主要施策の成果(令和7(2025)年度)(07sixyuyousesaku.pdf  サイズ：1.76MB)",
+          "sourceUrl": "https://www.town.hyogo-inami.lg.jp/cmsfiles/contents/0000000/7/07sixyuyousesaku.pdf",
+          "sha256": "20f284b5a911f766a1302e41ed4057aee3ada389dff6067ba04ba3e21ebfb2be",
+          "fetchedAt": "2026-12-19T21:44:17.407Z",
+          "bytes": 1848618,
+          "projects": 72,
+          "archive": "municipal-20261220b/regular-b"
+        }
+      ],
+      "expected": {
+        "sheets": 72,
+        "actual": {
+          "count": 72,
+          "zero": 2,
+          "yen": 2167342830
+        },
+        "budget": {
+          "count": 0,
+          "zero": 0,
+          "yen": 0
+        },
+        "fullCost": {
+          "count": 0,
+          "zero": 0,
+          "yen": 0
+        }
+      },
+      "rowsSha256": "0967d76153080756770a98432a81745b5570c671371b35477f04712c8a82b1ff",
+      "datasetSha256": "b35625ef5147a3fa24928f86e63b49a501675636d8e0e240967b20da68f90c4d"
+    },
+    {
+      "code": "32207",
+      "name": "江津市",
+      "sourcePageUrl": "https://www.city.gotsu.lg.jp/soshiki/5/42411.html",
+      "evaluationYear": null,
+      "scope": "令和7年度 主要な施策の成果説明書のうち一般会計の事業費。巻末の特別会計全体の決算額を除外。",
+      "note": "主要な施策の成果説明書のうち一般会計の事業費。巻末の特別会計全体の決算額を除外。",
+      "documents": [
+        {
+          "title": "令和7年度 主要施策の成果 [PDFファイル：42.42MB]",
+          "sourceUrl": "https://www.city.gotsu.lg.jp/uploaded/attachment/21923.pdf",
+          "sha256": "9c993b2e3329a1440630051a64f698cc291d476d108fd6872e03e4567d16efa4",
+          "fetchedAt": "2026-12-19T21:44:21.730Z",
+          "bytes": 44484910,
+          "projects": 176,
+          "archive": "municipal-20261220b/regular-b"
+        }
+      ],
+      "expected": {
+        "sheets": 176,
+        "actual": {
+          "count": 176,
+          "zero": 0,
+          "yen": 9591506090
+        },
+        "budget": {
+          "count": 0,
+          "zero": 0,
+          "yen": 0
+        },
+        "fullCost": {
+          "count": 0,
+          "zero": 0,
+          "yen": 0
+        }
+      },
+      "rowsSha256": "49febf56227451fda88898e568377264b2ae28da45bef45936ab5732239c3ff1",
+      "datasetSha256": "98b5fa09fa3e05a48a987d27d1a503e4ac76b17e9cdc824340ae863662762bb6"
+    }
+  ]
+}

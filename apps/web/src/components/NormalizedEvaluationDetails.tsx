@@ -3,7 +3,7 @@
 import { projectDepartment } from '@/lib/projectAmountIndex';
 import { projectAccountLabel } from '@/lib/projectAccounts';
 import { needsAmountReview } from '@/lib/projectReview';
-import { memo, useState } from 'react';
+import React, { memo, useState } from 'react';
 import {
   EVALUATION_STATUS_LABELS,
   evaluationDocumentUrl,
@@ -66,7 +66,8 @@ const CoverageCard = memo(function CoverageCard({ source }: { source: Evaluation
   return (
     <article className="evaluation-source-card">
       <div className="evaluation-card-title">
-        <h3>{source.municipalityName} <span className="evaluation-muted">取得対象の評価年度：{formatEvaluationYear(source.evaluationYear)}</span></h3>
+        <h3>{source.municipalityName} {source.evaluationYear != null &&
+          <span className="evaluation-muted">取得対象の評価年度　{formatEvaluationYear(source.evaluationYear)}</span>}</h3>
         <StatusBadge status={source.status} />
       </div>
       <p>{source.scope}</p>
@@ -131,7 +132,8 @@ export const ProjectCard = memo(function ProjectCard({ project, defaultOpen = fa
   const selected = (a: EvaluationAmount) => a.kind === selectedCost?.kind
     && a.fiscalYear === selectedCost.fiscalYear && a.amountYen === selectedCost.amountYen;
   const [expanded, setExpanded] = useState(defaultOpen);
-  const sources = Array.from(new Map(project.evidence.map((evidence) => [evidence.sourceUrl, evidence])).values());
+  // 同じ資料で施策別の評価や再掲のページが異なる場合も、各ページに直接移動できるようにする。
+  const sources = Array.from(new Map(project.evidence.map((evidence) => [evaluationDocumentUrl(evidence), evidence])));
   // 要点（タイトル直下）: 金額は区分ごとに最新年度、評価は原表記のまま
   const latest = (kind: EvaluationAmount['kind']) => project.amounts.filter((a) => a.kind === kind && a.amountYen !== null)
     .sort((a, b) => (b.fiscalYear ?? 0) - (a.fiscalYear ?? 0))[0];
@@ -143,6 +145,9 @@ export const ProjectCard = memo(function ProjectCard({ project, defaultOpen = fa
     // 評価は短い区分（A〜D・継続など）だけを要点に出す。文章の評価（改善ポイント等）は下の「自治体の評価」で読む
     ...project.ratings.filter((r) => Array.from(r.value.trim()).length <= 24).slice(0, 3).map((r) => ({ label: r.label, value: r.value })),
   ];
+  const relief = project.sourceScope === 'price-relief';
+  const department = projectDepartment(project);
+  const costKinds = relief ? COST_KINDS.filter(kind => project.amounts.some(a => a.kind === kind)) : COST_KINDS;
   const hasNarrative = Boolean(project.activities || project.outcomes);
   const missing = [!hasNarrative && '活動・成果', project.indicators.length === 0 && '指標', project.ratings.length === 0 && '評価'].filter(Boolean);
   return (
@@ -161,17 +166,20 @@ export const ProjectCard = memo(function ProjectCard({ project, defaultOpen = fa
         {project.initialBudget ? <>
           <span><strong>当初予算</strong> {project.initialBudget.fiscalYear}年度 {project.initialBudget.account}</span>
           <span><strong>款・項</strong> {project.initialBudget.category}・{project.initialBudget.item}</span>
-        </> : <>
+        </> : relief ?
+          <span><strong>対象年度</strong> {formatEvaluationYear(project.evaluatedFiscalYear)}</span>
+        : <>
           <span><strong>評価年度（資料表記）</strong> {formatEvaluationYear(project.evaluationYear)}</span>
           <span><strong>評価対象年度</strong> {formatEvaluationYear(project.evaluatedFiscalYear)}</span>
         </>}
-        {!project.initialBudget && <span>
+        {!project.initialBudget && (!relief || project.account || costKinds.length > 0) && <span>
           <strong>会計</strong> {projectAccountLabel(project) ?? '未確認'}
           {project.account && <> <span style={{ whiteSpace: 'nowrap' }}>
             <SourceLink url={evaluationDocumentUrl({ ...project.account, format: 'pdf' })}>根拠 {project.account.page}ページ</SourceLink>
           </span></>}
         </span>}
-        <span><strong>担当</strong> {projectDepartment(project) || '記載なし・未取得'}</span>
+        {(!relief || department) &&
+          <span><strong>担当</strong> {department || '記載なし・未取得'}</span>}
         {project.projectCode !== null && <span><strong>事業番号</strong> {project.projectCode}</span>}
       </div>
       {keyFacts.length > 0 && (
@@ -180,10 +188,12 @@ export const ProjectCard = memo(function ProjectCard({ project, defaultOpen = fa
         </dl>
       )}
       {children}
-      <p className="evaluation-purpose">{project.purpose ? <><strong>目的</strong> {project.purpose}</> : '事業目的は未取得です。原資料を確認してください。'}</p>
+      {relief ? (
+        project.outcomes && <p className="evaluation-purpose evaluation-relief-result"><strong>実績・効果</strong> {project.outcomes.replace(/([ぁ-んァ-ヺ一-龠])\n(?=[ぁ-んァ-ヺ一-龠])/g, '$1')}</p>
+      ) : <p className="evaluation-purpose">{project.purpose ? <><strong>目的</strong> {project.purpose}</> : '事業目的は未取得です。原資料を確認してください。'}</p>}
       <div className="evaluation-inline-links">
-        {sources.map((evidence, index) => (
-          <SourceLink key={evidence.sourceUrl} url={evaluationDocumentUrl(evidence)}>
+        {sources.map(([url, evidence], index) => (
+          <SourceLink key={url} url={url}>
             原資料{sources.length > 1 ? ` ${index + 1}` : ''}（{evidence.format.toUpperCase()}{evidence.format === 'pdf' && evidence.page ? ` ${evidence.page}ページ` : ''}）
           </SourceLink>
         ))}
@@ -191,26 +201,26 @@ export const ProjectCard = memo(function ProjectCard({ project, defaultOpen = fa
       </div>
       {project.warnings.length > 0 && (
         <details className="evaluation-warning-details">
-          <summary>抽出の注記（{project.warnings.length}件）</summary>
+          <summary>{relief && !costKinds.length ? '金額を集計しない理由・注記' : '抽出の注記'}（{project.warnings.length}件）</summary>
           <ul className="evaluation-warning-list">{project.warnings.map((warning, index) => <li key={index}>{warning}</li>)}</ul>
         </details>
       )}
       <details className="evaluation-project-details" open={defaultOpen || undefined} onToggle={(event) => setExpanded(event.currentTarget.open)}>
-        <summary>活動・成果・コストと評価を読む</summary>
+        <summary>{relief ? '事業の詳細と出典を読む' : '活動・成果・コストと評価を読む'}</summary>
         {expanded && <div className="evaluation-detail-body">
-          {missing.length > 0 && <p className="evaluation-missing">この資料からは未取得: {missing.join('・')}</p>}
+          {!relief && missing.length > 0 && <p className="evaluation-missing">この資料からは未取得: {missing.join('・')}</p>}
           {hasNarrative && <section>
             <h4>活動と成果</h4>
             <dl className="evaluation-narratives">
-              <div><dt>事業内容・活動</dt><dd>{project.activities || '記載なし・未取得'}</dd></div>
+              {(!relief || project.activities) && <div><dt>事業内容・活動</dt><dd>{project.activities || '記載なし・未取得'}</dd></div>}
               <div><dt>成果</dt><dd>{project.outcomes || '記載なし・未取得'}</dd></div>
             </dl>
           </section>}
-          <section>
+          {costKinds.length > 0 && <section>
             <h4>コスト</h4>
-            <p className="evaluation-muted">原資料の金額を円で表示します。費用区分は原資料に従い、欠損を0円に置き換えたり、フルコストを推計したりしません。各行の年度も確認してください。</p>
+            {!relief && <p className="evaluation-muted">原資料の金額を円で表示します。費用区分は原資料に従い、欠損を0円に置き換えたり、フルコストを推計したりしません。各行の年度も確認してください。</p>}
             <div className="evaluation-cost-grid">
-              {COST_KINDS.map((kind) => {
+              {costKinds.map((kind) => {
                 const amounts = project.amounts.filter((amount) => amount.kind === kind);
                 if (selectedCost?.kind === kind) amounts.sort((a, b) => Number(selected(b)) - Number(selected(a)));
                 return (
@@ -229,7 +239,7 @@ export const ProjectCard = memo(function ProjectCard({ project, defaultOpen = fa
                 );
               })}
             </div>
-          </section>
+          </section>}
           {project.indicators.length > 0 && <section>
             <h4>指標・目標・実績</h4>
             {(
@@ -266,9 +276,11 @@ export const ProjectCard = memo(function ProjectCard({ project, defaultOpen = fa
           </section>}
           <section>
             <h4>事業全体の出典・抽出原文</h4>
-            {project.evidence.map((evidence, index) => (
-              <Evidence key={index} evidence={evidence} label={`出典 ${index + 1} · ${evidence.format.toUpperCase()} · ${evidence.page === null ? evidence.sheet || '原文' : `${evidence.page}ページ`}`} />
-            ))}
+            {project.evidence.map((evidence, index) => {
+              const label = relief && evidence.cell ? evidence.cell : `出典 ${index + 1}`;
+              const location = evidence.page === null ? evidence.sheet || '原文' : `${evidence.page}ページ`;
+              return <Evidence key={index} evidence={evidence} label={`${label} · ${evidence.format.toUpperCase()} · ${location}`} />;
+            })}
             {project.evidence.length === 0 && <p className="evaluation-missing">出典の記録はありません。</p>}
           </section>
         </div>}

@@ -20,14 +20,14 @@ function published(code: string): EvaluationDataset {
 
 test('令和7年度の決算、翌年度予算、人件費込みの総コストを別々に再現する', () => {
   const codes = plans.flatMap(plan => plan.municipalities.map(m => m.code));
-  assert.equal(codes.length, 25);
+  assert.equal(codes.length, 41);
   assert.equal(new Set(codes).size, codes.length);
   const rows = codes.flatMap(added);
-  assert.equal(rows.length, 5158);
+  assert.equal(rows.length, 8252);
   assert(rows.every(p => p.evaluatedFiscalYear === 2025 && p.evidence[0].page && p.projectName === p.evidence[0].rawText));
   const amounts = rows.flatMap(p => p.amounts);
   for (const [kind, year, n, zero, sum] of [
-    ['actual', 2025, 4861, 334, 625_069_291_617],
+    ['actual', 2025, 7455, 374, 813_112_254_947],
     ['budget', 2026, 2797, 150, 491_426_266_500],
     ['fullCost', 2025, 47, 0, 1_677_026_000],
   ] as const) {
@@ -42,6 +42,60 @@ test('令和7年度の決算、翌年度予算、人件費込みの総コスト�
   const changed = structuredClone(planFor('01100'));
   changed.municipalities.find(c => c.code === '01100')!.rowsSha256 = '0'.repeat(64);
   assert.throws(() => extractSettlement2025(root, changed, '01100'), /Source cells changed/);
+});
+
+test('新規収録の主要施策は年度・決算欄・掲載ページと再掲の扱いを固定する', () => {
+  const honjo = added('11211');
+  assert.deepEqual(['general', 'special'].map(kind => honjo.filter(p => p.account?.kind === kind).length), [316, 31]);
+  assert.equal(added('01555').length, 265);
+  assert.equal(added('01235')[0].amounts[0].amountYen, 17_921_000);
+  assert.equal(added('08542').filter(p => p.evidence[0].page === 46).length, 3);
+  const noshiro = added('05202')[0];
+  assert.equal(noshiro.amounts[0].evidence.page, 18);
+  assert.equal(noshiro.evidence.find(e => e.rawText === noshiro.activities)?.page, 19);
+  const traffic = added('11342').filter(p => p.projectName === '交通安全施策推進事業');
+  assert.equal(traffic.length, 1);
+  assert.deepEqual(traffic[0].amounts, []);
+  assert.deepEqual([...new Set(traffic[0].evidence.map(e => e.page))], [11, 73]);
+  assert.equal(added('10421').filter(p => !p.amounts.length).length, 2);
+});
+
+test('弘前市は同一事業に付いた施策ごとの総括と掲載ページを保つ', () => {
+  const rows = added('02202');
+  assert.equal(rows.length, 410);
+  assert(rows.every(p => p.evaluationYear === 2026 && !p.amounts.length));
+  const loans = rows.filter(p => p.projectName === '奨学貸付金');
+  assert.equal(loans.length, 1);
+  assert.deepEqual(loans[0].ratings.map(r => [r.value, r.evidence.page]), [['○', 87], ['◎', 428]]);
+});
+
+test('豊田市の同名事業を目別に区別し、愛荘町は繰越分と現年分の決算を円で収録する', () => {
+  const toyota = added('23211');
+  const giga = toyota.filter(p => p.projectName.normalize('NFKC') === 'GIGAスクール構想推進事業費');
+  assert.equal(new Set(giga.map(p => p.amountDetail)).size, 4);
+  assert.deepEqual(giga.map(p => p.amounts[0].amountYen), [1_554_343_780, 844_707_468, 5_473_391, 734_194_890]);
+  const aisho = added('25425');
+  assert.equal(aisho.length, 363);
+  assert(aisho.every(p => p.amounts[0].rawUnit === '円' && p.evidence.some(e => e.cell === '決算の財源内訳')));
+  assert.deepEqual(aisho.filter(p => p.projectCode === '5176').map(p => [p.projectName, p.amounts[0].amountYen]), [
+    ['幼小中施設改修事業【R6→R7繰越明許】', 220_619_729],
+    ['幼小中施設改修事業【現年・R7→R8繰越明許】', 26_102_112],
+  ]);
+});
+
+test('四日市市は決算内訳を合算し、別事業を含む金額と明記された0円を区別する', () => {
+  const rows = added('24202');
+  assert.equal(rows.length, 254);
+  const amounts = (code: string) => rows.find(p => p.projectCode === code)!.amounts;
+  for (const [code, yen] of [['65', 1_116_299_000], ['234', 7_615_000]] as const) {
+    const [actual] = amounts(code);
+    assert.equal(actual.amountYen, yen);
+    assert(actual.evidence.cell?.endsWith('内訳合計'));
+    assert.equal(actual.rawUnit, '千円');
+  }
+  assert.equal(amounts('218')[0].amountYen, 0);
+  assert.deepEqual(amounts('36'), []);
+  assert.deepEqual(amounts('43'), []);
 });
 
 test('空欄や会計不明は推計せず、重複した分冊と共有の評価を識別する', () => {

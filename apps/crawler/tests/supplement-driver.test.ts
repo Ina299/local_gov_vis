@@ -7,6 +7,7 @@ import { execFileSync } from 'node:child_process';
 import test from 'node:test';
 import { sha256 } from '../src/evaluations/national-integration';
 import { extractSettlement2025, readSettlementPlans } from '../src/evaluations/municipal-settlements-2025';
+import { extractRelief, readReliefPlan } from '../src/evaluations/price-relief';
 import { extractNishinomiya } from '../src/evaluations/nishinomiya-2026';
 import { extractKomoroBudget, type BudgetSnapshot } from '../src/evaluations/komoro-budget';
 import { SUPPLEMENTAL_MANIFEST, type SupplementalManifest, type SupplementalInput } from '../src/evaluations/supplemental-integration';
@@ -35,6 +36,7 @@ test('supplement driver distinguishes PDF members sharing one ZIP URL by their c
 test('published supplemental inputs reproduce byte-for-byte from every hash-checked cached source',t=>{
  const root=resolve(dirname(fileURLToPath(import.meta.url)),'../../..');
  const plans = readSettlementPlans(root);
+ const relief = readReliefPlan(root);
  let manifest:SupplementalManifest;
  try{manifest=JSON.parse(readFileSync(join(root,SUPPLEMENTAL_MANIFEST),'utf8')) as SupplementalManifest;}
  catch(error){if((error as NodeJS.ErrnoException).code==='ENOENT'){t.skip('Supplemental provenance has not been imported yet');return;}throw error;}
@@ -58,6 +60,12 @@ test('published supplemental inputs reproduce byte-for-byte from every hash-chec
     assert.equal(sha256(bytes),input.sha256,`Stored SHA: ${input.municipalityCode}`);
     const saved=JSON.parse(bytes.toString()) as EvaluationDataset;
     assert.ok(Number.isFinite(Date.parse(saved.generatedAt)),'Input extraction timestamp must be valid');
+    if (saved.generatedAt === relief.generatedAt) {
+      const data = extractRelief(root, relief, input.municipalityCode);
+      assert.deepEqual(Buffer.from(JSON.stringify(data) + '\n'), bytes, 'Input differs: relief ' + input.municipalityCode);
+      verified++;
+      continue;
+    }
     const plan = plans.find(p => p.generatedAt === saved.generatedAt);
     if (plan) {
       const data = extractSettlement2025(root, plan, input.municipalityCode);

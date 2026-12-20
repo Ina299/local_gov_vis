@@ -130,12 +130,15 @@ export function canCompareExpenditure(year: CostFlowYear) {
 
 /** 地図のプレビューと開いた直後の図で、会計・区分・年度を一致させる。 */
 export function preferredFlow(actual: CostFlowYear[], budget: CostFlowYear[]) {
-  const eligible = (years: CostFlowYear[]) => years.map(y => scopedFlow(y)).filter(y => y.projects.length >= 5);
-  const results = eligible(actual);
+  // 5件以上ある年度・区分を優先。少数の事業だけを公表した団体も内訳を開けるようにする。
+  const settled = actual.map(y => scopedFlow(y));
+  const planned = budget.map(y => scopedFlow(y));
+  const minimum = [...settled, ...planned].some(y => y.projects.length >= 5) ? 5 : 1;
+  const results = settled.filter(y => y.projects.length >= minimum);
   // 決算は会計を確認できた最新年度から。会計未確認の資料では従来どおり予算を優先する。
   const verified = results.find(y => scopeOf(y) === 'ordinary' || scopeOf(y) === 'general');
   if (verified) return verified;
-  const plans = eligible(budget);
+  const plans = planned.filter(y => y.projects.length >= minimum);
   const years = plans.length ? plans : results;
   const year = defaultFlowYear(years);
   return years.find(y => y.fiscalYear === year);
@@ -143,8 +146,8 @@ export function preferredFlow(actual: CostFlowYear[], budget: CostFlowYear[]) {
 
 export function defaultFlowKind(projects: ProjectEvaluation[]): FlowKind | null {
   const index = projectAmountIndex(projects);
-  return preferredFlow(costFlowYears(projects, 5, 'actual', undefined, index),
-    costFlowYears(projects, 5, 'budget', undefined, index))?.kind ?? null;
+  return preferredFlow(costFlowYears(projects, 1, 'actual', undefined, index),
+    costFlowYears(projects, 1, 'budget', undefined, index))?.kind ?? null;
 }
 
 /** 区分をまたいで同じ年度が選べれば維持する。なければ事業数が最多の年度（同数なら新しい年度）。 */

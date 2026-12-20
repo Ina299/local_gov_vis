@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import type { LocalGovBudget } from '@/types/budget';
 import type { ProjectMatches } from '@/lib/projectNameSearch';
+import { EvaluationScope } from './EvaluationScope';
 import { ProjectAmount, ProjectPeriod, useProjectPreview, type PeriodProps } from './ProjectAmount';
 
 export interface ComparisonPickerProps {
@@ -59,7 +60,7 @@ export function ProjectComparisonPicker({ codes, eligible, budgets, notice, onTo
         const picked = codes.includes(code);
         return <button key={code} type="button" className={match ? 'ev-row ev-money-row' : 'ev-row'} aria-pressed={picked}
           {...(match && preview(code))} onClick={() => onToggle(code)}>
-          <span className="ev-hit-place"><strong>{region.name}</strong>{code.length === 5 && <small> {region.prefecture}</small>}</span>
+          <span className="ev-hit-place"><strong>{region.name}</strong>{code.length === 5 && <small> {region.prefecture}</small>}<EvaluationScope entry={region.evaluationCoverage} /></span>
           {match ? <>
             <ProjectAmount match={match} period={period} maximum={maximum} />
             <span className="ev-hit-action" aria-hidden="true">{picked ? '✓' : '＋'}</span>

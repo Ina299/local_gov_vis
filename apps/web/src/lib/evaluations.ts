@@ -160,6 +160,7 @@ export function parseEvaluationDataset(value: unknown): EvaluationDataset {
         && isNullableString(document.sha256) && isNullableString(document.fetchedAt)
         && isNumber(document.projectCount) && isString(document.message)))
     && isArrayOf(value.projects, (project) => isRecord(project)
+      && (project.sourceScope === undefined || project.sourceScope === 'price-relief')
       && (project.amountDetail === undefined || isString(project.amountDetail) && !!project.amountDetail.trim())
       && isInitialBudget(project.initialBudget)
       && (project.account === undefined || (isRecord(project.account)

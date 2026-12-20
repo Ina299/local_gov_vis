@@ -300,6 +300,44 @@
 }
 .ev-hit-place { grid-column: 1; grid-row: 1; }
 .ev-hit-place small { display: inline-block; margin-left: 5px; }
+.ev-relief-label {
+  display: inline-block;
+  vertical-align: 1px;
+  padding: 1px 6px;
+  margin-inline-start: 5px;
+  border-radius: 4px;
+  color: var(--brand-text);
+  background: var(--brand-tint);
+  font-weight: var(--fw-bold);
+  font-size: 11px;
+  line-height: 1.55;
+  white-space: nowrap;
+}
+.ev-hit-place .ev-relief-label, .ev-compare-table .ev-relief-label {
+  display: block;
+  margin: 3px 0 0;
+  width: fit-content;
+}
+.ev-region .ev-relief-explanation, .evaluation-relief-note {
+  color: var(--ink-2);
+  line-height: 1.6;
+  font-size: 13px;
+  margin: 6px 0 0;
+}
+.evaluation-relief-note {
+  margin: 0 0 12px;
+  padding-inline-start: 10px;
+  border-inline-start: 3px solid var(--brand);
+}
+.evaluation-purpose.evaluation-relief-result {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.evaluation-reader .evaluation-cost-item:only-child { grid-column: 1 / -1; }
 .ev-row-amount { display: contents; }
 .ev-row-amount > :is(b, span) { grid-column: 2; grid-row: 1; text-align: right; }
 .ev-row-amount b { font-size: 14px; }
@@ -573,6 +611,10 @@ dialog.map-dialog::backdrop { background: rgb(18 30 42 / 50%); }
   background: var(--surface);
   border-color: var(--hair);
 }
+.evaluation-reader .evaluation-project-filters[data-relief] {
+  grid-template-columns: minmax(0, 1fr) max-content;
+}
+.evaluation-reader .evaluation-project-filters[data-relief] .evaluation-query { grid-column: auto; }
 .evaluation-project-filters select { min-width: 8.5em; padding-inline: 8px; }
 .evaluation-disclosure { margin: 12px 0; }
 .evaluation-disclosure summary, .cost-notes summary {
@@ -1090,7 +1132,7 @@ dialog.map-dialog::backdrop { background: rgb(18 30 42 / 50%); }
   transform: translateX(-50%);
   display: flex;
   justify-content: center;
-  align-items: end;
+  align-items: flex-end;
   height: calc(100% + 36px);
   padding-bottom: 1px;
   font: inherit;

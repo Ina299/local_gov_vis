@@ -3,6 +3,7 @@
 import { useContext, useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { createEvaluationRequest, type EvaluationLoadState } from '@/lib/evaluationLoader';
 import { evaluationYearOptions, filterEvaluations, formatEvaluationAmount, formatEvaluationTimestamp } from '@/lib/evaluations';
+import { projectScope } from '@/lib/evaluationCoverage';
 import { readSelectedProjects } from '@/lib/evaluationSelection';
 import type { LoadedProjects } from '@/lib/loadProjectSheets';
 import type { EvaluationPanel } from '@/lib/mapPanel';
@@ -39,8 +40,9 @@ function YearFilter({ label, value, years, onChange }: {
 
 type ProjectPanel = Extract<EvaluationPanel, { tab: 'projects' }>;
 
-function ProjectSearch({ dataset, code, name, search, active, onPanelChange }: {
+function ProjectSearch({ dataset, code, name, search, active, onPanelChange, relief }: {
   dataset: EvaluationDataset;
+  relief: boolean;
   code: string;
   name: string;
   search: ProjectPanel;
@@ -105,14 +107,14 @@ function ProjectSearch({ dataset, code, name, search, active, onPanelChange }: {
   const filtered = !!(term || evaluationYear || fiscalYear);
 
   return <>
-    <form className="evaluation-filters evaluation-project-filters" role="search"
+    <form className="evaluation-filters evaluation-project-filters" data-relief={relief || undefined} role="search"
       aria-label="選択した自治体の事業を検索" onSubmit={(event) => event.preventDefault()}>
       <label className="evaluation-query">{name}の{search.nameOnly ? '事業名を検索' : '事業を検索'}
-        <input type="search" value={query} placeholder={search.nameOnly ? '事業名' : '事業名、担当課、目的、成果など'}
+        <input type="search" value={query} placeholder={search.nameOnly ? '事業名' : relief ? '事業名、内容、実績、効果など' : '事業名、担当課、目的、成果など'}
           onChange={(event) => { setQuery(event.target.value); setVisibleCount(PAGE_SIZE); }} />
       </label>
-      <YearFilter label="評価年度（資料表記）" value={evaluationYear} years={evaluationYears}
-        onChange={(value) => setYear('evaluationYear', value)} />
+      {!relief && <YearFilter label="評価年度（資料表記）" value={evaluationYear} years={evaluationYears}
+        onChange={(value) => setYear('evaluationYear', value)} />}
       <YearFilter label="対象年度" value={fiscalYear} years={fiscalYears}
         onChange={(value) => setYear('fiscalYear', value)} />
     </form>
@@ -120,7 +122,7 @@ function ProjectSearch({ dataset, code, name, search, active, onPanelChange }: {
       事業名のみで絞り込み中
       <button className="text-button" type="button"
         onClick={() => { setVisibleCount(PAGE_SIZE); onPanelChange({ ...search, query, nameOnly: undefined }); }}>
-        目的・成果なども含める
+        {relief ? '実績・効果なども含める' : '目的・成果なども含める'}
       </button>
     </div>}
     {mapPeriod?.year && search.nameOnly && term.trim() && <div className="ev-search-total">
@@ -142,7 +144,7 @@ function ProjectSearch({ dataset, code, name, search, active, onPanelChange }: {
     <CoverageSummary sources={dataset.sources} />
     <section aria-busy={query !== term} className="evaluation-results" aria-labelledby="evaluation-results-title">
       <div className="evaluation-section-heading">
-        <h3 id="evaluation-results-title" tabIndex={-1}>事業の年度別評価</h3>
+        <h3 id="evaluation-results-title" tabIndex={-1}>{relief ? '事業の実績と効果' : '事業の年度別評価'}</h3>
         <p role="status">{projects.length.toLocaleString()}件{projects.length > visibleCount && `中 ${visibleCount}件を表示`}</p>
       </div>
       <p className="evaluation-muted">{items.length
@@ -195,17 +197,26 @@ export function MunicipalityEvaluations({ code, name, costs, search, active, onP
   </div>;
 
   const { dataset, integrity } = shard;
+  const relief = projectScope(dataset.projects) === 'price-relief';
+  const scope = relief &&
+    <p className="evaluation-relief-note">
+      <strong>物価高騰対策の交付金事業のみ</strong>　{dataset.projects.some(p => p.amounts.length)
+        ? '交付金を含む事業全体の支出額を、資料の対象年度（事業の完了年度を含む）で集計しています。'
+        : '年度ごとの支出額を確認できないため、実績・効果のみ掲載しています。'}
+    </p>;
   const warning = integrity === 'sha256_unavailable' &&
     <p className="evaluation-warning-list" role="status">このブラウザではSHA-256を検証できません。バイト数・自治体コード・名称・件数と形式は確認済みです。</p>;
   return <>
     {costs && <div className="sankey-body evaluation-content" hidden={active !== 'costs'}>
+      {scope}
       {warning}
       <ProjectCostSankey projects={dataset.projects} municipalityCode={code} municipalityName={name}
         panel={costs} onPanelChange={onPanelChange} />
     </div>}
     {search && <div className="sankey-body evaluation-content" hidden={active !== 'projects'}>
+      {scope}
       {warning}
-      <ProjectSearch code={code} name={name} dataset={dataset} search={search}
+      <ProjectSearch code={code} name={name} dataset={dataset} search={search} relief={relief}
         active={active === 'projects'} onPanelChange={onPanelChange} />
       <p className="evaluation-muted evaluation-shard-note">自治体データ生成 {formatEvaluationTimestamp(dataset.generatedAt)} · {integrity === 'sha256_verified' ? 'SHA-256検証済み' : 'SHA-256未検証'}</p>
     </div>}

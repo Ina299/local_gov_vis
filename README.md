@@ -29,6 +29,8 @@
 
 [事務事業評価の地図](https://ina299.github.io/local_gov_vis/evaluations/)で自治体を選ぶと、事業票や資料の一覧を先読みします。自治体名の下の「事業評価」から開けます。事業名で検索すると、同じ年度・区分の金額を「総額」と「1人当たり」で切り替え、2〜3団体の内訳を横に並べて確認できます。[2025年度の「防災」を人口当たりで比較](https://ina299.github.io/local_gov_vis/evaluations/?g=muni&project=防災&amountYear=2025&amountKind=actual&amountScale=perCapita&pick=20202,33202,14100&panel=compare&fy=2025&kind=actual)
 
+事業票のある市区町村は全国1,741団体のうち1,452団体です。物価高騰対策の効果検証だけを収録した869団体は「交付金事業のみ」と表示します。金額は総事業費など支出実績を確認できたものに限り、交付金の充当額を二重に足しません。[学校給食費無償化の3団体比較](https://ina299.github.io/local_gov_vis/evaluations/?g=muni&project=学校給食費無償化&amountYear=2025&amountKind=actual&amountOnly=1&amountScale=perCapita&pick=01430,30390,37203&panel=compare&kind=actual&fy=2025)で、対象学年などの違いも確認できます。[収録範囲と集計方法](docs/price-relief.md)に自治体数、対象年度、出典の照合方法をまとめました。
+
 「事業別決算額の収録率」からは、地図と同じ年度の決算の内訳を開けます。事業を選ぶと決算額と予算額を年度ごとに追えます。比較表は棒の長さで金額の差を、上位3事業とその構成比で内訳の違いを示します。[愛知県の国民健康保険事業（9027）の推移](https://ina299.github.io/local_gov_vis/evaluations/?sel=23&panel=costs&kind=actual&fy=2025&record=cached-23000-022bc4a0e023795816d82926)
 
 単独の事業の決算額が同年度の歳出総額を超える場合、検索結果、事業比較、流れ図の集計から外して「要確認」と表示します。事業票には原資料の表記を残します。会計の対象範囲が異なる場合もあるため、超過だけで誤記とは判定できません。歳出総額を取得できない年度と予算額はこの判定の対象外です。

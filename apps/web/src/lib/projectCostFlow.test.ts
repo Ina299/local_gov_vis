@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { EvaluationEvidence, ProjectEvaluation } from '@/types/evaluation';
 import { prepareProjectAmounts } from './projectAmounts';
-import { budgetContext, costFlowLayout, costFlowYears, defaultFlowKind, defaultFlowYear, departmentGroup, FLOW, flowRecords } from './projectCostFlow';
+import { budgetContext, costFlowLayout, costFlowYears, defaultFlowKind, defaultFlowYear, departmentGroup, FLOW, flowRecords, preferredFlow } from './projectCostFlow';
 
 const ev: EvaluationEvidence = { sourceUrl: 'https://example.lg.jp/a.pdf', sourcePageUrl: 'https://example.lg.jp/a.pdf', format: 'pdf', fetchedAt: '2026-10-01T00:00:00Z',
   sha256: 'a'.repeat(64), rawText: 'x', page: null, sheet: null, cell: null };
@@ -24,6 +24,19 @@ describe('project cost flow', () => {
     expect(defaultFlowYear(actual, 2025)).toBe(2024);
     expect(defaultFlowYear(budget, 2024)).toBe(2025);
     expect(defaultFlowYear([], 2024)).toBeNull();
+  });
+
+  it('opens small disclosures while keeping the previous selection when five or more projects are available', () => {
+    const small = [record('給食費支援', null, [['actual', 2025, 20]])];
+    expect(defaultFlowKind(small)).toBe('actual');
+    const actual = costFlowYears(small, 1);
+    expect(preferredFlow(actual, [])).toMatchObject({ kind: 'actual', fiscalYear: 2025, total: 20 });
+    expect(costFlowLayout(actual[0]).ribbons.length).toBeGreaterThan(0);
+    const budget = costFlowYears([record('商品券', null, [['budget', 2026, 100]])], 1, 'budget');
+    expect(preferredFlow([], budget)?.kind).toBe('budget');
+    const larger = Array.from({ length: 5 }, (_, i) => record('別事業' + i, '企画課', [['actual', 2024, 10]]));
+    expect(preferredFlow(costFlowYears([...small, ...larger], 1), budget)).toMatchObject({ fiscalYear: 2024, total: 50 });
+    expect(defaultFlowKind([record('ゼロ円', null, [['actual', 2025, 0]])])).toBeNull();
   });
 
   it('groups departments by their top unit', () => {

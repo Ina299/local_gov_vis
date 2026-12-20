@@ -12,6 +12,7 @@ import {
   type CoverageEntry, type EvaluationPreviews, type MunicipalityFilter,
 } from '@/lib/evaluationCoverage';
 import { evaluationPanel, type MapPanel } from '@/lib/mapPanel';
+import { EvaluationScope } from './EvaluationScope';
 import { RegionAction } from './RegionAction';
 import { ACCOUNT_LABELS } from '@/lib/projectAccounts';
 import { ProjectAmount } from './ProjectAmount';
@@ -139,7 +140,7 @@ function MapGuide({ regions, scope, transparency, available, level, status, matc
       <button type="button" className="text-button" onClick={() => onFilter(null, '')}>絞り込みを解除</button>
     </div>
     {matches.slice(0, limit).map((r) => <button className="ev-row" key={r.code} type="button" onClick={() => onSelect(r.code)}>
-      <span>{r.name}{scope.kind === 'nationMuni' && <small> {r.prefecture}</small>}</span>
+      <span>{r.name}{scope.kind === 'nationMuni' && <small> {r.prefecture}</small>}<EvaluationScope entry={r.evaluationCoverage} /></span>
       <span>{regionHint(r.evaluationCoverage, transparency)} ›</span>
     </button>)}
     {matches.length > limit && <button type="button" className="text-button" onClick={() => setLimit(limit + 12)}>続きを表示</button>}
@@ -178,6 +179,8 @@ function MapGuide({ regions, scope, transparency, available, level, status, matc
       </label>}
       {places}
     </section>
+    {regions.some(r => r.evaluationCoverage?.projectScope === 'price-relief') &&
+      <p className="ev-note">物価高騰対策の交付金事業だけを収録した自治体も含みます。</p>}
     <p className="ev-note">{transparency ? '色分けは決算額を事業別に読み取れた割合です。' : '色分けはこの地図で読める範囲を表します。'}自治体の評価の実施状況や、事業の良し悪しを示すものではありません。</p>
   </>;
 }
@@ -251,7 +254,10 @@ export function EvaluationSidebar(props: Props) {
           {(!props.keyword || props.projectMatches?.[region.code]) &&
             <button type="button" className="text-button" onClick={props.onStartComparison}>比較に追加</button>}
         </div>}
-        {label && <p className="ev-status"><i style={{ background: COVERAGE_COLORS[label] }} />{label}</p>}
+        {label && <p className="ev-status"><i style={{ background: COVERAGE_COLORS[label] }} />{label}<EvaluationScope entry={c} /></p>}
+        {c?.projectScope === 'price-relief' && <p className="ev-relief-explanation">
+          物価高騰対策の効果検証から収録。{c.level === 0 ? '金額は交付金を含む事業全体の支出額です。' : '年度別の支出額は未確認です。'}
+        </p>}
         {transparency && c && <RecordingRate entry={c} comparison={preview?.comparison} />}
       </section>
       {region.code.length === 2 && <WithinPrefecture region={region} coverage={props.coverage} onDrillDown={onDrillDown} />}
@@ -280,7 +286,7 @@ export function EvaluationSidebar(props: Props) {
         {preview.texts > 0 && <p>評価資料の本文 <b>{preview.texts.toLocaleString()}件</b></p>}
         {preview.otherTexts > 0 && <p>その他の公式テキスト <b>{preview.otherTexts.toLocaleString()}件</b></p>}
         {preview.pages > 0 && <p>評価の案内・索引 <b>{preview.pages.toLocaleString()}件</b></p>}
-        <p>{EVIDENCE_LABELS[preview.status]}</p>
+        <p>{c?.projectScope && 'その他の評価資料　'}{EVIDENCE_LABELS[preview.status]}</p>
         {!transparency && c?.transparencyYear && <RecordingRate entry={c} comparison={preview.comparison} onOpen={onPanelChange} />}
       </section>}
       <p className="ev-note">自治体の公開資料から確認できた範囲を掲載しています。未収録の事業や、本文を取得できていない資料があります。</p>

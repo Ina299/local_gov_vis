@@ -6,6 +6,8 @@ import unicodedata
 
 import fitz
 
+from ruled import table
+
 
 def require(condition, message):
     if not condition:
@@ -16,7 +18,7 @@ def norm(value):
     return re.sub(r"\s+", "", unicodedata.normalize("NFKC", value or ""))
 
 
-def pdf_pages(raw, city=None):
+def pdf_pages(raw, city=None, *, with_tables=False):
     """Retain original glyph text. Coordinates are PDF points, top-left origin."""
     with fitz.open("pdf", raw) as pdf:
         require(not pdf.needs_pass, "Protected PDF")
@@ -28,7 +30,12 @@ def pdf_pages(raw, city=None):
                         text = span["text"].strip()
                         if text:
                             spans.append([*(round(v, 1) for v in span["bbox"]), text])
-            if city == "21221":
+            if with_tables:
+                # 石狩市は横書きの原座標に対してページの回転属性が付いている。
+                if city == "01235":
+                    page.set_rotation(0)
+                yield spans, table(page)
+            elif city == "21221":
                 # 海津市の横長個票は、回転前の縦長座標でテキストが保存されている。
                 if page.rotation == 90:
                     spans = rotate_kaizu(spans)
