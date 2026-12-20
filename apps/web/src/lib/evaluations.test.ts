@@ -63,6 +63,17 @@ describe('事業票の表示', () => {
   const render = (project: ProjectEvaluation) =>
     renderToStaticMarkup(React.createElement(ProjectCard, { project, defaultOpen: true }));
 
+  it('保存本文のハッシュは原本と区別し、形式とハッシュ値を検証する', () => {
+    const captured: EvaluationEvidence = { ...evidence, format: 'html', page: null, hashBasis: 'document-text' };
+    const parse = (ref: unknown) => parseEvaluationDataset({
+      ...dataset, projects: [{ ...baseProject, evidence: [ref] }],
+    });
+    expect(parse(captured).projects[0].evidence[0]).toEqual(captured);
+    expect(() => parse({ ...captured, hashBasis: 'other' })).toThrow();
+    expect(() => parse({ ...captured, format: 'xlsx' })).toThrow();
+    expect(() => parse({ ...captured, sha256: 'bad' })).toThrow();
+  });
+
   it('金額がない票でも実績・効果を読め、0円や空の費用欄、評価欄を表示しない', () => {
     const html = render(relief);
     for (const s of ['実績・効果', relief.outcomes!, '2024年度', '金額を集計しない理由', '支出が不明']) {

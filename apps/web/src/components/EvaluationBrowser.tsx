@@ -208,18 +208,19 @@ function ReliefDocuments({ code }: { code: string }) {
   const { projects, sources } = shard.dataset;
   return <section className="evaluation-entrypoints">
     <h3>物価高騰対策の交付金事業の効果検証</h3>
-    <p className="evaluation-muted">事業ごとの掲載ページやExcelのセルは、事業票の出典から確認できます。</p>
+    <p className="evaluation-muted">事業票の出典から、原資料の掲載箇所を確認できます。</p>
     <ul>{sources.flatMap((source) => source.documents
-      .filter((doc) => doc.format === 'pdf' || doc.format === 'xlsx')
+      .filter((doc) => doc.format === 'pdf' || doc.format === 'xlsx' || doc.format === 'html')
       .map((doc) => {
         const years = new Set(projects.filter(p => p.evidence[0]?.sha256 === doc.sha256)
           .map(p => p.evaluatedFiscalYear).filter(y => y !== null));
         const period = Array.from(years).sort().join('・');
-        const format = doc.format === 'xlsx' ? 'Excel' : 'PDF';
+        const format = doc.format === 'xlsx' ? 'Excel' : doc.format.toUpperCase();
         const title = doc.message?.replace(/(?:\s*[(（［【\[]\s*(?:PDF|Excel|XLSX)[^）)】\]］]*[）)】\]］])+\s*$/i, '').trim();
         return <li key={source.id + doc.url}>
           <SourceLink url={doc.url}>{title || '効果検証資料'}（{format}）</SourceLink>
           <div>{period && `${period}年度 `}{doc.projectCount ? `${doc.projectCount}事業` : '関連記載'}
+            {doc.hashBasis === 'document-text' && ' ／ 公表本文を確認'}
             {source.sourcePageUrl !== doc.url && <> ／ <SourceLink url={source.sourcePageUrl}>公表ページ</SourceLink></>}
           </div>
         </li>;

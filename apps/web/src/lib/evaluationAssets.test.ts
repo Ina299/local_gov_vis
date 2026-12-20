@@ -67,6 +67,10 @@ describe('local evaluation asset contract', () => {
       find(query)[code].totals!.find(t => t.kind === 'actual' && t.year === year);
     expect(actual('国際交流事業費', '01224')).toMatchObject({ projects: 1, yen: 16_708_000 });
     expect(actual('アイヌ文化国際交流', '01224')).toMatchObject({ projects: 1, yen: 6_553_000 });
+    // 同名の幼稚園・保育園の2件に加え、部分一致する心身障がい児支援の給付事業も含む。
+    expect(actual('障がい児支援事業', '24210', 2024)).toMatchObject({ projects: 3, yen: 81_950_000 });
+    expect(actual('シブヤ未来科', '13113', 2024)).toMatchObject({ projects: 1, yen: 24_971_000 });
+    expect(actual('物価高騰対応農業継続支援事業', '01647', 2024)).toMatchObject({ projects: 1, yen: 41_000_000 });
     expect(actual('公共施設一括LED化事業', '37206')).toMatchObject({ projects: 3, yen: 183_748_000 });
     expect(actual('母子健康情報アプリ', '32206', 2024)?.yen).toBe(2_453_000);
     expect(actual('母子健康情報アプリ', '32206')?.yen).toBe(1_848_000);

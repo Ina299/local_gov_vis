@@ -135,10 +135,16 @@ const isFormat = (value: unknown) => ['html', 'xlsx', 'pdf'].includes(String(val
 const isStatus = (value: unknown) => isString(value)
   && Object.prototype.hasOwnProperty.call(EVALUATION_STATUS_LABELS, value);
 
+function hasValidHashBasis(value: Record<string, unknown>) {
+  return value.hashBasis === undefined || (value.hashBasis === 'document-text'
+    && (value.format === 'pdf' || value.format === 'html')
+    && isString(value.sha256) && /^[a-f0-9]{64}$/.test(value.sha256));
+}
+
 function isEvidence(value: unknown): boolean {
   return isRecord(value)
     && ['sourceUrl', 'sourcePageUrl', 'fetchedAt', 'sha256', 'rawText'].every((key) => isString(value[key]))
-    && isFormat(value.format) && isNullableNumber(value.page)
+    && isFormat(value.format) && hasValidHashBasis(value) && isNullableNumber(value.page)
     && isNullableString(value.sheet) && isNullableString(value.cell);
 }
 
@@ -157,7 +163,7 @@ export function parseEvaluationDataset(value: unknown): EvaluationDataset {
       && isNullableString(source.lastAttemptAt) && isNullableString(source.lastSuccessAt)
       && isArrayOf(source.documents, (document) => isRecord(document)
         && isString(document.url) && isFormat(document.format) && isStatus(document.status)
-        && isNullableString(document.sha256) && isNullableString(document.fetchedAt)
+        && hasValidHashBasis(document) && isNullableString(document.sha256) && isNullableString(document.fetchedAt)
         && isNumber(document.projectCount) && isString(document.message)))
     && isArrayOf(value.projects, (project) => isRecord(project)
       && (project.sourceScope === undefined || project.sourceScope === 'price-relief')

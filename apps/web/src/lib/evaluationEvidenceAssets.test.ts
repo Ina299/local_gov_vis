@@ -3,6 +3,7 @@ import { webcrypto } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { parseEvidenceIndex, validateDocumentText, validateMunicipalityEvidence, validateTextContinuation } from './evaluationEvidenceLoader';
 import { parseEvaluationIndex } from './evaluationLoader';
+import type { EvaluationCoverageFile } from './evaluationCoverage';
 import { searchEvidenceMunicipalities } from './evaluationEvidence';
 
 const root = new URL('../../public/evaluation-evidence/', import.meta.url);
@@ -17,11 +18,11 @@ describe('all published evidence assets', () => {
     const normalized = parseEvaluationIndex(JSON.parse(readFileSync(new URL('../../public/evaluations-index.json', import.meta.url), 'utf8')));
     expect(index.municipalities.map((e) => e.municipalityCode).sort()).toEqual(normalized.municipalities.map((e) => e.municipalityCode).sort());
     const normalizedCodes = new Set(normalized.municipalities.filter((e) => e.dataStatus === 'primary_available').map((e) => e.municipalityCode));
-    let readableBeyondNormalized = 0;
+    const readableBeyondNormalized: string[] = [];
     for (const entry of index.municipalities) {
       const city = await validateMunicipalityEvidence(new Uint8Array(read(entry.shardPath)).buffer, entry, new AbortController().signal, subtle);
       expect(city.integrity).toBe('sha256_verified');
-      if (entry.textDocumentCount && !normalizedCodes.has(entry.municipalityCode)) readableBeyondNormalized += 1;
+      if (entry.textDocumentCount && !normalizedCodes.has(entry.municipalityCode)) readableBeyondNormalized.push(entry.municipalityCode);
       for (const source of city.data.sources) {
         if (source.text.status !== 'available') continue;
         expect(documentIds.has(source.id)).toBe(false); documentIds.add(source.id); documentFiles.push(`${source.id}.json`);
@@ -38,7 +39,12 @@ describe('all published evidence assets', () => {
       }
     }
     expect(readable).toBe(index.counts.textDocuments); expect(substantive).toBe(index.counts.substantiveEvaluationTextDocuments); expect(truncated).toBe(index.counts.truncatedTextDocuments);
-    expect(readableBeyondNormalized).toBeGreaterThan(100);
+    // 事業票の収録が進むほど本文だけの自治体は減る。地図に残る全件をコードで照合する。
+    const coverage: EvaluationCoverageFile = JSON.parse(read('../evaluation-coverage.json').toString('utf8'));
+    const textOnly = Object.entries(coverage.municipalities)
+      .filter(([code, entry]) => code.length === 5 && (entry.level === 2 || entry.level === 3))
+      .map(([code]) => code);
+    expect(readableBeyondNormalized.sort()).toEqual(textOnly.sort());
     expect(readdirSync(new URL('documents/', root)).sort()).toEqual(documentFiles.sort());
     expect(readdirSync(new URL('municipalities/', root))).toHaveLength(1741);
   }, 60_000);

@@ -52,7 +52,7 @@ function Evidence({ evidence, label = '抽出箇所・原文を確認' }: { evid
           <div><dt>シート</dt><dd>{evidence.sheet || '該当なし・未記録'}</dd></div>
           <div><dt>セル</dt><dd>{evidence.cell || '該当なし・未記録'}</dd></div>
           <div><dt>取得日時</dt><dd>{formatEvaluationTimestamp(evidence.fetchedAt)}</dd></div>
-          <div className="evaluation-wide"><dt>SHA-256</dt><dd className="evaluation-hash">{evidence.sha256 || '未記録'}</dd></div>
+          <div className="evaluation-wide"><dt>{evidence.hashBasis === 'document-text' ? '確認した本文のSHA-256' : 'SHA-256'}</dt><dd className="evaluation-hash">{evidence.sha256 || '未記録'}</dd></div>
         </dl>
         <p className="evaluation-label">抽出原文</p>
         <pre className="evaluation-raw-text">{evidence.rawText || '原文の記録なし'}</pre>
@@ -92,7 +92,7 @@ const CoverageCard = memo(function CoverageCard({ source }: { source: Evaluation
                 </div>
                 <p>{document.message}</p>
                 <p className="evaluation-muted">取得：{formatEvaluationTimestamp(document.fetchedAt)}</p>
-                <p className="evaluation-hash">SHA-256：{document.sha256 || '未記録'}</p>
+                <p className="evaluation-hash">{document.hashBasis === 'document-text' ? '確認した本文のSHA-256' : 'SHA-256'}：{document.sha256 || '未記録'}</p>
               </li>
             ))}
           </ul>

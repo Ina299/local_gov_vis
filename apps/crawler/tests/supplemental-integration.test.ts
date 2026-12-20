@@ -17,6 +17,23 @@ test('appends explicitly different fiscal years without modifying input records 
  assert.equal(result.dataset.projects.length,2);assert.deepEqual(json(base),before);assert.deepEqual(result.dataset.projects[0],base.projects[0]);
  assert.equal(result.dataset.sources.reduce((n,s)=>n+s.extractedProjects,0),2);
 });
+test('same-batch name and code collisions preserve order and require one decision per pair', () => {
+ const incoming = dataset();
+ const first = incoming.projects[0];
+ const second = { ...first, id: 'second', projectName: '別事業', projectCode: '２' };
+ const third = { ...first, id: 'third', projectName: '別 事業', projectCode: '１', purpose: 'new' };
+ incoming.projects.push(second, third);
+ const decisions = [first, second].map((p, i) => {
+  const e = p.evidence[0];
+  const proof = { sourceUrl: e.sourceUrl, sha256: e.sha256, quote: e.rawText };
+  return { id: 'review-' + i, municipalityCode: p.municipalityCode, existingId: p.id, incomingId: third.id,
+   existingRecordSha256: supplementalRecordSha256(p), incomingRecordSha256: supplementalRecordSha256(third),
+   reason: 'Reviewed different activities in the source documents.', existingEvidence: proof, incomingEvidence: proof };
+ });
+ assert.throws(() => mergeSupplementalDataset(null, incoming, date, decisions.slice(1)), /Identity collision/);
+ const result = mergeSupplementalDataset(null, incoming, date, decisions);
+ assert.deepEqual(result.decisions[2].distinctDecisionIds, ['review-0', 'review-1']);
+});
 test('reruns and proven reprints do not count; same-ID improvements fail closed',()=>{
  const base=dataset();assert.equal(mergeSupplementalDataset(base,structuredClone(base),date).decisions[0].status,'replayed');
  const reprint=structuredClone(base);reprint.projects[0].id='other-id';assert.equal(mergeSupplementalDataset(base,reprint,date).decisions[0].status,'replayed');

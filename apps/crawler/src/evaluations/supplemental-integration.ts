@@ -8,14 +8,15 @@ import { applyEnrichments, type EnrichmentInput } from './enrichment';
 import { LIMITS, sha256, readBoundedFile, validateShardBytes, validateEvaluationIndex, verifyCoreIntegratedEvaluations,
   type IntegrationAssets, type EvaluationIndex, type MunicipalityIndexEntry } from './national-integration';
 export const SUPPLEMENTAL_MANIFEST = 'data/evaluations/supplemental-provenance.json';
-export const SUPPLEMENTAL_MANIFEST_MAX_BYTES = 16 * 1024 * 1024;
+// The append-only ledger includes the evidence behind each same-name decision.
+export const SUPPLEMENTAL_MANIFEST_MAX_BYTES = 18 * 1024 * 1024;
 const json = (x:unknown) => Buffer.from(JSON.stringify(x)+'\n');
 function check(x:unknown,message:string):asserts x {if(!x)throw new Error(message);}
-const normalize = (s:string|null) => s?.normalize('NFKC').replace(/\s/g,'') ?? null;
+const normalize = (s:string) => s.normalize('NFKC').replace(/\s/g,'');
 const allEvidence=(p:ProjectEvaluation):EvaluationEvidence[]=>[...p.evidence,...p.amounts.map(a=>a.evidence),...p.indicators.map(i=>i.evidence),...p.ratings.map(r=>r.evidence)];
 const documentKey=(url:string,hash:string|null)=>JSON.stringify([url,hash]);
 function comparable(p:ProjectEvaluation):string {
-  return JSON.stringify({name:normalize(p.projectName),department:normalize(p.department),evaluationYear:p.evaluationYear,evaluatedFiscalYear:p.evaluatedFiscalYear,
+  return JSON.stringify({name:normalize(p.projectName),department:p.department === null ? null : normalize(p.department),evaluationYear:p.evaluationYear,evaluatedFiscalYear:p.evaluatedFiscalYear,
     purpose:p.purpose,activities:p.activities,outcomes:p.outcomes,amounts:p.amounts.map(({evidence:_e,...a})=>a),
     indicators:p.indicators.map(({evidence:_e,...i})=>i),ratings:p.ratings.map(({evidence:_e,...r})=>r)});
 }
@@ -91,22 +92,39 @@ function validateDistinctDecision(d:DistinctDecision,old:ProjectEvaluation,p:Pro
 /** Fail closed on potential identity collisions. Improvements require a separate reviewed correction workflow. */
 export function mergeSupplementalDataset(base:EvaluationDataset|null, incoming:EvaluationDataset, generatedAt:string, distinctDecisions:DistinctDecision[]=[],context?:VerifiedSupplementalDecisionProofs):{dataset:EvaluationDataset;decisions:AppendDecision[]} {
   const projects=[...(base?.projects??[])];const decisions:AppendDecision[]=[];const accepted:ProjectEvaluation[]=[];
+  // Compare only records sharing a normalized name or code. Keep the original insertion
+  // order when the two lists overlap so review IDs and replays stay byte-identical.
+  const byId = new Map<string,ProjectEvaluation>();
+  const byName = new Map<string,number[]>(), byCode = new Map<string,number[]>();
+  function indexProject(p: ProjectEvaluation, position: number) {
+    if (!byId.has(p.id)) byId.set(p.id, p);
+    function add(index: Map<string,number[]>, key: string) {
+      const positions = index.get(key);
+      if (positions) positions.push(position);
+      else index.set(key, [position]);
+    }
+    add(byName, normalize(p.projectName));
+    if (p.projectCode !== null) add(byCode, normalize(p.projectCode));
+  }
+  projects.forEach(indexProject);
   for(const p of incoming.projects) {
-    const sameId=projects.find(x=>x.id===p.id);
+    const sameId=byId.get(p.id);
     if(sameId){
       check(JSON.stringify(sameId)===JSON.stringify(p),`Correction/improvement is not append: ${p.id}`);
       const repeatedReviews=distinctDecisions.filter(d=>d.incomingId===p.id && d.municipalityCode===p.municipalityCode);
-      for(const d of repeatedReviews){const old=projects.find(r=>r.id===d.existingId);check(old,'Distinct decision existing ID not found');validateDistinctDecision(d,old,p,context);}
+      for(const d of repeatedReviews){const old=byId.get(d.existingId);check(old,'Distinct decision existing ID not found');validateDistinctDecision(d,old,p,context);}
       decisions.push({id:p.id,status:'replayed',existingId:p.id,reason:'identical ID and record',...(repeatedReviews.length?{distinctDecisionIds:repeatedReviews.map(d=>d.id)}:{})});continue;
     }
     let replay:ProjectEvaluation|undefined;const applied:string[]=[];
-    for(const old of projects){
+    const names = byName.get(normalize(p.projectName)) ?? [];
+    const codes = p.projectCode === null ? undefined : byCode.get(normalize(p.projectCode));
+    const candidates = codes ? [...new Set([...names, ...codes])].sort((a,b) => a-b) : names;
+    for(const position of candidates){
+      const old = projects[position];
       // Budget lines and evaluation sheets are different source records; never merge them by name alone.
       if (!!old.initialBudget !== !!p.initialBudget) continue;
       if (old.initialBudget && p.initialBudget && (old.initialBudget.fiscalYear !== p.initialBudget.fiscalYear || old.initialBudget.account !== p.initialBudget.account || old.initialBudget.category !== p.initialBudget.category || old.initialBudget.item !== p.initialBudget.item)) continue;
-      const sameName=normalize(old.projectName)===normalize(p.projectName);
       const sameCode=old.projectCode!==null && p.projectCode!==null && normalize(old.projectCode)===normalize(p.projectCode);
-      if(!sameName&&!sameCode)continue;
       const period=samePeriod(old,p);
       if(period===false)continue;
       const sameDepartment=!old.department||!p.department||normalize(old.department)===normalize(p.department);
@@ -118,6 +136,7 @@ export function mergeSupplementalDataset(base:EvaluationDataset|null, incoming:E
       throw new Error(`Identity collision (${period===null?'unknown period':'same period'}): ${p.municipalityCode} ${p.projectName} incoming=${p.id} existing=${old.id}; review reprint vs distinct business vs correction`);
     }
     if(replay){decisions.push({id:p.id,status:'replayed',existingId:replay.id,reason:'same explicit period and semantic content; not an incremental project'});continue;}
+    indexProject(p, projects.length);
     accepted.push(p);projects.push(p);decisions.push({id:p.id,status:'added',reason:applied.length?'reviewed distinct official business':'no identity collision',...(applied.length?{distinctDecisionIds:applied}:{})});
   }
   if(!accepted.length)return{dataset:base??incoming,decisions};

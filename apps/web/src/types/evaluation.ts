@@ -8,6 +8,8 @@ export interface EvaluationEvidence {
   format: EvaluationFormat;
   fetchedAt: string;
   sha256: string;
+  /** Absent for original files. Text captures are hashed as UTF-8 with page breaks. */
+  hashBasis?: 'document-text';
   /** Exact source text, not a generated explanation. */
   rawText: string;
   page: number | null;
@@ -109,6 +111,7 @@ export interface EvaluationSourceStatus {
     format: EvaluationFormat;
     status: AcquisitionStatus;
     sha256: string | null;
+    hashBasis?: 'document-text';
     fetchedAt: string | null;
     projectCount: number;
     message: string;
