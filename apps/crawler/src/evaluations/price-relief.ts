@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { EvaluationAmount, EvaluationDataset, EvaluationEvidence, ProjectEvaluation } from '../../../web/src/types/evaluation';
 import { sha256 } from './national-integration';
+import { preventionResult, preventionSurveyUrl } from './prevention-survey';
 
 // One-based PDF page + table index, normalized text offset or transcription index.
 // HTML uses page 1 internally. Worksheets use their one-based sheet number + A1 address.
@@ -41,7 +42,7 @@ type Municipality = {
   evaluationScope?: string;
 };
 export interface ReliefPlan {
-  schemaVersion: 1; generatedAt: string; series?: 'municipal-reports';
+  schemaVersion: 1; generatedAt: string; series?: 'municipal-reports' | 'municipal-results';
   municipalities: {
     code: string; rowsSha256: string; datasetSha256: string; records: number; actual: number; yen: number;
   }[];
@@ -53,8 +54,9 @@ const impact = '物価高騰対応重点支援地方創生臨時交付金';
 const scope = impact + 'を活用した事業のうち、自治体が実績や効果を公表したものを収録。';
 const method = '実績資料で年度、単位、事業全体の支出額を確認できる場合のみ決算額に集計。交付金の充当額は加算しません。';
 
-export function readReliefPlan(root: string, series?: 'municipal-reports'): ReliefPlan {
-  const file = series === 'municipal-reports' ? 'municipal-reports.json' : 'price-relief.json';
+export function readReliefPlan(root: string, series?: ReliefPlan['series']): ReliefPlan {
+  assert(series === undefined || series === 'municipal-reports' || series === 'municipal-results');
+  const file = (series ?? 'price-relief') + '.json';
   const plan: ReliefPlan = JSON.parse(readFileSync(join(root, 'data/evaluations', file), 'utf8'));
   assert.equal(plan.series, series);
   assert.equal(plan.schemaVersion, 1);
@@ -109,7 +111,7 @@ function expenseHeading(heading: Cell) {
 // then check its value separately against both the amount and the reviewed unit.
 const expenseColumns = new Set([
   '決算', '本年度決算額', '予算執行額', '決算額', '決算額合計', '執行額', '歳出決算額', '最終執行額', '支出額', '支出済額', '実績額', '事業実績額',
-  '事業費', '事業費決算額', '対象事業決算額', '単年度事業費', '事業費総額', '事業費合計', '事業費実績', '実績事業費', '総事業額',
+  '事業費', '事業費決算額', '対象事業決算額', '単年度事業費', '事業費総額', '事業総額', '事業費合計', '事業費実績', '実績事業費', '総事業額',
   '事業費(実績)', '事業費(実績額)', '事業費【実績額】', '事業費(決算額)', '事業費(A)', 'a事業費',
   '交付金事業に要した経費', '全体事業費', '全体事業費(決算)',
   '総事業費', '総事業費(決算)', '総事業費(決算額)', '総事業費(千円)(決算額)', '総事業費(実績)',
@@ -325,7 +327,16 @@ function asProject(city: Municipality, row: Item): ProjectEvaluation {
   else if (row.related?.length) warnings.push('同一年度・同一名称の関連記載をまとめて表示しています。金額と実績は代表行の記載分です。');
   if (report.hashBasis) warnings.push('公表資料の本文を照合しました。出典のハッシュは保存した本文に対応します。');
   if (report.locator === 'image') warnings.push('画像で公表された資料から転記しました。');
-  const { projectName, department, activities } = projectIdentity(row);
+  const identity = projectIdentity(row);
+  const { department, activities } = identity;
+  const survey = report.sourceUrl === preventionSurveyUrl;
+  if (survey) {
+    assert(city.evaluationScope && row.year === 2024 && !row.cost && !row.ratings && row.resultsSource === undefined);
+    assert.equal(report.sheets?.['1'], '市町村Ⅱ');
+    warnings.push('厚生労働省の市町村別調査に基づく実施状況です。実施の有無の「1」は回数を表しません。');
+  }
+  const result = survey ? preventionResult(city.code, city.name, row.name, row.results) : null;
+  const projectName = result?.projectName ?? identity.projectName;
   const relief = !city.evaluationScope;
   return {
     id: [relief ? 'relief' : 'report', city.code, report.sha256.slice(0, 12), row.name[0], row.name[1],
@@ -335,7 +346,7 @@ function asProject(city: Municipality, row: Item): ProjectEvaluation {
     projectCode: null, projectName, ...(row.detail && { amountDetail: row.detail }),
     department, evaluationYear: report.evaluationYear ?? null, evaluatedFiscalYear: row.year,
     purpose: null, activities,
-    outcomes: row.results.map(c => text(c)).join('\n') || null,
+    outcomes: result?.outcomes ?? (row.results.map(c => text(c)).join('\n') || null),
     amounts, indicators: [], ratings: (row.ratings ?? []).map(({ kind, label, value }) => {
       assert(city.evaluationScope && (kind === 'self' || kind === 'external') && label.trim());
       return { kind, label, value: text(value), scale: null, evidence: quote(value, label) };
@@ -347,7 +358,8 @@ export function extractRelief(root: string, plan: ReliefPlan, code: string): Eva
   assert.match(code, /^\d{5}$/);
   const expected = plan.municipalities.find(m => m.code === code);
   assert(expected, 'Missing relief municipality ' + code);
-  const folder = plan.series === 'municipal-reports' ? 'municipal-reports' : 'price-relief';
+  assert(plan.series === undefined || plan.series === 'municipal-reports' || plan.series === 'municipal-results');
+  const folder = plan.series ?? 'price-relief';
   const bytes = readFileSync(join(root, 'data/evaluations', folder, code + '.json'));
   assert.equal(sha256(bytes), expected.rowsSha256, 'Source cells changed for ' + code);
   const city: Municipality = JSON.parse(bytes.toString('utf8'));

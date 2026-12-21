@@ -36,7 +36,7 @@ test('supplement driver distinguishes PDF members sharing one ZIP URL by their c
 test('published supplemental inputs reproduce byte-for-byte from every hash-checked cached source',t=>{
  const root=resolve(dirname(fileURLToPath(import.meta.url)),'../../..');
  const plans = readSettlementPlans(root);
- const reports = [readReliefPlan(root), readReliefPlan(root, 'municipal-reports')];
+ const reports = [readReliefPlan(root), readReliefPlan(root, 'municipal-reports'), readReliefPlan(root, 'municipal-results')];
  let manifest:SupplementalManifest;
  try{manifest=JSON.parse(readFileSync(join(root,SUPPLEMENTAL_MANIFEST),'utf8')) as SupplementalManifest;}
  catch(error){if((error as NodeJS.ErrnoException).code==='ENOENT'){t.skip('Supplemental provenance has not been imported yet');return;}throw error;}

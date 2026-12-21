@@ -93,8 +93,11 @@ def verify_workbook(raw, doc, cells, notes):
             require(1 <= number <= len(workbook.sheetnames) and workbook.sheetnames[number - 1] == title
                     and workbook[title].sheet_state == "visible", ("Worksheet", title))
             values = {}
-            # The widest report has merged cells through column LW. Keep both bounds finite.
-            for row in workbook[title].iter_rows(max_row=600, max_col=360):
+            # The nationwide prevention survey has one row per municipality.
+            # Only the first 35 columns contain the reviewed activities and counts.
+            survey = title == "市町村Ⅱ" and doc["sourceUrl"] == "https://www.mhlw.go.jp/content/12300000/001730266.xlsx"
+            max_row, max_col = (1751, 35) if survey else (600, 360)
+            for row in workbook[title].iter_rows(max_row=max_row, max_col=max_col):
                 for cell in row:
                     if cell.value is not None:
                         values[cell.coordinate] = value_string(cell.value)
@@ -248,7 +251,7 @@ def verify(plan_path, archive):
     plan = json.loads(plan_path.read_bytes())
     require(plan["schemaVersion"] == 1, "Unknown schema")
     series = plan.get("series", "price-relief")
-    require(series in ("price-relief", "municipal-reports"), "Report series")
+    require(series in ("price-relief", "municipal-reports", "municipal-results"), "Report series")
     reports = projects = cells = workbooks = captures = images = 0
     for entry in plan["municipalities"]:
         code = entry["code"]
