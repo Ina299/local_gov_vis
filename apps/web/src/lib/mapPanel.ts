@@ -2,7 +2,7 @@ import type { TrendOptions } from './budgetYearChanges';
 import type { FlowKind, FlowScope } from './projectCostFlow';
 import type { AmountFilter } from './projectAmounts';
 import type { CoverageEntry, EvaluationPreview } from './evaluationCoverage';
-import { COST_FLOW_ANCHOR } from './evaluationCoverage';
+import { comparableRate, COST_FLOW_ANCHOR } from './evaluationCoverage';
 
 export interface ProjectComparison {
   codes: string[];
@@ -79,7 +79,10 @@ export type CostPanel = Extract<EvaluationPanel, { tab: 'costs' }>;
 
 export function evaluationPanel(coverage?: CoverageEntry, preview?: Pick<EvaluationPreview, 'records' | 'flow'> | null,
   transparency = false): EvaluationPanel {
-  if (transparency && coverage?.transparencyYear) return { tab: 'costs', kind: 'actual', fiscalYear: coverage.transparencyYear };
+  if (transparency && coverage?.transparencyYear) {
+    if (comparableRate(coverage)) return { tab: 'costs', kind: 'actual', fiscalYear: coverage.transparencyYear };
+    if (coverage.level <= 1) return { tab: 'projects' };
+  }
   if (coverage?.level === 0 || preview?.flow) return { tab: 'costs' };
   if (coverage?.level === 1 || preview?.records) return { tab: 'projects' };
   return { tab: 'sources' };

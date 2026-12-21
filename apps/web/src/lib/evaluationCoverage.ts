@@ -32,34 +32,33 @@ export const COVERAGE_COLORS: Record<CoverageLabel, string> = {
   資料を未確認: '#d9dde3',
 };
 
-/** 率を計算できる地域と、資料の収録段階を区別する。地図・凡例・絞り込みで同じ区分を使う。 */
+// 収録した市区町村で同年度の歳出総額と比較できる団体が最も多い年度。
+export const DEFAULT_RATE_YEAR = 2024;
+
 export const RATE_BANDS = [
   { label: '30%以上', color: '#064e70' },
   { label: '10%以上〜30%未満', color: '#137da3' },
   { label: '1%以上〜10%未満', color: '#37a7c2' },
   { label: '1%未満', color: '#85d3e0' },
-  { label: '参考値（年度違い）', color: '#d39b36' },
   { label: '歳出総額と比較不可', color: '#897a9e' },
-  { label: '決算額を未確認', color: '#899bae' },
-  { label: '事業票が未整理', color: '#b5c2ce' },
-  { label: '評価本文を未取得', color: '#dce2e8' },
+  { label: '決算額を未確認', color: '#c7d0d9' },
 ] as const;
 
-export function isReferenceRate(c: CoverageEntry): boolean {
-  return c.transparencyYear !== undefined && c.transparencyTotalYear !== undefined
-    && c.transparencyYear !== c.transparencyTotalYear;
-}
-
-/** 0 は決算額を抽出できていないことを示す旧データの符号。割合・順位に使わない。 */
 export function comparableRate(c?: CoverageEntry): number | null {
-  return c?.transparency && !isReferenceRate(c) ? c.transparency : null;
+  return c?.rates?.[c.transparencyYear ?? DEFAULT_RATE_YEAR] ?? null;
 }
 
 export function rateBand(c: CoverageEntry): number {
-  if (c.transparency === undefined) return 5;
-  if (c.transparency === 0) return c.level <= 1 ? 6 : c.level === 2 ? 7 : 8;
-  if (isReferenceRate(c)) return 4;
-  return c.transparency >= 0.3 ? 0 : c.transparency >= 0.1 ? 1 : c.transparency >= 0.01 ? 2 : 3;
+  const rate = c.rates?.[c.transparencyYear ?? DEFAULT_RATE_YEAR];
+  if (rate === undefined) return 5;
+  if (rate === null) return 4;
+  return rate >= 0.3 ? 0 : rate >= 0.1 ? 1 : rate >= 0.01 ? 2 : 3;
+}
+
+/** 事業別の決算額を同年度の普通会計歳出で割る。金額が明記された0円は有効。 */
+export function annualRate(recorded: number, total?: number): number | null {
+  if (!total || total <= 0 || recorded < 0 || recorded > total) return null;
+  return recorded / total;
 }
 
 export type MunicipalityFilter = 'costs' | 'projects';
@@ -88,44 +87,14 @@ export interface CoverageEntry {
   level: number;
   projectScope?: ProjectEvaluation['sourceScope'];
   flowYear?: number;
-  /**
-   * 事業別決算額の収録率: 評価資料から事業別に読み取れた決算額の合計 ÷ 歳出総額（決算）。同年度・会計確認済みの順に優先し、同条件では最も高い割合。
-   * 0 は読み取れた決算額がない。省略は比べられない（決算額はあるが歳出総額の収録年度と重ならない等）
-   */
-  transparency?: number;
+  /** 年度のキーなしは決算額未確認、null は比較不可、数値は同年度の収録率。 */
+  rates?: Record<number, number | null>;
+  /** 地図・順位表で選択した年度。配信ファイルには持たせない。 */
   transparencyYear?: number;
-  /** 割った歳出総額の年度（transparencyYear の決算が未公表のときは直近の年度） */
-  transparencyTotalYear?: number;
 }
 
-/**
- * 事業別決算額の収録率を計算する: 年度ごとの「読み取れた決算額の合計」を歳出総額（決算）で割り、同年度、会計確認済み、割合の順で選ぶ。
- * その年度の歳出総額が未収録（決算の公表待ち）なら、2 年以内の直近の年度の歳出総額で代える（totalYear に残す）。
- * 0 は読み取れた決算額がない。null は比べられない（歳出総額がない・収録額が歳出総額を上回る）
- */
-export function transparencyOf(recordedByYear: Record<string, number>, totalsByYear: Record<string, number> | undefined,
-  verified?: ReadonlySet<number>): { ratio: number; year: number; totalYear: number } | null | 0 {
-  const years = Object.keys(recordedByYear).filter((y) => recordedByYear[y] > 0);
-  if (!years.length) return 0;
-  let best: { ratio: number; year: number; totalYear: number } | null = null;
-  for (const y of years) {
-    const totalYear = [0, 1, 2].map((d) => Number(y) - d).find((t) => (totalsByYear?.[String(t)] ?? 0) > 0);
-    if (totalYear === undefined) continue;
-    const total = totalsByYear![String(totalYear)];
-    // 収録額が歳出総額を上回る年度は、年度の対応がずれている可能性があるため比べない
-    if (recordedByYear[y] > total) continue;
-    const ratio = recordedByYear[y] / total;
-    // 同年度の比較を優先し、次に会計を確認できた年度を選ぶ。
-    const rank = (c: { year: number; totalYear: number }) =>
-      Number(c.totalYear === c.year) * 2 + Number(verified?.has(c.year) ?? false);
-    const cand = { ratio, year: Number(y), totalYear };
-    if (!best || rank(cand) > rank(best) || (rank(cand) === rank(best) &&
-      (ratio > best.ratio || (ratio === best.ratio && cand.year > best.year)))) best = cand;
-  }
-  return best;
-}
 export interface EvaluationCoverageFile {
-  schemaVersion: 1;
+  schemaVersion: 2;
   evidenceSnapshotAt: string;
   structuredGeneratedAt: string;
   levels: string[];
@@ -150,7 +119,10 @@ export const COST_FLOW_ANCHOR = 'evaluation-cost-flow';
 let pending: Promise<EvaluationCoverageFile> | null = null;
 /** 一度だけ取得して使い回す（失敗したら次回に再試行） */
 export function loadEvaluationCoverage(): Promise<EvaluationCoverageFile> {
-  pending ??= fetchJson<EvaluationCoverageFile>(dataUrl('/evaluation-coverage.json')).catch((error) => {
+  pending ??= fetchJson<EvaluationCoverageFile>(dataUrl('/evaluation-coverage.json')).then(file => {
+    if (file.schemaVersion !== 2) throw new Error('年度別の収録率を読み込めませんでした');
+    return file;
+  }).catch((error) => {
     pending = null;
     throw error;
   });
@@ -164,7 +136,7 @@ export interface EvaluationPreview {
   otherTexts: number;
   pages: number;
   records: number;
-  comparison?: { recorded: number; total: number; scope?: import('./projectCostFlow').FlowScope; flow?: EvaluationPreview['flow'] };
+  comparisons?: Record<number, { recorded: number; total: number; scope?: import('./projectCostFlow').FlowScope; flow?: EvaluationPreview['flow'] }>;
   flow?: {
     kind: FlowKind;
     scope?: import('./projectCostFlow').FlowScope;
@@ -178,9 +150,11 @@ export interface EvaluationPreview {
 
 /** 収録率から開くときは、同じ分子を構成する事業のみを案内する。 */
 export function previewFlow(preview: EvaluationPreview | null | undefined, coverage: CoverageEntry | undefined, transparency: boolean) {
-  if (!transparency || !coverage?.transparencyYear) return preview?.flow;
-  const flow = preview?.comparison?.flow ?? preview?.flow;
-  return flow?.kind === 'actual' && flow.fiscalYear === coverage.transparencyYear ? flow : undefined;
+  if (!transparency) return preview?.flow;
+  const year = coverage?.transparencyYear ?? DEFAULT_RATE_YEAR;
+  if (!comparableRate(coverage)) return undefined;
+  const flow = preview?.comparisons?.[year]?.flow ?? preview?.flow;
+  return flow?.kind === 'actual' && flow.fiscalYear === year ? flow : undefined;
 }
 
 export type EvaluationPreviews = Record<string, EvaluationPreview>;

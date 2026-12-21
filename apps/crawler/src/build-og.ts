@@ -218,7 +218,7 @@ function main(): void {
   // 評価層は年度別予算に含まれない。地図と同じ収録状況・固定区分で描画する。
   const ogDir = join(WEB_PUBLIC, 'og');
   mkdirSync(ogDir, { recursive: true });
-  const { COVERAGE_COLORS, COVERAGE_LEVELS, RATE_BANDS, rateBand } =
+  const { COVERAGE_COLORS, COVERAGE_LEVELS, RATE_BANDS, rateBand, DEFAULT_RATE_YEAR } =
     ((coverageLib as { default?: unknown }).default ?? coverageLib) as typeof coverageLib;
   const coverage: EvaluationCoverageFile = JSON.parse(
     readFileSync(join(WEB_PUBLIC, 'evaluation-coverage.json'), 'utf-8')
@@ -244,7 +244,7 @@ function main(): void {
         { text: rate ? '資料から読み取れた割合を表示します。' : '事業の金額・評価票・原資料を確認。', y: 362, size: 25, fill: INK_MUTED },
       ],
       legend: {
-        label: rate ? '都道府県の収録率（同年度で比較可能な団体）' : '都道府県の資料の収録状況',
+        label: rate ? `${DEFAULT_RATE_YEAR}年度の都道府県の収録率` : '都道府県の資料の収録状況',
         colors: colors.slice().reverse(),
         left: rate ? '低い' : '未確認',
         right: rate ? '高い' : 'コストまで',

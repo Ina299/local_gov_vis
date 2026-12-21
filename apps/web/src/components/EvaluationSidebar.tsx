@@ -8,7 +8,7 @@ import { formatMetricValue } from '@/lib/metrics';
 import { EVIDENCE_LABELS } from '@/lib/evaluationEvidence';
 import {
   COVERAGE_COLORS, COVERAGE_LEVELS, coverageLabel, loadEvaluationPreviews, previewFlow,
-  RATE_BANDS, isReferenceRate, rateBand, municipalityCounts, matchesAvailability,
+  RATE_BANDS, comparableRate, rateBand, municipalityCounts, matchesAvailability,
   type CoverageEntry, type EvaluationPreviews, type MunicipalityFilter,
 } from '@/lib/evaluationCoverage';
 import { evaluationPanel, type MapPanel } from '@/lib/mapPanel';
@@ -27,6 +27,8 @@ interface Props extends ProjectSearchProps {
   regions: LocalGovBudget[];
   scope: RegionScope;
   transparency: boolean;
+  rateYear: number;
+  onToggleLayer: () => void;
   onHighlight: (codes: Set<string> | null) => void;
   coverageError: boolean;
   onRetryCoverage: () => void;
@@ -40,34 +42,28 @@ interface Props extends ProjectSearchProps {
 
 function RecordingRate({ entry, comparison, onOpen }: {
   entry: CoverageEntry;
-  comparison?: EvaluationPreviews[string]['comparison'];
+  comparison?: NonNullable<EvaluationPreviews[string]['comparisons']>[number];
   onOpen?: (panel: MapPanel) => void;
 }) {
   const band = RATE_BANDS[rateBand(entry)];
-  const reference = isReferenceRate(entry);
-  const reason = entry.transparency === undefined
-    ? '事業別の決算額はありますが、比較に使える歳出総額がないか、収録額が歳出総額を超えています。'
-    : entry.level <= 1 ? '事業票から集計できる決算額がありません。予算額は含めていません。'
-      : entry.level === 2 ? '評価資料の本文は読めますが、事業ごとの票は未収録です。'
-        : 'この地図では、評価資料の本文をまだ取得できていません。';
+  const rate = comparableRate(entry);
+  const reason = rateBand(entry) === 4
+    ? '同年度の歳出総額や会計の範囲に照らして比較できないため、割合を表示していません。'
+    : 'この年度に集計できる事業別決算額を確認できていません。0円としては扱いません。';
   return <div className="ev-ratio">
-    <span>事業別決算額の収録率</span>
-    {entry.transparency ? <>
-      <strong>{formatMetricValue(entry.transparency, 'evaluationTransparency')}
-        {reference && <span className="ev-reference">参考値・年度違い</span>}
-      </strong>
+    <span>{entry.transparencyYear}年度の事業別決算額の収録率</span>
+    {rate !== null ? <>
+      <strong>{formatMetricValue(rate, 'evaluationTransparency')}</strong>
       <dl className="ev-rate-amounts">
-        <div><dt>{entry.transparencyYear}年度 {comparison?.scope === 'general' ? '一般会計の' : ''}事業別決算額</dt><dd>{comparison && onOpen
+        <div><dt>{entry.transparencyYear}年度 {comparison?.scope === 'general' ? '一般会計の' : ''}事業別決算額</dt><dd>{comparison && comparison.recorded > 0 && onOpen
           ? <button type="button" className="ev-rate-link" aria-haspopup="dialog"
             aria-label={`${entry.transparencyYear}年度の決算額 ${formatAmount(comparison.recorded)}の内訳`}
             onClick={() => onOpen(evaluationPanel(entry, null, true))}>{formatAmount(comparison.recorded)} ›</button>
           : comparison ? formatAmount(comparison.recorded) : '—'}</dd></div>
-        <div><dt>{entry.transparencyTotalYear}年度 普通会計歳出</dt><dd>{comparison ? formatAmount(comparison.total) : '—'}</dd></div>
+        <div><dt>{entry.transparencyYear}年度 普通会計歳出</dt><dd>{comparison ? formatAmount(comparison.total) : '—'}</dd></div>
       </dl>
       {comparison?.scope === 'general' ? <p>一般会計の個票を普通会計歳出と比べた参考比率です。</p>
         : !comparison?.scope && <p>会計未確認の事業費を含む参考比率です。</p>}
-      <p>{reference ? '同年度の歳出総額を収録できていないため、過去の歳出総額を使っています。順位には含めません。'
-        : '同年度で比較でき、会計が確認できる年度を優先し、同条件で収録率が最も高い年度を表示します。'}</p>
     </> : <>
       <strong className="ev-rate-unavailable"><i style={{ background: band.color }} />{band.label}</strong>
       <p>{reason}</p>
@@ -109,11 +105,11 @@ function regionLevel(region: LocalGovBudget, transparency: boolean) {
 function regionHint(c: CoverageEntry | undefined, transparency: boolean) {
   if (!c) return '';
   if (!transparency) return c.flowYear ? `${c.flowYear}年度` : '';
-  if (!c.transparency) return '';
-  return (isReferenceRate(c) ? '参考 ' : '') + formatMetricValue(c.transparency, 'evaluationTransparency');
+  const rate = comparableRate(c);
+  return rate === null ? '' : formatMetricValue(rate, 'evaluationTransparency');
 }
 
-interface GuideProps {
+interface GuideProps extends Pick<Props, 'onToggleLayer'> {
   regions: LocalGovBudget[];
   scope: RegionScope;
   transparency: boolean;
@@ -126,7 +122,7 @@ interface GuideProps {
   onSelect: Props['onSelect'];
 }
 
-function MapGuide({ regions, scope, transparency, available, level, status, matches, onFilter, onSelect, previews }: GuideProps) {
+function MapGuide({ onToggleLayer, regions, scope, transparency, available, level, status, matches, onFilter, onSelect, previews }: GuideProps) {
   const [limit, setLimit] = useState(12);
   const bands = transparency ? rateBands : coverageBands;
   const counts = Array<number>(bands.length).fill(0);
@@ -153,11 +149,10 @@ function MapGuide({ regions, scope, transparency, available, level, status, matc
   </section>;
 
   return <>
-    {(transparency || scope.kind === 'municipal') && <section className="budget-card ev-intro">
-      <h3>{transparency ? '事業別決算額の収録率' : '地図から事業を探す'}</h3>
-      <p>{transparency
-        ? '事業別の決算額を普通会計の歳出総額で割った参考比率です。同年度で比較できる中で、会計を確認できた年度を優先します。同じ条件では最も高い割合を示します。'
-        : '自治体を選ぶと、事業ごとの金額や評価票、原資料を確認できます。'}</p>
+    {!transparency && <section className="budget-card ev-intro">
+      <h3>資料の収録状況</h3>
+      <p>全年度を通じて、この地図で読める資料の種類を表示します。</p>
+      <button type="button" className="text-button" onClick={onToggleLayer}>決算収録率に戻る →</button>
     </section>}
     <section className="budget-card ev-legend">
       <h3>{where}の{transparency ? '決算額の収録率' : '収録状況'} <span>{regions.length > 0 && `${regions.length.toLocaleString()}${scope.unit}`}</span></h3>
@@ -178,10 +173,13 @@ function MapGuide({ regions, scope, transparency, available, level, status, matc
         </select>
       </label>}
       {places}
+      {transparency && <button type="button" className="ev-other-layer text-button" onClick={onToggleLayer}>
+        資料の収録状況を見る →
+      </button>}
     </section>
     {regions.some(r => r.evaluationCoverage?.projectScope === 'price-relief') &&
       <p className="ev-note">物価高騰対策の交付金事業だけを収録した自治体も含みます。</p>}
-    <p className="ev-note">{transparency ? '色分けは決算額を事業別に読み取れた割合です。' : '色分けはこの地図で読める範囲を表します。'}自治体の評価の実施状況や、事業の良し悪しを示すものではありません。</p>
+    {!transparency && <p className="ev-note">色分けはこの地図で読める範囲を表します。自治体の評価の実施状況や、事業の良し悪しを示すものではありません。</p>}
   </>;
 }
 
@@ -217,6 +215,7 @@ export function EvaluationSidebar(props: Props) {
   const c = region?.evaluationCoverage;
   const label = coverageLabel(c);
   const preview = region && previews?.[region.code];
+  const comparison = preview?.comparisons?.[props.rateYear];
   const hit = props.keyword && region && props.projectMatches?.[region.code];
   const flow = !props.keyword && previewFlow(preview, c, transparency);
   const detail = hit ? { tab: 'projects', query: props.keyword, nameOnly: true } as const : evaluationPanel(c, preview, transparency);
@@ -224,14 +223,22 @@ export function EvaluationSidebar(props: Props) {
     {props.coverageError && <p className="ev-note" role="alert">
       地図の収録状況を読み込めませんでした。<button type="button" className="text-button" onClick={props.onRetryCoverage}>再試行</button>
     </p>}
-    {!region && !transparency && scope.kind !== 'municipal' &&
+    {!region && transparency && !props.keyword && <section className="budget-card ev-intro">
+      <h3>{props.rateYear}年度の事業別決算額の収録率</h3>
+      <p>このサイトに収録した事業別決算額の合計を、同年度の普通会計歳出で割った割合です。</p>
+      <p className="ev-measured">比較できる{scope.unit} <strong>
+        {regions.filter(r => comparableRate(r.evaluationCoverage) !== null).length.toLocaleString()}
+      </strong> / {regions.length.toLocaleString()}</p>
+      <p>資料の収集範囲に左右されるため、自治体の情報公開度は判断できません。</p>
+    </section>}
+    {!region && scope.kind !== 'municipal' &&
       <ProjectMapSearch key={props.keyword} keyword={props.keyword} projectMatches={props.allMatches}
         onPreview={props.onPreview}
         period={props.period} onPeriodChange={props.onPeriodChange} onStartComparison={props.onStartComparison}
         loadingMap={props.loadingMap} municipal={scope.kind === 'nationMuni'} regions={regions} onSelect={onSelect}
         onScope={props.onScope} onRetrySearch={props.onRetrySearch}
         onSearch={(query) => { setLevel(null); setStatus(''); props.onSearch(query); }} />}
-    {!region ? !props.keyword && <MapGuide regions={regions} scope={scope} transparency={transparency} previews={previews}
+    {!region ? !props.keyword && <MapGuide onToggleLayer={props.onToggleLayer} regions={regions} scope={scope} transparency={transparency} previews={previews}
       available={available} level={level} status={status} matches={matches} onSelect={onSelect}
       onFilter={(value, condition) => { props.onClearAvailable(); setLevel(value); setStatus(condition); }} /> : <>
       <section className="budget-card ev-region">
@@ -254,11 +261,11 @@ export function EvaluationSidebar(props: Props) {
           {(!props.keyword || props.projectMatches?.[region.code]) &&
             <button type="button" className="text-button" onClick={props.onStartComparison}>比較に追加</button>}
         </div>}
+        {transparency && c && !hit && <RecordingRate entry={c} comparison={comparison} onOpen={onPanelChange} />}
         {label && <p className="ev-status"><i style={{ background: COVERAGE_COLORS[label] }} />{label}<EvaluationScope entry={c} /></p>}
         {c?.projectScope === 'price-relief' && <p className="ev-relief-explanation">
           物価高騰対策の効果検証から収録。{c.level === 0 ? '金額は交付金を含む事業全体の支出額です。' : '年度別の支出額は未確認です。'}
         </p>}
-        {transparency && c && <RecordingRate entry={c} comparison={preview?.comparison} />}
       </section>
       {region.code.length === 2 && <WithinPrefecture region={region} coverage={props.coverage} onDrillDown={onDrillDown} />}
       {hit && <section className="budget-card ev-preview">
@@ -282,12 +289,15 @@ export function EvaluationSidebar(props: Props) {
       </section>}
       {preview && <section className="budget-card ev-materials">
         <h3>この地図で読める資料</h3>
-        {preview.records > 0 && <p>年度別の事業票 <b>{preview.records.toLocaleString()}件</b></p>}
+        {preview.records > 0 && <p>事業票（全年度） <b>{preview.records.toLocaleString()}件</b></p>}
         {preview.texts > 0 && <p>評価資料の本文 <b>{preview.texts.toLocaleString()}件</b></p>}
         {preview.otherTexts > 0 && <p>その他の公式テキスト <b>{preview.otherTexts.toLocaleString()}件</b></p>}
         {preview.pages > 0 && <p>評価の案内・索引 <b>{preview.pages.toLocaleString()}件</b></p>}
         <p>{c?.projectScope && 'その他の評価資料　'}{EVIDENCE_LABELS[preview.status]}</p>
-        {!transparency && c?.transparencyYear && <RecordingRate entry={c} comparison={preview.comparison} onOpen={onPanelChange} />}
+        {!transparency && c && <RecordingRate entry={c} comparison={comparison} onOpen={onPanelChange} />}
+        {!hit && <button type="button" className="ev-other-layer text-button" onClick={props.onToggleLayer}>
+          {transparency ? '資料の収録状況を見る' : '決算収録率に戻る'} →
+        </button>}
       </section>}
       <p className="ev-note">自治体の公開資料から確認できた範囲を掲載しています。未収録の事業や、本文を取得できていない資料があります。</p>
     </>}

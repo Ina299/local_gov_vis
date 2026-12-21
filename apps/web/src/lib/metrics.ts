@@ -624,9 +624,8 @@ export const METRICS: MetricDef[] = [
     label: '事業別決算額の収録率',
     kind: 'ratio',
     category: 'evaluation',
-    yearIndependent: true,
     description:
-      '評価資料の事業別決算額を普通会計歳出と比べた参考比率。同年度で比較できる中で会計を確認できた年度を優先し、同じ条件では最も高い割合を示す',
+      '選択年度に確認できた事業別決算額の合計を、同年度の普通会計歳出で割った参考比率',
   },
 ];
 

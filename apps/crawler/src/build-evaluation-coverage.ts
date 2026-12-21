@@ -25,7 +25,7 @@ import { readdir } from 'node:fs/promises';
 const interop = <T,>(m: T) => ((m as { default?: unknown }).default ?? m) as T;
 const { costFlowYears, preferredFlow, scopedFlow, scopeOf, canCompareExpenditure } = interop(flowLib);
 const { projectAmountIndex } = interop(amountLib);
-const { COVERAGE_LEVELS, transparencyOf, projectScope } = interop(coverageLib);
+const { COVERAGE_LEVELS, annualRate, projectScope, DEFAULT_RATE_YEAR } = interop(coverageLib);
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
 const publicDir = join(root, 'apps/web/public');
@@ -55,23 +55,34 @@ function flowPreview(year: flowLib.CostFlowYear, initial = false): NonNullable<E
   };
 }
 
-// 収録率の年度は事業数で絞らない。通常のプレビューと異なるときだけ、その決算の上位事業も配信する。
-const withTransparency = (entry: CoverageEntry, actual: flowLib.CostFlowYear[],
-  totalsKey: string, preview: EvaluationPreviews[string]): CoverageEntry => {
-  const recorded = Object.fromEntries(actual.filter(canCompareExpenditure).map(y => [String(y.fiscalYear), y.total]));
-  const verified = new Set(actual.filter(y => scopeOf(y) === 'ordinary' || scopeOf(y) === 'general').map(y => y.fiscalYear));
-  const t = transparencyOf(recorded, totals[totalsKey], verified);
-  if (t === 0) return { ...entry, transparency: 0 };
-  if (t) {
-    const scope = scopeOf(actual.find(y => y.fiscalYear === t.year)!);
-    preview.comparison = { recorded: recorded[t.year], total: totals[totalsKey][t.totalYear],
-      ...(scope !== 'unknown' && { scope }) };
-    if (preview.flow?.kind !== 'actual' || preview.flow.fiscalYear !== t.year) {
-      preview.comparison.flow = flowPreview(actual.find(y => y.fiscalYear === t.year)!);
-    }
+// 地図の年度ごとに、同年度の歳出総額と照合する。代表年度のプレビューは共用する。
+function addRates(entry: CoverageEntry, preview: EvaluationPreviews[string], code: string,
+  actual: flowLib.CostFlowYear[], rows: amountLib.AmountRow[]) {
+  const rates: NonNullable<CoverageEntry['rates']> = {};
+  const comparisons: NonNullable<EvaluationPreviews[string]['comparisons']> = {};
+  // フローには正の金額だけが載る。原票が0円の年度も、金額の欠損とは区別する。
+  for (const [year, kind, amount, , scope, included] of rows) {
+    if (kind !== 'actual' || included || amount === null || scope === 'summary') continue;
+    if (scope === 'special' || scope === 'enterprise' || amount > 0) rates[year] = null;
+    else if (!(year in rates)) rates[year] = annualRate(0, totals[code]?.[year]);
   }
-  return t ? { ...entry, transparency: Math.round(t.ratio * 1e6) / 1e6, transparencyYear: t.year, transparencyTotalYear: t.totalYear } : entry;
-};
+  for (const [year, rate] of Object.entries(rates)) {
+    if (rate === 0) comparisons[Number(year)] = { recorded: 0, total: totals[code][year] };
+  }
+  for (const flow of actual) {
+    const year = flow.fiscalYear;
+    const total = totals[code]?.[year];
+    const rate = canCompareExpenditure(flow) ? annualRate(flow.total, total) : null;
+    rates[year] = rate;
+    if (rate === null) continue;
+    const scope = scopeOf(flow);
+    comparisons[year] = { recorded: flow.total, total,
+      ...(scope !== 'unknown' && { scope }),
+      ...(preview.flow?.kind === 'actual' && preview.flow.fiscalYear === year ? {} : { flow: flowPreview(flow) }) };
+  }
+  if (Object.keys(rates).length) entry.rates = rates;
+  if (Object.keys(comparisons).length) preview.comparisons = comparisons;
+}
 
 const municipalities: EvaluationCoverageFile['municipalities'] = {};
 const previews: EvaluationPreviews = {};
@@ -81,6 +92,7 @@ const addRegion = async (entry: EvidenceIndex['municipalities'][number], code: s
   let level: number;
   let flowYear: number | undefined;
   let scope: CoverageEntry['projectScope'];
+  let rows: amountLib.AmountRow[] = [];
   let actual: flowLib.CostFlowYear[] = [];
   const preview: EvaluationPreviews[string] = previews[code] = {
     status: entry.evidenceStatus,
@@ -95,6 +107,7 @@ const addRegion = async (entry: EvidenceIndex['municipalities'][number], code: s
     scope = projectScope(projects);
     // 同名の別年度分なども残し、自治体の検索結果と事業票の件数をそろえる。
     const index = projectAmountIndex(projects);
+    rows = index.rows;
     if (projects.length) {
       names[code] = projects.map(p => p.projectName);
       amounts[code] = index.rows;
@@ -112,7 +125,8 @@ const addRegion = async (entry: EvidenceIndex['municipalities'][number], code: s
   else if (entry.textDocumentCount > 0) level = 3;
   else if (entry.evaluationPageCount > 0) level = 4;
   else level = 5;
-  municipalities[code] = withTransparency({ level, flowYear, projectScope: scope }, actual, code, preview);
+  municipalities[code] = { level, flowYear, projectScope: scope };
+  addRates(municipalities[code], preview, code, actual, rows);
   return level;
 };
 
@@ -132,7 +146,7 @@ for (const entry of prefectureIndex?.municipalities ?? []) {
 }
 console.log('prefectures', JSON.stringify(Object.fromEntries(COVERAGE_LEVELS.map((label, i) => [label, prefectureCounts[i]]))));
 
-const out: EvaluationCoverageFile = { schemaVersion: 1, evidenceSnapshotAt: evidence.snapshotAt, structuredGeneratedAt: structured.generatedAt, levels: [...COVERAGE_LEVELS], municipalities };
+const out: EvaluationCoverageFile = { schemaVersion: 2, evidenceSnapshotAt: evidence.snapshotAt, structuredGeneratedAt: structured.generatedAt, levels: [...COVERAGE_LEVELS], municipalities };
 await writeFile(join(publicDir, 'evaluation-coverage.json'), JSON.stringify(out) + '\n');
 await writeFile(join(publicDir, 'evaluation-map.json'), JSON.stringify(previews) + '\n');
 await mkdir(join(publicDir, 'evaluation-search'), { recursive: true });
@@ -143,5 +157,5 @@ console.log(JSON.stringify(Object.fromEntries(COVERAGE_LEVELS.map((label, i) => 
 const sortedTotals = Object.fromEntries(Object.keys(totals).sort().map((code) => [code, totals[code]]));
 await writeFile(join(publicDir, 'evaluation-budget-totals.json'), JSON.stringify({ schemaVersion: 1, source: '総務省「地方財政状況調査」決算収支の状況（表02）の歳出総額', totals: sortedTotals } satisfies BudgetTotalsFile) + '\n');
 console.log(`budget totals: ${Object.keys(totals).length}団体`);
-const measured = Object.values(municipalities).filter((e) => e.transparency);
-console.log(`事業別決算額の収録率: ${measured.length}団体（年度違いの参考値: ${measured.filter((e) => e.transparencyYear !== e.transparencyTotalYear).length}）`);
+const measured = Object.values(municipalities).filter(e => e.rates?.[DEFAULT_RATE_YEAR] != null);
+console.log(DEFAULT_RATE_YEAR, '年度の事業別決算額の収録率', measured.length, '団体');

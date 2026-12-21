@@ -3,7 +3,7 @@ import Home from '@/components/Home';
 
 const title = '事務事業評価 | 地方自治体予算マップ';
 const description = '全国の事業名や自治体を地図から探し、事業ごとの金額、評価票、原資料や事業別決算額の収録率を確認できます。';
-const image = 'og/evaluationCoverage.png';
+const image = 'og/evaluationTransparency.png';
 
 export const metadata: Metadata = {
   title,
@@ -16,5 +16,5 @@ export const metadata: Metadata = {
 };
 
 export default function Page() {
-  return <Home initialMetric="evaluationCoverage" />;
+  return <Home initialMetric="evaluationTransparency" />;
 }

@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { webcrypto } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { parseEvaluationIndex, validateEvaluationShard } from './evaluationLoader';
-import { costFlowYears, preferredFlow, scopedFlow, scopeOf } from './projectCostFlow';
+import { costFlowYears, preferredFlow, scopedFlow, scopeOf, canCompareExpenditure } from './projectCostFlow';
 import {
   evaluationAreas, municipalityCounts, previewFlow, projectScope, type BudgetTotalsFile, type EvaluationAreaIndex,
   type EvaluationCoverageFile, type EvaluationPreviews,
@@ -88,7 +88,8 @@ describe('local evaluation asset contract', () => {
       expect(preview.records, code).toBe(entry.primaryEvaluationRecords);
       expect(!!preview.flow, code).toBe(coverage[code].level === 0);
       const c = coverage[code];
-      expect(!!preview.comparison, code).toBe(!!c.transparency);
+      expect(Object.keys(preview.comparisons ?? {}), code).toEqual(
+        Object.entries(c.rates ?? {}).filter(([, rate]) => rate !== null).map(([year]) => year));
       if (!preview.records) continue;
       const { projects } = read<EvaluationDataset>(entry.datasetPath!);
       expect(c.projectScope, code).toBe(projectScope(projects));
@@ -135,17 +136,20 @@ describe('local evaluation asset contract', () => {
         expect(prepareHistory(projects, index)(awareness).years.map(y => y.year)).toEqual([2021, 2022, 2023, 2024, 2025, 2026]);
       }
       const preferred = flows.map(y => scopedFlow(y));
-      if (preview.comparison) {
-        const { recorded, total } = preview.comparison;
-        expect(total, code).toBe(totals[code][String(c.transparencyTotalYear)]);
-        const actual = preferred.find(y => y.kind === 'actual' && y.fiscalYear === c.transparencyYear);
-        const linked = previewFlow(preview, c, true);
-        expect(linked, code).toMatchObject({ kind: 'actual', fiscalYear: c.transparencyYear, total: recorded,
-          count: actual?.projects.length, top: actual?.projects.slice(0, 5).map(p => ({ name: p.name, amount: p.amount, id: p.recordIds[0] })) });
-        expect(recorded, code).toBe(actual?.total);
-        expect(preview.comparison.scope ?? 'unknown', code).toBe(scopeOf(actual!));
-        expect(recorded / total, code).toBeCloseTo(c.transparency!, 6);
-        expect(formatCoverageRate(recorded / total), code).toBe(formatMetricValue(c.transparency!, 'evaluationTransparency'));
+      for (const actual of preferred.filter(y => y.kind === 'actual')) {
+        const year = actual.fiscalYear;
+        const total = totals[code][year];
+        const eligible = canCompareExpenditure(actual) && total > 0 && actual.total <= total;
+        expect(c.rates?.[year], code).toBe(eligible ? actual.total / total : null);
+        if (!eligible) continue;
+        const comparison = preview.comparisons![year];
+        expect(comparison.total, code).toBe(total);
+        expect(comparison.recorded, code).toBe(actual.total);
+        expect(comparison.scope ?? 'unknown', code).toBe(scopeOf(actual));
+        const linked = previewFlow(preview, { ...c, transparencyYear: year }, true);
+        expect(linked, code).toMatchObject({ kind: 'actual', fiscalYear: year, total: actual.total,
+          count: actual.projects.length, top: actual.projects.slice(0, 5).map(p => ({ name: p.name, amount: p.amount, id: p.recordIds[0] })) });
+        expect(formatCoverageRate(actual.total / total), code).toBe(formatMetricValue(c.rates![year]!, 'evaluationTransparency'));
       }
       if (!preview.flow) continue;
       const flow = preview.flow;

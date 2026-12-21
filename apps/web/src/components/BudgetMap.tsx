@@ -45,7 +45,7 @@ import { COVERAGE_COLORS, COVERAGE_LEVELS, RATE_BANDS, rateBand } from '@/lib/ev
 
 const coverageLegend = COVERAGE_LEVELS.map((label) => ({ color: COVERAGE_COLORS[label], label }));
 const compactCoverage = ['事業コスト', '整理済み事業票', '評価資料本文', '他の公式本文', '案内のみ', '未確認'];
-const compactRates = ['30%以上', '10〜30%未満', '1〜10%未満', '1%未満', '年度違い', '比較不可', '決算額未確認', '事業票未整理', '本文未取得'];
+const compactRates = ['30%以上', '10〜30%未満', '1〜10%未満', '1%未満', '比較不可', '決算額未確認'];
 
 interface BudgetMapProps {
   /** ビュー識別子（変わるとレイヤーを作り直す） */
@@ -1092,6 +1092,10 @@ export default function BudgetMap({
       const value = metricValue(budgetForRef.current(code), metricKeyRef.current, scaleRef.current, electionYearRef.current);
       const label = metricLabelValue(budgetForRef.current(code), metricKeyRef.current, electionYearRef.current);
       if (label !== null) return `<strong>${name}</strong><br>${metricDisplayLabel(metricKeyRef.current, scaleRef.current)}: ${label}${scope}`;
+      if (value === null && metricKeyRef.current === 'evaluationTransparency') {
+        const c = budgetForRef.current(code)?.evaluationCoverage;
+        if (c) return `<strong>${name}</strong><br>${c.transparencyYear}年度 · ${RATE_BANDS[rateBand(c)].label}${scope}`;
+      }
       if (value === null) return name + scope;
       return `<strong>${name}</strong><br>${metricDisplayLabel(metricKeyRef.current, scaleRef.current)}: ${formatMetricValue(value, metricKeyRef.current, scaleRef.current)}${scope}`;
     };

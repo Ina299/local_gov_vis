@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   COVERAGE_COLORS, COVERAGE_LEVELS, RATE_BANDS, comparableRate, coverageLabel, evaluationEntryHref,
-  matchesAvailability, municipalityCounts, rateBand, transparencyOf,
+  matchesAvailability, municipalityCounts, rateBand, annualRate, previewFlow,
 } from './evaluationCoverage';
 import { categoryKeys, formatMetricValue, metricDef, metricLabelValue, metricValue } from './metrics';
 import { categoryColor, categoryOrder } from './parties';
@@ -38,37 +38,38 @@ describe('evaluation coverage', () => {
     expect(matchesAvailability(undefined, 'costs')).toBe(false);
   });
 
-  it('uses numeric bands only for comparable rates and separates missing stages from estimates', () => {
+  it('keeps missing and incomparable amounts out of rankings without discarding confirmed zeroes', () => {
     expect(metricDef('evaluationTransparency').label).toBe('事業別決算額の収録率');
+    expect(metricDef('evaluationTransparency').yearIndependent).toBeFalsy();
     expect(formatMetricValue(0.000001, 'evaluationTransparency')).toBe('0.1%未満');
-    expect([0.000001, 0.009999, 0.01, 0.1, 0.3, 1].map(transparency => rateBand({ level: 0, transparency })))
-      .toEqual([3, 3, 2, 1, 0, 0]);
-    const estimate = { level: 0, transparency: 0.32, transparencyYear: 2025, transparencyTotalYear: 2024 };
-    expect(RATE_BANDS[rateBand(estimate)].label).toContain('参考値');
-    expect(comparableRate(estimate)).toBeNull();
-    expect(comparableRate({ ...estimate, transparencyYear: 2024 })).toBe(0.32);
-    expect(rateBand({ level: 1 })).toBe(5);
-    expect([0, 1, 2, 3, 4, 5].map(level => rateBand({ level, transparency: 0 }))).toEqual([6, 6, 7, 8, 8, 8]);
-    for (const entry of [estimate, { level: 2, transparency: 0 }, { level: 0 }]) {
+    const coverage = (rate: number | null) => ({ level: 0, rates: { 2024: rate }, transparencyYear: 2024 });
+    expect([0, 0.000001, 0.009999, 0.01, 0.1, 0.3, 1].map(rate => rateBand(coverage(rate))))
+      .toEqual([3, 3, 3, 2, 1, 0, 0]);
+    expect(annualRate(0, 1000)).toBe(0);
+    expect(comparableRate(coverage(0))).toBe(0);
+    expect(formatMetricValue(0, 'evaluationTransparency')).toBe('0.0%');
+    expect(RATE_BANDS[rateBand(coverage(null))].label).toContain('比較不可');
+    expect(RATE_BANDS[rateBand({ level: 1 })].label).toContain('未確認');
+    for (const entry of [coverage(null), { level: 1 }, { ...coverage(0.31), transparencyYear: 2025 }]) {
       const budget = { code: '27140', evaluationCoverage: entry } as LocalGovBudget;
       expect(metricValue(budget, 'evaluationTransparency', 'total')).toBeNull();
     }
   });
 
-  it('transparency: the best comparable year, preferring same-year totals, 0 when nothing was read', () => {
-    const totals = { '2023': 1000, '2024': 2000 };
-    expect(transparencyOf({}, totals)).toBe(0);
-    expect(transparencyOf({ '2023': 100, '2024': 100 }, totals)).toEqual({ ratio: 0.1, year: 2023, totalYear: 2023 });
-    expect(transparencyOf({ '2023': 900, '2024': 100 }, totals, new Set([2024]))).toEqual({ ratio: 0.05, year: 2024, totalYear: 2024 });
-    expect(transparencyOf({ '2024': 100, '2025': 900 }, totals, new Set([2025]))).toEqual({ ratio: 0.05, year: 2024, totalYear: 2024 });
-    // 2025 has no total yet: use 2024 only when no same-year comparison exists
-    expect(transparencyOf({ '2024': 100, '2025': 1000 }, totals)).toEqual({ ratio: 0.05, year: 2024, totalYear: 2024 });
-    expect(transparencyOf({ '2025': 500 }, totals)).toEqual({ ratio: 0.25, year: 2025, totalYear: 2024 });
-    expect(transparencyOf({ '2023': 5000 }, totals)).toBeNull(); // recorded exceeds the whole expenditure
-    expect(transparencyOf({ '2010': 5 }, totals)).toBeNull();
-    const budget = { code: '27140', evaluationCoverage: { level: 0, transparency: 0.25 } } as LocalGovBudget;
+  it('uses the chosen fiscal year even when another year has a higher rate or the only available flow', () => {
+    expect(annualRate(100, 2000)).toBe(0.05);
+    expect(annualRate(5000, 1000)).toBeNull();
+    expect(annualRate(100, 0)).toBeNull();
+    expect(annualRate(100, undefined)).toBeNull();
+    const entry = { level: 0, rates: { 2023: 0.9, 2024: 0.25 }, transparencyYear: 2024 };
+    const budget: LocalGovBudget = { code: '27140', name: '堺市', prefecture: '大阪府', fiscalYear: 2024,
+      totalRevenue: 2000, totalExpenditure: 2000, revenues: [], expenditures: [], evaluationCoverage: entry };
     expect(metricValue(budget, 'evaluationTransparency', 'total')).toBe(0.25);
-    expect(metricValue({ code: '27140' } as LocalGovBudget, 'evaluationTransparency', 'total')).toBeNull();
-    expect(metricDef('evaluationTransparency').kind).toBe('ratio');
+    expect(comparableRate({ ...entry, transparencyYear: 2025 })).toBeNull();
+    const preview = { status: 'official_fallback_only' as const, texts: 0, otherTexts: 0, pages: 0, records: 1,
+      flow: { kind: 'actual' as const, fiscalYear: 2023, count: 1, total: 900, initial: false, top: [] } };
+    expect(previewFlow(preview, entry, true)).toBeUndefined();
+    expect(previewFlow(preview, { ...entry, transparencyYear: 2025 }, true)).toBeUndefined();
+    expect(previewFlow(preview, entry, false)).toBe(preview.flow);
   });
 });

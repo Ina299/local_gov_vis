@@ -157,7 +157,15 @@
   line-height: 1.65;
   color: var(--ink-2);
 }
+.ev-map-title { color: inherit; font-size: 15px; white-space: nowrap; padding-inline: 6px; }
 .ev-intro p + p { margin-top: 6px; }
+.ev-intro .ev-measured { color: var(--ink); font-variant-numeric: tabular-nums; }
+.ev-measured strong { color: #08668b; font-size: 20px; margin-left: 6px; }
+.ev-sidebar .ev-other-layer { margin-top: 8px; }
+@media (max-width: 600px) {
+  .ev-map-title { font-size: 13px; padding-inline: 2px; }
+  .ev-map-title .ev-long-label { display: none; }
+}
 .ev-search-bar, .ev-hits h3, .ev-name-only {
   display: flex;
   align-items: center;
@@ -481,7 +489,6 @@
 .ev-rate-link:hover, .ev-rate-link:focus-visible { background: var(--brand-tint); text-decoration: underline; }
 .ev-ratio .ev-rate-unavailable { font-size: var(--fs-body); color: var(--ink); margin-block: 6px; }
 .ev-rate-unavailable i { display: inline-block; width: 11px; height: 11px; margin-right: 6px; border-radius: 3px; }
-.ev-reference { background: #fff3d7; color: #805012; padding: 3px 6px; font-size: 12px; border-radius: 5px; vertical-align: middle; margin-left: 9px; }
 .ev-ranking-note { margin-block: 6px 0; }
 .ev-ranked-year { display: inline-block; color: var(--ink-2); font-weight: var(--fw-body); margin-right: 10px; }
 .ev-levels .ev-rate-break { margin-top: 6px; border-top: 1px solid var(--hair); }

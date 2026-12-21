@@ -122,7 +122,7 @@ export function RankingModal({
               : `${localName ? localName + '内の' : ''}${rows.length.toLocaleString()}団体。行を選ぶと地図でその団体に移動します`}
           </p>
           {isRate && <p className="attribution ev-ranking-note">
-            同年度の決算額と歳出総額で計算できる団体のみ。対象年度は団体ごとに異なります。
+            選択年度の事業別決算額と普通会計歳出を比較できる団体のみを掲載しています。
           </p>}
           <div className="ranking-control-groups">
             {!prefOnly && (
